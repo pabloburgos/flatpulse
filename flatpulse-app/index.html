@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EuroNest</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+  <a href="#mainContent" class="skip-link" id="skipLink">Saltar al contenido principal</a>
+
+  <!-- ================= 1. ULTRA-MINIMALIST LANDING ================= -->
+  <div id="landingView">
+    <header class="landing-nav">
+      <button type="button" class="brand" id="landBrandBtn" aria-label="EuroNest">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="enGrad1" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#10b981"/>
+            </linearGradient>
+          </defs>
+          <rect width="28" height="28" rx="8" fill="#12151d"/>
+          <path d="M6.5 14.5L14 7.5L21.5 14.5" stroke="url(#enGrad1)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M9 13V20.5H19V13" stroke="#f4f4f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="14" cy="16" r="1.8" fill="url(#enGrad1)"/>
+        </svg>
+        <span>EuroNest</span>
+      </button>
+
+      <nav class="nav-actions" aria-label="Global controls">
+        <div class="menu-anchor">
+          <button type="button" class="icon-btn" id="landLangBtn" aria-label="Language" aria-expanded="false"></button>
+        </div>
+        <div class="menu-anchor">
+          <button type="button" class="icon-btn symbol-btn" id="landCurrBtn" aria-label="Currency" aria-expanded="false">€</button>
+        </div>
+        <button type="button" class="icon-btn" id="landSettingsBtn" aria-label="Ajustes">⚙</button>
+      </nav>
+    </header>
+
+    <main id="mainContent" class="hero-wrap">
+      <h1 class="hero-title" id="heroTitle">Encuentra tu piso en Europa</h1>
+
+      <div class="search-pill-shell" id="searchPillShell">
+        <div class="search-pill" role="search">
+          <div class="sp-seg" id="citySeg" role="button" tabindex="0" aria-expanded="false" aria-controls="cityPopover">
+            <span class="sp-ico" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </span>
+            <div class="sp-txt-col">
+              <label class="sp-lbl" for="citySearchInput" id="whereLbl">Ciudad</label>
+              <input id="citySearchInput" class="sp-val-input" type="text" autocomplete="off" spellcheck="false" value="Varsovia (Warszawa)" placeholder="Varsovia, Warszawa, Munich, Praha…">
+            </div>
+          </div>
+
+          <span class="sp-divider" aria-hidden="true"></span>
+
+          <button type="button" class="sp-seg" id="dateSeg" aria-expanded="false" aria-controls="datePopover">
+            <span class="sp-ico" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </span>
+            <div class="sp-txt-col">
+              <span class="sp-lbl" id="datesLbl">Fechas y duración</span>
+              <div class="sp-val-row">
+                <span class="sp-val-text num" id="dateSummaryText">20 feb – 15 jun</span>
+                <span class="sp-micro-pill num" id="dateFlexBadge">±15d</span>
+              </div>
+            </div>
+          </button>
+
+          <span class="sp-divider" aria-hidden="true"></span>
+
+          <button type="button" class="sp-seg" id="guestsSeg" aria-expanded="false" aria-controls="guestsPopover">
+            <span class="sp-ico" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+            <div class="sp-txt-col">
+              <span class="sp-lbl" id="guestsLbl">Tipo y personas</span>
+              <span class="sp-val-text" id="guestsSummaryText">Piso entero · 3</span>
+            </div>
+          </button>
+
+          <span class="sp-divider" aria-hidden="true"></span>
+
+          <button type="button" class="sp-seg" id="budgetSeg" aria-expanded="false" aria-controls="budgetPopover">
+            <span class="sp-ico" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9.5a4 4 0 1 0 0 5"/><path d="M7 10.5h5"/><path d="M7 13.5h5"/></svg>
+            </span>
+            <div class="sp-txt-col">
+              <span class="sp-lbl" id="budgetSegLbl">Presupuesto</span>
+              <span class="sp-val-text num" id="budgetSummaryText">0 – 450 €</span>
+            </div>
+          </button>
+
+          <button type="button" class="sp-cta" id="heroSearchBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span id="heroSearchTxt">Buscar pisos</span>
+          </button>
+        </div>
+
+        <div class="popover-panel hidden" id="cityPopover" role="region" aria-label="City selector">
+          <div class="pop-sec-title" id="popCitiesTitle">Ciudades de Europa</div>
+          <div class="city-list city-list-single" id="cityResultsList"></div>
+        </div>
+
+        <div class="popover-panel hidden" id="datePopover" role="region" aria-label="Date range picker">
+          <div class="cal-presets" id="calPresets"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <button type="button" class="icon-btn" id="calPrevMonth" aria-label="Previous month">‹</button>
+            <span class="num" style="font-size:0.82rem;color:var(--text-secondary);" id="calSelectionRangeLabel"></span>
+            <button type="button" class="icon-btn" id="calNextMonth" aria-label="Next month">›</button>
+          </div>
+          <div class="cal-months" id="calMonthsContainer"></div>
+          <div class="cal-flex-row" id="calFlexRow"></div>
+        </div>
+
+        <div class="popover-panel hidden" id="guestsPopover" role="region" aria-label="Housing type and people">
+          <div class="pop-sec-title" id="popTypeTitle">Tipo de alojamiento</div>
+          <div class="type-grid" id="propertyTypeGrid"></div>
+          <div class="stepper-row">
+            <div>
+              <div style="font-weight:700;font-size:0.88rem;" id="popPeopleTitle">Personas</div>
+              <div style="font-size:0.74rem;color:var(--text-secondary);" id="popPeopleHint">Para dividir el alquiler de piso entero</div>
+            </div>
+            <div class="stepper-ctrls">
+              <button type="button" class="icon-btn" id="peopleMinusBtn" aria-label="Decrease people">−</button>
+              <span class="num" style="font-weight:800;min-width:22px;text-align:center;" id="peopleStepperVal">3</span>
+              <button type="button" class="icon-btn" id="peoplePlusBtn" aria-label="Increase people">+</button>
+            </div>
+          </div>
+          <div class="stepper-row">
+            <label for="splitToggleCheck" style="font-weight:600;font-size:0.85rem;cursor:pointer;" id="splitPerPersonLbl">Dividir precio por persona</label>
+            <label class="ios-switch">
+              <input type="checkbox" id="splitToggleCheck" checked>
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+          <div class="guests-extra-sec">
+            <div class="pop-sec-title" id="guestsRoomsLbl">Habitaciones mínimas</div>
+            <div class="guests-pills-row" id="guestsRoomsGroup"></div>
+          </div>
+          <div class="guests-extra-sec">
+            <div class="pop-sec-title" id="guestsQuickFiltersLbl">Filtros rápidos</div>
+            <div class="guests-pills-row">
+              <button type="button" class="pill-btn" id="gNoCommBtn"><span id="gNoCommTxt">0% Comisión</span></button>
+              <button type="button" class="pill-btn" id="gDwBtn"><span id="gDwTxt">Lavavajillas</span></button>
+              <button type="button" class="pill-btn" id="gWashBtn"><span id="gWashTxt">Lavadora</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="popover-panel hidden" id="budgetPopover" role="region" aria-label="Budget and rooms">
+          <div class="pop-sec-title" id="popBudgetTitle">Presupuesto</div>
+          <div class="range-inputs-row">
+            <div class="range-box">
+              <label for="landMinPrice" id="landMinPriceLbl">Mín.</label>
+              <input id="landMinPrice" class="range-num-input" type="number" min="0" step="25" value="0">
+            </div>
+            <div class="range-box">
+              <label for="landMaxPrice" id="landMaxPriceLbl">Máx.</label>
+              <input id="landMaxPrice" class="range-num-input" type="number" min="0" step="25" value="450">
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;" id="landBudgetPresets"></div>
+          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-subtle);">
+            <div class="pop-sec-title" id="popRoomsTitle">Habitaciones</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;" id="landRoomsGroup"></div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <footer class="legal-disclaimer" id="landDisclaimer"></footer>
+  </div>
+
+  <!-- ================= 2. EXPLORER VIEW ================= -->
+  <div id="appView" class="hidden" style="position:relative;">
+    <header class="app-topbar">
+      <button type="button" class="brand" id="appBrandBtn" aria-label="Back to search">
+        <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="enGrad2" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#10b981"/>
+            </linearGradient>
+          </defs>
+          <rect width="28" height="28" rx="8" fill="#12151d"/>
+          <path d="M6.5 14.5L14 7.5L21.5 14.5" stroke="url(#enGrad2)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M9 13V20.5H19V13" stroke="#f4f4f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="14" cy="16" r="1.8" fill="url(#enGrad2)"/>
+        </svg>
+        <span>EuroNest</span>
+      </button>
+
+      <div class="compact-search-pill">
+        <button type="button" class="csp-btn" id="cspCityBtn"></button>
+        <span class="csp-sep" aria-hidden="true"></span>
+        <button type="button" class="csp-btn num" id="cspDatesBtn">20 feb – 15 jun</button>
+        <span class="csp-sep" aria-hidden="true"></span>
+        <button type="button" class="csp-btn" id="cspGuestsBtn">Piso entero · 3p</button>
+        <span class="csp-sep" aria-hidden="true"></span>
+        <button type="button" class="csp-btn num" id="cspBudgetBtn">0 – 450 €</button>
+      </div>
+
+      <div class="nav-actions">
+        <div class="menu-anchor">
+          <button type="button" class="icon-btn" id="appLangBtn" aria-label="Language" aria-expanded="false"></button>
+        </div>
+        <div class="menu-anchor">
+          <button type="button" class="icon-btn symbol-btn" id="appCurrBtn" aria-label="Currency" aria-expanded="false">€</button>
+        </div>
+        <button type="button" class="ghost-btn" id="favFilterBtn" aria-pressed="false">♥ <span class="num" id="favCountBadge">0</span></button>
+        <button type="button" class="icon-btn" id="appSettingsBtn" aria-label="Ajustes">⚙</button>
+      </div>
+    </header>
+
+    <div class="filter-toolbar">
+      <div class="search-filter-wrap">
+        <input id="streetFilterInput" class="search-filter-input" type="text" autocomplete="off" placeholder="Filtrar calle, distrito o metro…">
+      </div>
+
+      <div class="inline-price-pill">
+        <input id="barMinPrice" class="inline-num-input" type="number" min="0" step="25" value="0" aria-label="Min price">
+        <span style="color:var(--text-muted);font-size:0.78rem;">–</span>
+        <input id="barMaxPrice" class="inline-num-input" type="number" min="0" step="25" value="450" aria-label="Max price">
+        <span class="num" style="font-size:0.76rem;color:var(--text-secondary);font-weight:700;" id="barPriceUnit">€</span>
+      </div>
+
+      <button type="button" class="pill-btn" id="openFiltersBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span id="filtersBtnTxt">Filtros</span>
+        <span class="sp-micro-pill num hidden" id="activeFilterCount">0</span>
+      </button>
+
+      <select id="sortFilterSelect" class="pill-select" aria-label="Sort by">
+        <option value="price_asc" id="optSortAsc">Precio: menor a mayor</option>
+        <option value="price_desc" id="optSortDesc">Precio: mayor a menor</option>
+        <option value="value" id="optSortVal">Mejor €/m²</option>
+        <option value="largest" id="optSortArea">Más amplios</option>
+        <option value="metro" id="optSortMetro">Más cerca metro</option>
+      </select>
+
+      <button type="button" class="pill-btn primary-solid" id="liveScrapeBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span id="liveScrapeTxt">Buscar nuevos</span>
+      </button>
+
+      <div class="segmented" role="group" aria-label="View mode">
+        <button type="button" class="seg-btn active" id="vSplitBtn">Mixta</button>
+        <button type="button" class="seg-btn" id="vGridBtn">Lista</button>
+        <button type="button" class="seg-btn" id="vMapBtn">Mapa</button>
+      </div>
+
+      <div class="results-meta" aria-live="polite">
+        <strong class="num" style="color:var(--text-primary);" id="resultsCountVal">16</strong>
+        <span id="resultsCountLbl">resultados</span>
+      </div>
+    </div>
+
+    <div id="upcomingCityBanner" class="city-banner hidden"></div>
+
+    <div class="explorer-layout" id="explorerLayout">
+      <div class="cards-pane" id="cardsPane">
+        <div class="cards-grid" id="cardsGrid"></div>
+        <div id="partnerLinksStrip" class="partner-links-strip hidden" aria-label="Partner portals"></div>
+        <footer class="legal-disclaimer legal-disclaimer-app" id="appDisclaimer"></footer>
+      </div>
+      <div class="map-pane" id="mapPane">
+        <div class="map-overlay-ctrls">
+          <button type="button" class="metro-pill active" id="metroToggleBtn" aria-pressed="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="16" rx="3"/><path d="M4 11h16"/><path d="M8 19l-2 3"/><path d="M16 19l2 3"/><circle cx="8.5" cy="15" r="1"/><circle cx="15.5" cy="15" r="1"/></svg>
+            <span id="metroOverlayLbl">Metro</span>
+            <span class="metro-badges" id="metroBadges"></span>
+          </button>
+        </div>
+        <div id="map"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 3. DEDICATED LISTING PAGE ================= -->
+  <div id="listingView" class="hidden">
+    <header class="app-topbar">
+      <button type="button" class="ghost-btn" id="backToResultsBtn">← <span id="backToResultsTxt">Volver a resultados</span></button>
+      <div class="nav-actions">
+        <div class="menu-anchor">
+          <button type="button" class="icon-btn" id="listLangBtn" aria-label="Language" aria-expanded="false"></button>
+        </div>
+        <div class="menu-anchor">
+          <button type="button" class="icon-btn symbol-btn" id="listCurrBtn" aria-label="Currency" aria-expanded="false">€</button>
+        </div>
+        <button type="button" class="icon-btn" id="listSettingsBtn" aria-label="Ajustes">⚙</button>
+      </div>
+    </header>
+    <main class="listing-main" id="listingMainContent"></main>
+    <footer class="legal-disclaimer" id="listDisclaimer"></footer>
+  </div>
+
+  <!-- 3D DOT-MATRIX GLOBE + ORBITING MONOCHROME WHITE LOGOS SCANNER OVERLAY -->
+  <div id="scannerOverlay" class="scanner-backdrop hidden" role="status" aria-live="polite" aria-modal="true">
+    <div class="scanner-stage">
+      <div class="globe-orbit-stage" id="globeOrbitStage">
+        <div class="scanner-globe-glow" aria-hidden="true"></div>
+        <div class="globe-orbit-ring" id="globeOrbitLogos" aria-hidden="true"></div>
+        <canvas id="scanGlobeCanvas" width="260" height="260" aria-hidden="true"></canvas>
+      </div>
+
+      <div class="scanner-text-block">
+        <div class="scanner-title-row">
+          <span id="scanCityFlag"></span>
+          <h2 class="scanner-title" id="scanTitle">Buscando pisos en Varsovia…</h2>
+        </div>
+        <p class="scan-phase-text" id="scanPhaseText">Conectando con portales europeos y locales…</p>
+        <div class="scan-progress-row">
+          <div class="scan-progress-track">
+            <div class="scan-progress-fill" id="scanProgressBar"></div>
+          </div>
+          <span class="num scan-percent" id="scanPercent">0%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING MENUS -->
+  <div class="dropdown-menu hidden" id="langMenu" role="menu"></div>
+  <div class="dropdown-menu hidden" id="currMenu" role="menu"></div>
+
+  <!-- ANCHORED FLOATING FILTERS POPOVER -->
+  <div class="filters-popover hidden" id="filtersDrawer" role="dialog" aria-labelledby="filtersHeading">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 id="filtersHeading" style="font-family:var(--font-display);font-size:1.05rem;font-weight:800;">Filtros</h2>
+      <button type="button" class="icon-btn" id="closeFiltersBtn" aria-label="Cerrar">✕</button>
+    </div>
+
+    <div class="setting-group">
+      <span class="setting-label" id="budgetFilterLbl">Presupuesto</span>
+      <div class="range-inputs-row">
+        <div class="range-box">
+          <label for="drawerMinPrice" id="drawerMinLbl">Mín.</label>
+          <input id="drawerMinPrice" class="range-num-input" type="number" min="0" step="25" value="0">
+        </div>
+        <div class="range-box">
+          <label for="drawerMaxPrice" id="drawerMaxLbl">Máx.</label>
+          <input id="drawerMaxPrice" class="range-num-input" type="number" min="0" step="25" value="450">
+        </div>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <span class="setting-label" id="drawerRoomsLbl">Habitaciones</span>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;" id="drawerRoomsGroup"></div>
+    </div>
+
+    <div class="setting-group">
+      <span class="setting-label" id="areaRangeLbl">Superficie (m²)</span>
+      <div class="range-inputs-row">
+        <div class="range-box">
+          <label for="minAreaInput" id="areaMinLbl">Mín.</label>
+          <input id="minAreaInput" class="range-num-input" type="number" min="0" step="5" value="0">
+        </div>
+        <div class="range-box">
+          <label for="maxAreaInput" id="areaMaxLbl">Máx.</label>
+          <input id="maxAreaInput" class="range-num-input" type="number" min="0" step="5" value="0" placeholder="∞">
+        </div>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <span class="setting-label" id="platformsLbl">Plataformas</span>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;" id="platformFilterGroup"></div>
+    </div>
+
+    <div class="setting-group">
+      <span class="setting-label" id="quickRulesLbl">Características</span>
+      <button type="button" class="pill-btn" id="f4rBtn" style="justify-content:flex-start;border-radius:10px;padding:9px 12px;"><span id="f4rTxt">Con Salón / 4+ Hab</span></button>
+      <button type="button" class="pill-btn" id="fNoCommBtn" style="justify-content:flex-start;border-radius:10px;padding:9px 12px;"><span id="fNoCommTxt">0% Comisión</span></button>
+      <button type="button" class="pill-btn" id="fNearMetroBtn" style="justify-content:flex-start;border-radius:10px;padding:9px 12px;"><span id="fNearMetroTxt">≤ 10 min Metro</span></button>
+      <button type="button" class="pill-btn" id="fDwBtn" style="justify-content:flex-start;border-radius:10px;padding:9px 12px;"><span id="fDwTxt">Lavavajillas</span></button>
+      <button type="button" class="pill-btn" id="fWashBtn" style="justify-content:flex-start;border-radius:10px;padding:9px 12px;"><span id="fWashTxt">Lavadora</span></button>
+    </div>
+
+    <button type="button" class="pill-btn primary-solid" id="drawerResetFiltersBtn" style="justify-content:center;border-radius:10px;padding:10px;">Limpiar filtros</button>
+  </div>
+
+  <!-- COMPARE DOCK -->
+  <div class="compare-dock hidden" id="compareDock">
+    <span style="font-size:0.82rem;font-weight:600;"><span id="compareCountVal" class="num">0</span>/3 <span id="compareSelLbl">Comparar</span></span>
+    <button type="button" class="pill-btn primary-solid" id="openCompareBtn">Comparar seleccionados</button>
+    <button type="button" class="icon-btn" id="clearCompareBtn" aria-label="Clear compare">✕</button>
+  </div>
+
+  <!-- TRUE FULLSCREEN PHOTO LIGHTBOX -->
+  <div class="hidden" id="lightboxModal" role="dialog" aria-modal="true" aria-label="Photo gallery">
+    <div class="lightbox-shell" id="lightboxContent"></div>
+  </div>
+
+  <!-- COMPARE MODAL -->
+  <div class="modal-backdrop hidden" id="compareModal" role="dialog" aria-modal="true" aria-label="Compare apartments">
+    <div class="modal-card" id="compareModalContent"></div>
+  </div>
+
+  <!-- SETTINGS DRAWER -->
+  <div class="drawer-backdrop hidden" id="settingsDrawer" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
+    <aside class="drawer-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 id="settingsHeading" style="font-family:var(--font-display);font-size:1.15rem;font-weight:800;">Ajustes</h2>
+        <button type="button" class="icon-btn" id="closeSettingsBtn" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="setting-group">
+        <label class="setting-label" for="setLangSelect" id="setLangLbl">Idioma de interfaz</label>
+        <select id="setLangSelect" class="pill-select" style="width:100%;border-radius:10px;padding:10px 12px;"></select>
+      </div>
+
+      <div class="setting-group">
+        <label class="setting-label" for="setCurrSelect" id="setCurrLbl">Moneda</label>
+        <select id="setCurrSelect" class="pill-select" style="width:100%;border-radius:10px;padding:10px 12px;">
+          <option value="EUR">EUR (€) — Euro</option>
+          <option value="PLN">PLN (zł) — Polish Złoty</option>
+          <option value="USD">USD ($) — US Dollar</option>
+          <option value="GBP">GBP (£) — British Pound</option>
+          <option value="CHF">CHF — Swiss Franc</option>
+          <option value="CZK">CZK (Kč) — Czech Koruna</option>
+        </select>
+        <span class="num" style="font-size:0.74rem;color:var(--text-muted);" id="exchangeInfoLbl">Tipo de cambio real: 1 PLN = 0,2267 EUR</span>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label" id="setPriceModeLbl">Mostrar precio principal</span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="pill-btn active" id="setPerPersonBtn" style="flex:1;justify-content:center;">/ pers / mes</button>
+          <button type="button" class="pill-btn" id="setEntireFlatBtn" style="flex:1;justify-content:center;">piso entero</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label" id="setAreaUnitLbl">Unidad de superficie</span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="pill-btn active" id="setM2Btn" style="flex:1;justify-content:center;">m²</button>
+          <button type="button" class="pill-btn" id="setFt2Btn" style="flex:1;justify-content:center;">ft²</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label" id="setMapThemeLbl">Estilo de mapa</span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="pill-btn active" id="setMapDarkBtn" style="flex:1;justify-content:center;">Oscuro</button>
+          <button type="button" class="pill-btn" id="setMapLightBtn" style="flex:1;justify-content:center;">Claro</button>
+        </div>
+      </div>
+
+      <div class="setting-group" style="flex-direction:row;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid var(--border-subtle);">
+        <label for="setReducedMotionCheck" style="font-size:0.86rem;font-weight:600;cursor:pointer;" id="setReducedMotionLbl">Reducir animaciones</label>
+        <label class="ios-switch">
+          <input type="checkbox" id="setReducedMotionCheck">
+          <span class="ios-slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-group partner-apis-section">
+        <span class="setting-label" id="partnerApisLbl">APIs oficiales (opcional)</span>
+        <p class="partner-apis-note" id="idealistaNoteLbl">Idealista bloquea búsquedas automáticas (DataDome). Añade tu clave oficial gratuita de developers.idealista.com para activarlo aquí.</p>
+        <label class="partner-field-lbl" for="setIdealistaKey" id="idealistaKeyLbl">Idealista API Key</label>
+        <input id="setIdealistaKey" class="partner-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="••••••••">
+        <label class="partner-field-lbl" for="setIdealistaSecret" id="idealistaSecretLbl">Idealista API Secret</label>
+        <input id="setIdealistaSecret" class="partner-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="••••••••">
+        <button type="button" class="pill-btn primary-solid" id="savePartnerKeysBtn" style="width:100%;justify-content:center;border-radius:10px;padding:10px;margin-top:4px;">Guardar claves</button>
+        <div class="partner-keys-status" id="partnerKeysStatus" aria-live="polite"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="./data/bundle.js"></script>
+  <script src="./logos.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

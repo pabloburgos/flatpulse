@@ -1,0 +1,1386 @@
+"""EuroNest Local Server & Pan-European Multi-Portal Live Aggregator API (CORS-Enabled)."""
+import os
+import sys
+import re
+import json
+import time
+import math
+import urllib.error
+import urllib.parse
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(APP_DIR)
+SCRAPER_DIR = os.path.join(ROOT_DIR, "scraper_v3")
+if SCRAPER_DIR not in sys.path:
+    sys.path.insert(0, SCRAPER_DIR)
+if APP_DIR not in sys.path:
+    sys.path.insert(0, APP_DIR)
+
+from crawl_round4b_4pok import (
+    SUBURBS, fetch_text, parse_num, extract_czynsz_from_text,
+    parse_appliances_and_flags, parse_adresowo, parse_gethome,
+    resolve_nuxt, decode_morizon_photo_id
+)
+from europe_providers import (
+    EUR_RATE,
+    CACHE_TTL_SEC as EU_CACHE_TTL_SEC,
+    EUROPE_CITY_SLUGS,
+    CIRCUIT_BREAKER_CODES,
+    cache_get,
+    cache_set,
+    cache_entry_count,
+    get_partner_links,
+    fetch_europe_connectors,
+    polite_fetch_text,
+    is_circuit_open,
+    trip_circuit,
+    get_circuit_status,
+    _normalize_property_type,
+    _matches_property_type,
+    _normalize_iso_date,
+    _is_available_for_dates,
+    _jitter_coords,
+    _is_physically_sane,
+    _classify_property_type,
+    _SALON_RX,
+    _PRIVATE_ROOM_RX,
+    _strip_html,
+)
+from cache_db import (
+    init_db as init_cache_db,
+    upsert_listings,
+    query_listings,
+    get_pool_state,
+    get_pool_meta,
+    mark_pool_fetched,
+    clear_city_pools,
+    db_stats,
+    get_partner_keys_status,
+    save_partner_keys,
+)
+import cache_db as _cache_db_mod
+
+# Initialize SQLite WAL cache on import
+init_cache_db()
+
+# Single-flight SWR background refresh tracking
+import threading
+_INFLIGHT_LOCK = threading.Lock()
+_INFLIGHT_POOLS = set()
+
+_PL_SINGLE_ROOM_RX = re.compile(
+    r"wynajm[a-ząćęłńóśźż]*\s+poko[ij]|pok[oó]j\s+do\s+wynaj|na\s+pokoje|dla\s+1\s+os",
+    re.I,
+)
+
+# All 18 official Warsaw districts (approximate centroids for fast direct search-page pins)
+WARSAW_DISTRICT_COORDS = {
+    "srodmiescie": (52.2319, 21.0067),
+    "mokotow":     (52.1930, 21.0338),
+    "wola":        (52.2356, 20.9675),
+    "ochota":      (52.2121, 20.9726),
+    "zoliborz":    (52.2690, 20.9800),
+    "bielany":     (52.2905, 20.9350),
+    "praga-polnoc": (52.2565, 21.0390),
+    "praga polnoc": (52.2565, 21.0390),
+    "praga-poludnie": (52.2310, 21.0730),
+    "praga poludnie": (52.2310, 21.0730),
+    "targowek":    (52.2790, 21.0550),
+    "ursynow":     (52.1480, 21.0450),
+    "bemowo":      (52.2395, 20.9090),
+    "wilanow":     (52.1650, 21.0890),
+    "wlochy":      (52.2015, 20.9165),
+    "ursus":       (52.1950, 20.8810),
+    "bialoleka":   (52.3175, 20.9650),
+    "wawer":       (52.2030, 21.1580),
+    "rembertow":   (52.2600, 21.1630),
+    "wesola":      (52.2480, 21.2250),
+}
+
+OTODOM_ROOMS_MAP = {
+    "ONE": 1, "TWO": 2, "THREE": 3, "FOUR": 4, "FIVE": 5,
+    "SIX": 6, "SEVEN": 7, "EIGHT": 8, "NINE": 9, "TEN": 10,
+}
+
+# Persistent Translation Cache (memory + disk)
+import threading
+_TRANS_LOCK = threading.Lock()
+_TRANS_CACHE_PATH = os.path.join(APP_DIR, "data", "translation_cache.json")
+_TRANS_CACHE = {}
+_TRANS_LOADED = False
+
+
+def _load_trans_cache_locked():
+    global _TRANS_LOADED
+    if _TRANS_LOADED:
+        return
+    _TRANS_LOADED = True
+    try:
+        if os.path.exists(_TRANS_CACHE_PATH):
+            with open(_TRANS_CACHE_PATH, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, dict):
+                _TRANS_CACHE.update(raw)
+    except Exception:
+        pass
+
+
+def _save_trans_cache_locked():
+    try:
+        os.makedirs(os.path.dirname(_TRANS_CACHE_PATH), exist_ok=True)
+        tmp = f"{_TRANS_CACHE_PATH}.tmp.{os.getpid()}.{threading.get_ident()}"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_TRANS_CACHE, f, ensure_ascii=False)
+        os.replace(tmp, _TRANS_CACHE_PATH)
+    except Exception:
+        pass
+
+
+def _chunk_text_sentences(text, max_len=1150):
+    s = str(text or "").strip()
+    if len(s) <= max_len:
+        return [s] if s else []
+    chunks = []
+    cur = ""
+    for part in re.split(r"(?<=[.!?;\n])\s+", s):
+        if len(cur) + len(part) + 1 <= max_len:
+            cur = f"{cur} {part}".strip() if cur else part
+        else:
+            if cur:
+                chunks.append(cur)
+            if len(part) > max_len:
+                for i in range(0, len(part), max_len):
+                    chunks.append(part[i:i + max_len])
+                cur = ""
+            else:
+                cur = part
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def _translate_chunk_online(chunk, target):
+    q = urllib.parse.quote(chunk)
+    # 1. Google Translate gtx endpoint (polite, respects circuit breaker)
+    g_url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl={urllib.parse.quote(target)}&dt=t&q={q}"
+    if not is_circuit_open(g_url):
+        st, _, body = polite_fetch_text(g_url, timeout=8, accept="application/json")
+        if st == 200 and body:
+            try:
+                data = json.loads(body)
+                if isinstance(data, list) and data and isinstance(data[0], list):
+                    txt = "".join(str(p[0]) for p in data[0] if isinstance(p, list) and p and p[0])
+                    if txt.strip():
+                        return txt.strip(), str(data[2] if len(data) > 2 else "auto"), "google"
+            except Exception:
+                pass
+    # 2. Polite fallback: MyMemory public API (max ~450 chars per call cleanly)
+    src_guess = "pl" if re.search(r"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]", chunk) else "autodetect"
+    if len(chunk) <= 420:
+        mm_url = f"https://api.mymemory.translated.net/get?q={q}&langpair={src_guess}|{urllib.parse.quote(target)}"
+        if not is_circuit_open(mm_url):
+            st2, _, body2 = polite_fetch_text(mm_url, timeout=8, accept="application/json")
+            if st2 == 200 and body2:
+                try:
+                    d2 = json.loads(body2)
+                    t_out = str((d2.get("responseData") or {}).get("translatedText") or "").strip()
+                    if t_out and "MYMEMORY WARNING" not in t_out.upper():
+                        return t_out, src_guess, "mymemory"
+                except Exception:
+                    pass
+    else:
+        sub_out = []
+        sub_chunks = _chunk_text_sentences(chunk, max_len=400)
+        ok_all = True
+        for sc in sub_chunks:
+            sc_q = urllib.parse.quote(sc)
+            mm_url = f"https://api.mymemory.translated.net/get?q={sc_q}&langpair={src_guess}|{urllib.parse.quote(target)}"
+            if is_circuit_open(mm_url):
+                ok_all = False
+                break
+            st2, _, body2 = polite_fetch_text(mm_url, timeout=8, accept="application/json")
+            if st2 == 200 and body2:
+                try:
+                    d2 = json.loads(body2)
+                    t_out = str((d2.get("responseData") or {}).get("translatedText") or "").strip()
+                    if t_out and "MYMEMORY WARNING" not in t_out.upper():
+                        sub_out.append(t_out)
+                        continue
+                except Exception:
+                    pass
+            ok_all = False
+            break
+        if ok_all and sub_out:
+            return " ".join(sub_out), src_guess, "mymemory"
+    return None, "auto", "none"
+
+
+def translate_text(text, target="es"):
+    import hashlib
+    clean = str(text or "").strip()
+    tl = re.sub(r"[^a-zA-Z-]", "", str(target or "es")).lower()[:5] or "es"
+    if not clean:
+        return {"ok": True, "translated": "", "source_lang": "auto", "target": tl, "provider": "none", "cached": True}
+    cache_key = f"{tl}:{hashlib.sha1(clean.encode('utf-8')).hexdigest()}"
+    with _TRANS_LOCK:
+        _load_trans_cache_locked()
+        if cache_key in _TRANS_CACHE:
+            entry = dict(_TRANS_CACHE[cache_key])
+            entry["cached"] = True
+            return entry
+
+    # Chunk at <=420 chars so MyMemory and Google both return 100% complete untruncated translations
+    chunks = _chunk_text_sentences(clean, max_len=420)
+    translated_parts = []
+    detected = "auto"
+    used_provider = "none"
+    for ch in chunks:
+        tr, sl, prov = _translate_chunk_online(ch, tl)
+        if not tr:
+            return {
+                "ok": False,
+                "translated": clean,
+                "source_lang": detected,
+                "target": tl,
+                "provider": "fallback",
+                "cached": False,
+            }
+        translated_parts.append(tr)
+        if detected == "auto" and sl:
+            detected = sl
+        used_provider = prov
+
+    result = {
+        "ok": True,
+        "translated": " ".join(translated_parts).strip(),
+        "source_lang": detected,
+        "target": tl,
+        "provider": used_provider,
+        "cached": False,
+    }
+    with _TRANS_LOCK:
+        _load_trans_cache_locked()
+        _TRANS_CACHE[cache_key] = result
+        _save_trans_cache_locked()
+    return result
+
+
+def _otodom_rooms_query(min_rooms):
+    if min_rooms >= 4:
+        return "%5BFOUR%2CFIVE%2CSIX%2CSEVEN%2CEIGHT%2CNINE%2CTEN%5D"
+    if min_rooms == 3:
+        return "%5BTHREE%2CFOUR%2CFIVE%2CSIX%2CSEVEN%2CEIGHT%2CNINE%2CTEN%5D"
+    if min_rooms == 2:
+        return "%5BTWO%2CTHREE%2CFOUR%2CFIVE%5D"
+    return "%5BONE%2CTWO%2CTHREE%2CFOUR%5D"
+
+
+def _resolve_pl_district_coords(cid, district_name, street_name, seed_str, clat, clng):
+    if cid == "warsaw":
+        d_norm = _ascii_pl(district_name).strip()
+        for dk, (dlat, dlng) in WARSAW_DISTRICT_COORDS.items():
+            if dk in d_norm or d_norm in dk:
+                return _jitter_coords(dlat, dlng, f"{seed_str}:{street_name}")
+    return _jitter_coords(clat, clng, f"{cid}:{district_name}:{seed_str}")
+
+
+def _extract_otodom_search_items(html_txt, cid, cfg, city_match, clat, clng):
+    """Extract listings directly from Otodom search page __NEXT_DATA__ (36+ items/page)."""
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html_txt, re.S)
+    if not m:
+        return []
+    try:
+        data = json.loads(m.group(1))
+        items = (((data.get("props") or {}).get("pageProps") or {}).get("data") or {}).get("searchAds", {}).get("items") or []
+    except Exception:
+        return []
+    out = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        slug = str(it.get("slug") or "").strip()
+        if not slug:
+            continue
+        rm_raw = str(it.get("roomsNumber") or "").upper()
+        rooms = OTODOM_ROOMS_MAP.get(rm_raw, int(parse_num(rm_raw) or 0))
+        tp = it.get("totalPrice") or {}
+        base = parse_num(tp.get("value") if isinstance(tp, dict) else tp)
+        rp = it.get("rentPrice") or {}
+        rent = parse_num(rp.get("value") if isinstance(rp, dict) else rp) or 0
+        m2 = parse_num(it.get("areaInSquareMeters")) or 50
+        imgs_raw = it.get("images") or []
+        photos = []
+        for im in imgs_raw:
+            if isinstance(im, dict):
+                pu = im.get("large") or im.get("medium") or im.get("url")
+                if pu and str(pu).startswith("http"):
+                    photos.append(str(pu))
+            elif isinstance(im, str) and im.startswith("http"):
+                photos.append(im)
+        if not base or not photos:
+            continue
+        loc = it.get("location") or {}
+        addr = loc.get("address") or {}
+        street = str((addr.get("street") or {}).get("name") or "").strip()
+        rg_locs = ((loc.get("reverseGeocoding") or {}).get("locations")) or []
+        city_name = ""
+        district = ""
+        for rl in rg_locs:
+            if not isinstance(rl, dict):
+                continue
+            lvl = str(rl.get("locationLevel") or "")
+            if lvl == "city_or_village":
+                city_name = str(rl.get("name") or "")
+            elif lvl in ("district", "residential") and not district:
+                district = str(rl.get("name") or "")
+        if city_name and city_match not in _ascii_pl(city_name):
+            continue
+        lat, lng = _resolve_pl_district_coords(cid, district, street, str(it.get("id") or slug), clat, clng)
+        seller_type = "private" if (it.get("agency") is None or it.get("isPrivateOwner")) else "agency"
+        title = str(it.get("title") or "").strip()
+        short_desc = re.sub(r"<[^>]+>", " ", str(it.get("shortDescription") or "")).strip()
+        desc = short_desc or f"{title} — {district or cfg['label']} ({int(round(m2))} m², {rooms} hab.)."
+        out.append({
+            "source": "otodom",
+            "seller_type": seller_type,
+            "url": f"https://www.otodom.pl/pl/oferta/{slug}",
+            "title": title,
+            "district": district or cfg["label"],
+            "street": street,
+            "lat": lat,
+            "lng": lng,
+            "rooms": rooms,
+            "area_m2": m2,
+            "base_pln": base,
+            "struct_czynsz": rent if rent > 0 else None,
+            "photos": photos[:15],
+            "description": desc,
+            "attrs": "",
+        })
+    return out
+
+PL_HEADERS = {
+    "Accept-Language": "pl-PL,pl;q=0.9,en;q=0.8",
+}
+
+
+def _polite_pl_fetch_text(url, timeout=12):
+    status, final_u, text = polite_fetch_text(url, timeout=timeout, headers=PL_HEADERS)
+    if status != 200 or not text:
+        raise RuntimeError(f"HTTP {status} for {url}")
+    return status, final_u, text
+
+POLISH_CITY_CFG = {
+    "warsaw":  {"slug": "warszawa", "voiv": "mazowieckie",   "match": "warsz", "lat": 52.2297, "lng": 21.0122, "label": "Varsovia"},
+    "krakow":  {"slug": "krakow",   "voiv": "malopolskie",   "match": "krak",  "lat": 50.0647, "lng": 19.9450, "label": "Cracovia"},
+    "wroclaw": {"slug": "wroclaw",  "voiv": "dolnoslaskie",  "match": "wroc",  "lat": 51.1079, "lng": 17.0385, "label": "Breslavia"},
+    "gdansk":  {"slug": "gdansk",   "voiv": "pomorskie",     "match": "gdan",  "lat": 54.3520, "lng": 18.6466, "label": "Gdansk"},
+    "poznan":  {"slug": "poznan",   "voiv": "wielkopolskie", "match": "pozn",  "lat": 52.4064, "lng": 16.9252, "label": "Poznań"},
+    "lodz":    {"slug": "lodz",     "voiv": "lodzkie",       "match": "lodz",  "lat": 51.7592, "lng": 19.4560, "label": "Łódź"},
+}
+
+WARSAW_METRO_STATIONS = [
+    ("Kabaty", "M1", 52.1319, 21.0655), ("Natolin", "M1", 52.1404, 21.0575),
+    ("Imielin", "M1", 52.1497, 21.0457), ("Stokłosy", "M1", 52.1563, 21.0345),
+    ("Ursynów", "M1", 52.1642, 21.0270), ("Służew", "M1", 52.1726, 21.0265),
+    ("Wilanowska", "M1", 52.1817, 21.0227), ("Wierzbno", "M1", 52.1904, 21.0167),
+    ("Racławicka", "M1", 52.1984, 21.0129), ("Pole Mokotowskie", "M1", 52.2089, 21.0079),
+    ("Politechnika", "M1", 52.2175, 21.0148), ("Centrum", "M1", 52.2307, 21.0108),
+    ("Świętokrzyska", "M1", 52.2355, 21.0085), ("Ratusz Arsenał", "M1", 52.2447, 21.0014),
+    ("Dworzec Gdański", "M1", 52.2535, 20.9990), ("Plac Wilsona", "M1", 52.2688, 20.9854),
+    ("Marymont", "M1", 52.2768, 20.9721), ("Słodowiec", "M1", 52.2804, 20.9617),
+    ("Stare Bielany", "M1", 52.2815, 20.9495), ("Wawrzyszew", "M1", 52.2862, 20.9393),
+    ("Młociny", "M1", 52.2913, 20.9293),
+    ("Bemowo", "M2", 52.2398, 20.9136), ("Ulrychów", "M2", 52.2387, 20.9334),
+    ("Księcia Janusza", "M2", 52.2367, 20.9502), ("Młynów", "M2", 52.2345, 20.9628),
+    ("Płocka", "M2", 52.2319, 20.9735), ("Rondo Daszyńskiego", "M2", 52.2301, 20.9840),
+    ("Rondo ONZ", "M2", 52.2330, 20.9985), ("Nowy Świat-Uniwersytet", "M2", 52.2371, 21.0169),
+    ("Centrum Nauki Kopernik", "M2", 52.2403, 21.0315), ("Stadion Narodowy", "M2", 52.2465, 21.0442),
+    ("Dworzec Wileński", "M2", 52.2546, 21.0537), ("Szwedzka", "M2", 52.2618, 21.0631),
+    ("Targówek Mieszkaniowy", "M2", 52.2690, 21.0748), ("Trocka", "M2", 52.2775, 21.0870),
+    ("Zacisze", "M2", 52.2852, 21.1011), ("Bródno", "M2", 52.2903, 21.1165)
+]
+
+def _ascii_pl(s):
+    return (s or "").lower().translate(str.maketrans("ąćęłńóśźż", "acelnoszz"))
+
+def translate_pl_title_es(title):
+    s = str(title or "").strip()
+    replacements = [
+        (r"\bdo wynaj[eę]cia\b", "En alquiler"),
+        (r"\boddzielne pokoje\b", "habitaciones independientes"),
+        (r"\bniezale[zż]ne pokoje\b", "habitaciones independientes"),
+        (r"\bmieszkanie\b", "Piso"),
+        (r"\bblisko metra\b", "cerca del metro"),
+        (r"\bblisko metro\b", "cerca del metro"),
+        (r"\bod zaraz\b", "disponible ya"),
+        (r"\bbezpo[sś]rednio\b", "Particular"),
+        (r"\bbez prowizji\b", "sin comisión"),
+        (r"\bgarderob[aąę]\b", "vestidor"),
+        (r"\bbalkonem\b", "con balcón"),
+        (r"\bbalkon\b", "balcón"),
+        (r"\bgara[zż]em\b", "con garaje"),
+        (r"\bgara[zż]\b", "garaje"),
+        (r"\bparkingiem\b", "con garaje"),
+        (r"\bparking\b", "garaje"),
+        (r"\btarasem\b", "con terraza"),
+        (r"\btaras\b", "terraza"),
+        (r"\bwind[aąę]\b", "ascensor"),
+        (r"\bklimatyzacj[aąę]\b", "aire acondicionado"),
+        (r"\bklimatyzowane\b", "con aire acondicionado"),
+        (r"\bzmywark[aąę]\b", "lavavajillas"),
+        (r"\bpralk[aąę]\b", "lavadora"),
+        (r"\bpokoje\b", "hab."),
+        (r"\bpok\.", "hab."),
+        (r"\b(\d+)P\b", r"\1 hab."),
+        (r"\s*\|\s*", " · "),
+    ]
+    for pat, rep in replacements:
+        s = re.sub(pat, rep, s, flags=re.IGNORECASE)
+    return re.sub(r"\s{2,}", " ", s).strip(" ·,-|")
+
+def nearest_metro_warsaw(lat, lng):
+    best = ("Centrum", "M1", 15)
+    best_d = 9e9
+    for st, ln, slat, slng in WARSAW_METRO_STATIONS:
+        d_m = math.hypot((lat - slat) * 111320.0, (lng - slng) * 68400.0)
+        if d_m < best_d:
+            best_d = d_m
+            walk_min = max(2, int(round((d_m * 1.28) / 78.0)))
+            best = (st, ln, walk_min)
+    return best
+
+def parse_otodom_city(url, city_match):
+    _, _, t = _polite_pl_fetch_text(url)
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', t, re.S)
+    if not m:
+        return None
+    data = json.loads(m.group(1))
+    ad = data.get("props", {}).get("pageProps", {}).get("ad")
+    if not ad or (ad.get("status") and ad.get("status") != "active"):
+        return None
+    chars = {c.get("key"): c.get("value") for c in ad.get("characteristics", [])}
+    title = ad.get("title", "")
+    desc = re.sub(r"<[^>]+>", "\n", ad.get("description", ""))
+    rooms = parse_num(chars.get("rooms_num"))
+    m2 = parse_num(chars.get("m"))
+    base = parse_num(chars.get("price"))
+    rent = parse_num(chars.get("rent"))
+    loc = ad.get("location", {}) or {}
+    coords = loc.get("coordinates", {}) or {}
+    lat, lng = coords.get("latitude"), coords.get("longitude")
+    addr = loc.get("address", {}) or {}
+    district = (addr.get("district") or {}).get("name", "")
+    subdistrict = (addr.get("subdistrict") or {}).get("name", "")
+    street = (addr.get("street") or {}).get("name", "")
+    city = (addr.get("city") or {}).get("name", "")
+    if city and city_match not in _ascii_pl(city):
+        return None
+    photos = [p.get("large") or p.get("medium") for p in ad.get("images", []) if (p.get("large") or p.get("medium"))]
+    seller_type = "agency" if (ad.get("advertiserType") or "").lower() == "agency" else "private"
+    attrs_txt = " ".join(str(x) for x in [ad.get("features", []), ad.get("featuresByCategory", [])])
+    return {
+        "source": "otodom", "seller_type": seller_type, "url": url, "title": title,
+        "district": district or subdistrict, "street": street, "lat": lat, "lng": lng,
+        "rooms": rooms, "area_m2": m2, "base_pln": base, "struct_czynsz": rent,
+        "photos": photos[:15], "description": desc, "attrs": attrs_txt
+    }
+
+def parse_olx_city(url, city_match):
+    _, final_u, t = _polite_pl_fetch_text(url)
+    if "otodom.pl" in final_u:
+        return parse_otodom_city(final_u.split("?")[0], city_match)
+    m = re.search(r'window\.__PRERENDERED_STATE__\s*=\s*"((?:\\.|[^"\\])*)"', t)
+    if not m:
+        return None
+    raw = json.loads('"' + m.group(1) + '"')
+    st_data = json.loads(raw)
+    ad = (st_data.get("ad") or {}).get("ad") or {}
+    if not ad or not ad.get("isActive", True):
+        return None
+    if "otodom.pl" in (ad.get("externalUrl") or ""):
+        return None
+    params = {p.get("key"): p for p in ad.get("params", [])}
+    def pv(k):
+        p = params.get(k) or {}
+        return p.get("normalizedValue") or p.get("value")
+    rooms_raw = pv("rooms")
+    rm = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}.get(str(rooms_raw).lower(), parse_num(rooms_raw))
+    m2 = parse_num(pv("m"))
+    rent = parse_num(pv("rent"))
+    pr = ad.get("price") or {}
+    base = parse_num(pr.get("regularPrice", {}).get("value") if isinstance(pr, dict) else pr)
+    loc = ad.get("location") or {}
+    if loc.get("cityName") and city_match not in _ascii_pl(loc["cityName"]):
+        return None
+    mp = ad.get("map") or {}
+    lat, lng = mp.get("lat"), mp.get("lon")
+    photos = []
+    for ph in ad.get("photos", []):
+        if isinstance(ph, str):
+            photos.append(ph.split(";")[0])
+        elif isinstance(ph, dict) and ph.get("link"):
+            photos.append(ph["link"].replace("{width}", "1200").replace("{height}", "900"))
+    desc = re.sub(r"<[^>]+>", "\n", ad.get("description", ""))
+    attrs_txt = " ".join(f"{p.get('name','')}: {p.get('value','')}" for p in ad.get("params", []))
+    return {
+        "source": "olx", "seller_type": "private" if not ad.get("isBusiness") else "agency",
+        "url": url, "title": ad.get("title", ""), "district": loc.get("districtName", ""),
+        "street": "", "lat": lat, "lng": lng, "rooms": rm, "area_m2": m2,
+        "base_pln": base, "struct_czynsz": rent, "photos": photos[:15],
+        "description": desc, "attrs": attrs_txt
+    }
+
+def parse_morizon_or_gratka_city(url, src, city_match):
+    _, _, t = _polite_pl_fetch_text(url)
+    m = re.search(r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', t, re.S)
+    if not m:
+        return None
+    arr = json.loads(m.group(1))
+    prop_obj = None
+    for el in arr[:30]:
+        if isinstance(el, dict) and "description" in el and ("photos" in el or "numberOfRoomsCount" in el):
+            prop_obj = el
+            break
+    if not prop_obj:
+        return None
+    res = {k: resolve_nuxt(arr, v, 0) for k, v in prop_obj.items() if k in (
+        "title", "description", "price", "location", "numberOfRoomsCount", "numberOfRooms",
+        "area", "floorFormatted", "photos", "equipments", "detailedInformation", "contact", "utilities"
+    )}
+    loc = res.get("location") or {}
+    loc_list = " ".join(str(x) for x in (loc.get("location") or []))
+    if loc_list and city_match not in _ascii_pl(loc_list):
+        return None
+    center = (loc.get("map") or {}).get("center") or {}
+    lat, lng = center.get("latitude"), center.get("longitude")
+    price_obj = res.get("price") or {}
+    base = parse_num(price_obj.get("amount") if isinstance(price_obj, dict) else price_obj)
+    rooms = parse_num(res.get("numberOfRoomsCount") or res.get("numberOfRooms"))
+    area_obj = res.get("area") or {}
+    m2 = parse_num(area_obj.get("total") if isinstance(area_obj, dict) else area_obj)
+    photos = []
+    for ph in (res.get("photos") or []):
+        if isinstance(ph, dict):
+            pid = ph.get("id") or ""
+            dec = decode_morizon_photo_id(pid)
+            if dec:
+                photos.append(dec)
+            elif ph.get("url"):
+                photos.append(ph["url"])
+    desc = re.sub(r"<[^>]+>", "\n", str(res.get("description") or ""))
+    attrs = json.dumps([res.get("equipments"), res.get("detailedInformation"), res.get("utilities")], ensure_ascii=False)
+    contact = res.get("contact") or {}
+    seller_type = "agency" if contact.get("agency") or contact.get("companyName") else "private"
+    return {
+        "source": src, "seller_type": seller_type, "url": url,
+        "title": str(res.get("title") or ""), "district": loc_list,
+        "street": str(loc.get("street") or ""), "lat": lat, "lng": lng,
+        "rooms": rooms, "area_m2": m2, "base_pln": base, "struct_czynsz": None,
+        "photos": photos[:15], "description": desc, "attrs": attrs
+    }
+
+CACHE = {}
+CACHE_TTL_SEC = EU_CACHE_TTL_SEC
+SWR_STALE_TTL_SEC = 21600  # 6 hours stale-while-revalidate window
+
+def load_base_warsaw_flats():
+    path = os.path.join(APP_DIR, "data", "warsaw_flats.json")
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _normalize_url_key(u):
+    return str(u or "").split("?")[0].split("#")[0].rstrip("/").lower()
+
+
+def _extract_olx_search_items(html_txt, city_match):
+    """Extract OLX listings directly from search page __PRERENDERED_STATE__ (50+ ads/page in 1 HTTP call)."""
+    m = re.search(r'window\.__PRERENDERED_STATE__\s*=\s*"((?:\\.|[^"\\])*)"', html_txt)
+    if not m:
+        return []
+    try:
+        raw = json.loads('"' + m.group(1) + '"')
+        sd = json.loads(raw)
+        ads = (((sd.get("listing") or {}).get("listing") or {}).get("ads")) or []
+    except Exception:
+        return []
+    out = []
+    for ad in ads:
+        if not isinstance(ad, dict) or not ad.get("isActive", True):
+            continue
+        ext_u = str(ad.get("externalUrl") or "")
+        if "otodom.pl" in ext_u:
+            continue
+        ad_url = str(ad.get("url") or "").split("?")[0]
+        if not ad_url or "olx.pl" not in ad_url:
+            continue
+        loc = ad.get("location") or {}
+        cname = str(loc.get("cityName") or "")
+        if cname and city_match not in _ascii_pl(cname):
+            continue
+        params = {p.get("key"): p for p in (ad.get("params") or []) if isinstance(p, dict)}
+        def _pv(k):
+            p = params.get(k) or {}
+            return p.get("normalizedValue") or p.get("value")
+        rooms_raw = _pv("rooms")
+        rm = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}.get(str(rooms_raw).lower(), parse_num(rooms_raw))
+        m2 = parse_num(_pv("m"))
+        rent = parse_num(_pv("rent"))
+        pr = ad.get("price") or {}
+        base = parse_num((pr.get("regularPrice") or {}).get("value") if isinstance(pr, dict) else pr)
+        mp = ad.get("map") or {}
+        lat, lng = mp.get("lat"), mp.get("lon")
+        photos = []
+        for ph in (ad.get("photos") or []):
+            if isinstance(ph, str):
+                photos.append(ph.split(";")[0])
+            elif isinstance(ph, dict) and ph.get("link"):
+                photos.append(ph["link"].replace("{width}", "1200").replace("{height}", "900"))
+        if not photos:
+            for ps in (ad.get("photosSet") or []):
+                if isinstance(ps, str) and ps.startswith("http"):
+                    photos.append(ps.split(";")[0])
+        if not base or not photos:
+            continue
+        desc = re.sub(r"<[^>]+>", "\n", str(ad.get("description") or ""))
+        attrs_txt = " ".join(f"{p.get('name','')}: {p.get('value','')}" for p in (ad.get("params") or []) if isinstance(p, dict))
+        out.append({
+            "source": "olx",
+            "seller_type": "private" if not ad.get("isBusiness") else "agency",
+            "url": ad_url,
+            "title": str(ad.get("title") or ""),
+            "district": str(loc.get("districtName") or ""),
+            "street": "",
+            "lat": lat,
+            "lng": lng,
+            "rooms": rm,
+            "area_m2": m2,
+            "base_pln": base,
+            "struct_czynsz": rent if (rent and rent > 0) else None,
+            "photos": photos[:15],
+            "description": desc,
+            "attrs": attrs_txt,
+        })
+    return out
+
+
+def _build_provider_counts(flats, seed_keys=None):
+    counts = {k: 0 for k in (seed_keys or [])}
+    for f in flats:
+        pk = f.get("platform_key", "")
+        if pk:
+            counts[pk] = counts.get(pk, 0) + 1
+    return counts
+
+
+def _spawn_swr_refresh(pool_key, fn):
+    with _INFLIGHT_LOCK:
+        if pool_key in _INFLIGHT_POOLS:
+            return
+        _INFLIGHT_POOLS.add(pool_key)
+
+    def _runner():
+        try:
+            fn()
+        except Exception:
+            pass
+        finally:
+            with _INFLIGHT_LOCK:
+                _INFLIGHT_POOLS.discard(pool_key)
+
+    t = threading.Thread(target=_runner, name=f"swr-{pool_key}", daemon=True)
+    t.start()
+
+
+def search_europe_city(
+    city_id="warsaw",
+    min_pln=0,
+    max_pln=9000,
+    min_rooms=1,
+    property_type="entire",
+    people=1,
+    check_in="",
+    check_out="",
+    flex_days=0,
+    refresh=False,
+):
+    cid = (city_id or "warsaw").lower().strip()
+    min_pln = max(0, int(min_pln))
+    max_pln = max(min_pln, int(max_pln))
+    pt_norm = _normalize_property_type(property_type)
+    raw_min_rooms = int(min_rooms or 0)
+    people_n = max(1, int(people or 1))
+    eff_min_rooms = max(raw_min_rooms, people_n if (pt_norm == "entire" and raw_min_rooms <= 0) else 1)
+    ci = _normalize_iso_date(check_in)
+    co = _normalize_iso_date(check_out)
+    fx = max(0, int(flex_days or 0))
+    max_eur = max(350.0, round(max_pln * EUR_RATE, 2))
+
+    partner_links = get_partner_links(cid, max_eur=int(round(max_eur)), min_rooms=eff_min_rooms)
+    pool_key = f"pool:{cid}:{pt_norm}:{eff_min_rooms}"
+
+    # SQLite WAL Fast Path: Fresh Hit (<5ms) or Stale-While-Revalidate (instant + background refresh)
+    if not refresh:
+        pstate = get_pool_state(pool_key, fresh_ttl=CACHE_TTL_SEC, stale_ttl=SWR_STALE_TTL_SEC)
+        if pstate in ("fresh", "stale"):
+            rows = query_listings(
+                cid,
+                property_type=pt_norm,
+                min_rooms=eff_min_rooms,
+                min_pln=min_pln,
+                max_pln=max_pln,
+                check_in=ci,
+                flex_days=fx,
+                max_age_sec=SWR_STALE_TTL_SEC,
+            )
+            if rows:
+                pmeta = get_pool_meta(pool_key) or {}
+                seed_p = list((pmeta.get("providers") or {}).keys())
+                prov_counts = _build_provider_counts(rows, seed_keys=seed_p)
+                if pstate == "stale":
+                    _spawn_swr_refresh(
+                        pool_key,
+                        lambda: search_europe_city(
+                            city_id=cid, min_pln=0, max_pln=max(max_pln, 25000),
+                            min_rooms=eff_min_rooms, property_type=pt_norm, people=people_n,
+                            check_in=ci, check_out=co, flex_days=fx, refresh=True,
+                        ),
+                    )
+                return {
+                    "source": "live",
+                    "city": cid,
+                    "property_type": pt_norm,
+                    "eff_min_rooms": eff_min_rooms,
+                    "check_in": ci,
+                    "check_out": co,
+                    "cached": True,
+                    "cache_mode": "sqlite_fresh" if pstate == "fresh" else "swr",
+                    "providers": prov_counts,
+                    "scraped_count": len(rows),
+                    "parsed_count": len(rows),
+                    "new_added": len(rows),
+                    "total": len(rows),
+                    "partner_links": partner_links,
+                    "flats": rows,
+                }
+
+    # Non-Polish European cities: run pan-European + national connectors in parallel
+    if cid not in POLISH_CITY_CFG:
+        eu_flats, eu_providers = fetch_europe_connectors(
+            cid, max_eur=max(max_eur, 4500.0), min_rooms=eff_min_rooms, id_base=8000,
+            property_type=pt_norm, check_in=ci, check_out=co, flex_days=fx,
+        )
+        # Bulk index full city pool into SQLite before narrowing by caller's price range
+        if eu_flats:
+            upsert_listings(cid, eu_flats)
+        filtered = [
+            f for f in eu_flats
+            if min_pln <= int(f.get("total_pln", 0)) <= max_pln
+            and int(f.get("rooms", 1)) >= eff_min_rooms
+            and _matches_property_type(str(f.get("property_type") or "entire"), pt_norm)
+            and _is_available_for_dates(str(f.get("available_from") or ""), ci, fx)
+        ]
+        # Recompute provider counts after strict price/type/rooms/date filtering
+        post_providers = _build_provider_counts(filtered, seed_keys=(eu_providers or {}).keys())
+        ha_open = "housinganywhere.com" in get_circuit_status()
+        # Mark pool fresh when we have real listings (only withhold caching if degraded to tiny/empty result)
+        if eu_flats and not (len(eu_flats) < 5 and ha_open and (eu_providers or {}).get("HousingAnywhere", 0) == 0):
+            mark_pool_fetched(pool_key, len(eu_flats), _build_provider_counts(eu_flats, seed_keys=(eu_providers or {}).keys()))
+        return {
+            "source": "live" if filtered else "partner_links",
+            "city": cid,
+            "property_type": pt_norm,
+            "eff_min_rooms": eff_min_rooms,
+            "check_in": ci,
+            "check_out": co,
+            "cached": False,
+            "cache_mode": "live",
+            "providers": post_providers,
+            "scraped_count": len(eu_flats),
+            "parsed_count": len(eu_flats),
+            "new_added": len(filtered),
+            "total": len(filtered),
+            "partner_links": partner_links,
+            "flats": filtered,
+        }
+        ha_open = "housinganywhere.com" in get_circuit_status()
+        if filtered and not (ha_open and post_providers.get("HousingAnywhere", 0) == 0):
+            cache_set(cache_key, payload, ttl=CACHE_TTL_SEC)
+        return payload
+
+    cfg = POLISH_CITY_CFG[cid]
+    slug, voiv, city_match, clat, clng = cfg["slug"], cfg["voiv"], cfg["match"], cfg["lat"], cfg["lng"]
+
+    # Equal treatment across all 80 European cities: do NOT prepend static warsaw_flats.json
+    base_flats = []
+    seen_urls = set()
+    by_portal = {k: [] for k in ["olx", "otodom", "adresowo", "morizon", "gratka", "gethome"]}
+    seen_cand = set()
+    otodom_direct_raw = []
+
+    def add_cand(url, src):
+        cu = url.split("?")[0].split("#")[0].rstrip("/")
+        ck = cu.lower()
+        if ck not in seen_urls and ck not in seen_cand:
+            seen_cand.add(ck)
+            by_portal[src].append((cu, src))
+
+    if eff_min_rooms >= 4:
+        olx_rooms = ["four"]
+        adr_rooms = ["4-pokojowe"]
+    elif eff_min_rooms == 3:
+        olx_rooms = ["three", "four"]
+        adr_rooms = ["3-pokojowe", "4-pokojowe"]
+    elif eff_min_rooms == 2:
+        olx_rooms = ["two", "three", "four"]
+        adr_rooms = ["2-pokojowe", "3-pokojowe", "4-pokojowe"]
+    else:
+        olx_rooms = ["one", "two", "three", "four"]
+        adr_rooms = ["1-pokojowe", "2-pokojowe", "3-pokojowe", "4-pokojowe"]
+
+    ot_rooms = _otodom_rooms_query(eff_min_rooms)
+
+    search_pages = []
+    for rm in olx_rooms:
+        for pg in (1, 2, 3):
+            search_pages.append(("olx", f"https://www.olx.pl/nieruchomosci/mieszkania/wynajem/{slug}/?search%5Bfilter_enum_rooms%5D%5B0%5D={rm}&search%5Bfilter_float_price%3Ato%5D={max_pln}&page={pg}"))
+    for pg in (1, 2, 3):
+        search_pages.append(("otodom", f"https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/{voiv}/{slug}?roomsNumber={ot_rooms}&priceMax={max_pln}&page={pg}"))
+    for ar in adr_rooms:
+        search_pages.append(("adresowo", f"https://adresowo.pl/mieszkania/{slug}/{ar}/"))
+    search_pages.append(("morizon", f"https://www.morizon.pl/do-wynajecia/mieszkania/{slug}/?ps%5Bnumber_of_rooms_from%5D={eff_min_rooms}&ps%5Bprice_to%5D={max_pln}&page=1"))
+    search_pages.append(("gratka", f"https://gratka.pl/nieruchomosci/mieszkania/{slug}/wynajem?liczba-pokoi:min={eff_min_rooms}&cena-calkowita:max={max_pln}"))
+    search_pages.append(("gethome", f"https://gethome.pl/mieszkania/do-wynajecia/{slug}/?rooms={max(2, eff_min_rooms)}&price__lte={max_pln}"))
+
+    olx_direct_raw = []
+
+    def discover_one(sp):
+        src, su = sp
+        found = []
+        direct = []
+        try:
+            _, _, html = _polite_pl_fetch_text(su)
+            if src == "olx":
+                # Direct high-yield extraction from __PRERENDERED_STATE__ (50+ ads/page in 1 HTTP call!)
+                direct = _extract_olx_search_items(html, city_match)
+                if not direct:
+                    for m in re.findall(r'href="((?:https://www\.olx\.pl)?/d/oferta/[^"]+?\.html)(?:\?[^"]*)?"', html)[:16]:
+                        found.append((("https://www.olx.pl" + m) if m.startswith("/") else m, "olx"))
+            elif src == "adresowo":
+                for m in re.findall(r'href="(/o/[^"]+)"', html)[:10]:
+                    found.append(("https://adresowo.pl" + m.split("?")[0], "adresowo"))
+            elif src == "otodom":
+                # Direct high-yield extraction from __NEXT_DATA__ (36+ items/page in 1 HTTP call!)
+                direct = _extract_otodom_search_items(html, cid, cfg, city_match, clat, clng)
+                if not direct:
+                    for s in re.findall(r'"slug":"([^"]+-ID[A-Za-z0-9]+)"', html)[:16]:
+                        found.append((f"https://www.otodom.pl/pl/oferta/{s}", "otodom"))
+            elif src == "morizon":
+                for m in re.findall(r'href="(/oferta/wynajem[^"]+|https://www\.morizon\.pl/oferta/wynajem[^"]+)"', html)[:8]:
+                    found.append((("https://www.morizon.pl" + m) if m.startswith("/") else m, "morizon"))
+            elif src == "gratka":
+                for m in re.findall(r'href="(https://gratka\.pl/nieruchomosci/[^"]+/ob/\d+)"', html)[:8]:
+                    found.append((m, "gratka"))
+            elif src == "gethome":
+                for m in re.findall(r'href="(/oferta/[^"]+-\d+/?|https://gethome\.pl/oferta/[^"]+-\d+/?)"', html)[:8]:
+                    found.append((("https://gethome.pl" + m) if m.startswith("/") else m, "gethome"))
+        except Exception:
+            pass
+        return src, found, direct
+
+    # Kick off pan-European connectors (HA + Flatio + Spotahome + Uniplaces + Pepe + partner feeds) in parallel
+    with ThreadPoolExecutor(max_workers=2) as eu_ex:
+        eu_future = eu_ex.submit(
+            fetch_europe_connectors, cid, max_eur, eff_min_rooms, 8000, pt_norm, ci, co, fx
+        )
+
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            for src_tag, found_list, direct_list in ex.map(discover_one, search_pages):
+                for u, src in found_list:
+                    add_cand(u, src)
+                if direct_list:
+                    if src_tag == "otodom":
+                        otodom_direct_raw.extend(direct_list)
+                    elif src_tag == "olx":
+                        olx_direct_raw.extend(direct_list)
+
+        # Keep at most 12 quick detail enrichments for Adresowo/Gethome/Morizon/Gratka (OLX + Otodom are direct!)
+        candidates = []
+        idx = 0
+        while len(candidates) < 12:
+            added_round = False
+            for src in ["adresowo", "gethome", "morizon", "gratka", "olx", "otodom"]:
+                if idx < len(by_portal[src]):
+                    candidates.append(by_portal[src][idx])
+                    added_round = True
+                    if len(candidates) >= 12:
+                        break
+            if not added_round:
+                break
+            idx += 1
+
+        def parse_one(item):
+            u, src = item
+            if is_circuit_open(u):
+                return None
+            try:
+                if src == "olx": return parse_olx_city(u, city_match)
+                if src == "otodom": return parse_otodom_city(u, city_match)
+                if src == "adresowo": return parse_adresowo(u)
+                if src in ("morizon", "gratka"): return parse_morizon_or_gratka_city(u, src, city_match)
+                if src == "gethome": return parse_gethome(u)
+            except urllib.error.HTTPError as e:
+                if e.code in CIRCUIT_BREAKER_CODES:
+                    trip_circuit(u, e.code)
+                return None
+            except Exception:
+                return None
+
+        scraped_raw = list(otodom_direct_raw) + list(olx_direct_raw)
+        if candidates:
+            with ThreadPoolExecutor(max_workers=6) as ex:
+                futs = [ex.submit(parse_one, c) for c in candidates]
+                for fut in as_completed(futs):
+                    res = fut.result()
+                    if res:
+                        scraped_raw.append(res)
+
+        try:
+            eu_flats, eu_providers = eu_future.result()
+        except Exception:
+            eu_flats, eu_providers = [], {}
+
+    live_extras = []
+    city_offset = {"warsaw": 1000, "krakow": 2000, "wroclaw": 3000, "gdansk": 4000, "poznan": 5000, "lodz": 6000}[cid]
+    next_id = city_offset + 1
+    providers_count = {k: 0 for k in ["OLX", "Otodom", "Adresowo", "Morizon", "Gratka", "Gethome", "Pepe Housing", "HousingAnywhere", "Flatio", "Spotahome", "Uniplaces"]}
+    for pk in (eu_providers or {}):
+        providers_count.setdefault(pk, 0)
+    normalized_base = []
+    for bf in base_flats:
+        bcopy = dict(bf)
+        bcopy.setdefault("property_type", "entire")
+        bcopy.setdefault("available_from", "")
+        if (
+            _matches_property_type(bcopy["property_type"], pt_norm)
+            and int(bcopy.get("rooms", 1)) >= eff_min_rooms
+            and min_pln <= int(bcopy.get("total_pln", 0)) <= max_pln
+        ):
+            normalized_base.append(bcopy)
+            pk = bcopy.get("platform_key", "")
+            if pk in providers_count:
+                providers_count[pk] += 1
+    base_flats = normalized_base
+
+    plat_map = {"olx": "OLX", "otodom": "Otodom", "adresowo": "Adresowo", "morizon": "Morizon", "gratka": "Gratka", "gethome": "Gethome"}
+    for p in scraped_raw:
+        lat = p.get("lat")
+        lng = p.get("lng")
+        if lat is None or lng is None:
+            continue
+        if abs(float(lat) - clat) >= 0.16 or abs(float(lng) - clng) >= 0.22:
+            continue
+        td = (p["title"] + "\n" + p["description"]).lower()
+        if cid == "warsaw" and any(sb in (p["district"] + " " + td) for sb in SUBURBS):
+            continue
+        rooms = int(p["rooms"] or 0)
+        if rooms < eff_min_rooms or len(p["photos"]) < 1:
+            continue
+        area_m2_chk = int(round(p["area_m2"] or 50))
+        pl_pt = _classify_property_type(p["title"], p["description"], rooms=rooms, area_m2=area_m2_chk)
+        if not _matches_property_type(pl_pt, pt_norm):
+            continue
+        if not _is_physically_sane(rooms, area_m2_chk, pl_pt):
+            continue
+        if pt_norm == "entire":
+            if area_m2_chk < 24 and rooms >= 2:
+                continue
+            if _PL_SINGLE_ROOM_RX.search(td) or _PRIVATE_ROOM_RX.search(td):
+                continue
+        flags = parse_appliances_and_flags(p["title"], p["description"], p["attrs"])
+        if flags["unfurn"] or flags["women_only"] or flags["room_only"]:
+            continue
+        base = p["base_pln"]
+        if not base or base < 1200 or base > max(12000, max_pln * 1.15):
+            continue
+        parsed_cz = extract_czynsz_from_text(p["description"], base)
+        cz = p["struct_czynsz"] if (p["struct_czynsz"] and p["struct_czynsz"] > 0) else (parsed_cz or 0)
+        media = 250 if cz > 0 else 600
+        total_pln = int(round(base + cz + media))
+        if total_pln < min_pln or total_pln > max_pln:
+            continue
+
+        area_m2 = int(round(p["area_m2"] or 50))
+        if cid == "warsaw":
+            st_name, st_line, walk_min = nearest_metro_warsaw(float(lat), float(lng))
+        else:
+            st_name, st_line, walk_min = "", "", 0
+
+        url_key = _normalize_url_key(p["url"])
+        if url_key in seen_urls:
+            continue
+        seen_urls.add(url_key)
+
+        plat_key = plat_map.get(p["source"], p["source"].title())
+        if plat_key in providers_count:
+            providers_count[plat_key] += 1
+        no_comm = bool(flags["no_comm"] or p["seller_type"] == "private")
+        agency_fee_pln = 0 if no_comm else int(round(base))
+        disp_title = translate_pl_title_es(p["title"])
+
+        live_extras.append({
+            "id": next_id,
+            "city_id": cid,
+            "property_type": pl_pt,
+            "available_from": "",
+            "name": p["title"],
+            "raw_title": p["title"],
+            "display_title": disp_title,
+            "sub": p["district"] or cfg["label"],
+            "address": f"{p['street']}, {p['district']}".strip(", ") or cfg["label"],
+            "district": p["district"] or cfg["label"],
+            "platform": f"{plat_key} / {'Particular' if no_comm else 'Agencia'}",
+            "platform_key": plat_key,
+            "url": p["url"],
+            "lat": float(lat),
+            "lng": float(lng),
+            "metro_station": st_name,
+            "metro_line": st_line,
+            "metro_walk_min": walk_min,
+            "area_m2": area_m2,
+            "rooms": rooms,
+            "has_salon": bool(pl_pt == "entire" and area_m2 >= 50 and _SALON_RX.search(td)),
+            "bed_type": "mixed",
+            "dishwasher": bool(flags["has_dw"]),
+            "washer": bool(flags["has_w"]),
+            "furnished": True,
+            "total_pln": total_pln,
+            "rent_pln": int(round(base)),
+            "bills_pln": int(round(cz + media)),
+            "deposit_pln": int(round(base)),
+            "no_commission": no_comm,
+            "commission_eur": 0.0 if no_comm else round(base * EUR_RATE, 2),
+            "agency_fee_pln": agency_fee_pln,
+            "fee_label": "0,00 € (Directo)" if no_comm else "Agencia (1 mes)",
+            "price_per_m2_pln": round(total_pln / max(area_m2, 1), 1),
+            "is_new": True,
+            "description": p["description"][:700],
+            "cover": p["photos"][0],
+            "gallery": p["photos"],
+            "gallery_labels": []
+        })
+        next_id += 1
+
+    # Merge pan-European connector listings with strict deduplication, room, budget, type & date checks
+    eu_added = 0
+    for ef in eu_flats:
+        uk = _normalize_url_key(ef.get("url"))
+        if uk in seen_urls:
+            continue
+        if int(ef.get("rooms", 1)) < eff_min_rooms:
+            continue
+        if not (min_pln <= int(ef.get("total_pln", 0)) <= max_pln):
+            continue
+        if not _matches_property_type(str(ef.get("property_type") or "entire"), pt_norm):
+            continue
+        if not _is_available_for_dates(str(ef.get("available_from") or ""), ci, fx):
+            continue
+        seen_urls.add(uk)
+        if cid == "warsaw" and ef.get("lat") and ef.get("lng"):
+            st_name, st_line, walk_min = nearest_metro_warsaw(float(ef["lat"]), float(ef["lng"]))
+            ef = dict(ef)
+            ef["metro_station"] = st_name
+            ef["metro_line"] = st_line
+            ef["metro_walk_min"] = walk_min
+        pk = ef.get("platform_key", "")
+        if pk:
+            providers_count[pk] = providers_count.get(pk, 0) + 1
+        live_extras.append(ef)
+        eu_added += 1
+
+    all_flats = base_flats + live_extras
+    if all_flats:
+        upsert_listings(cid, all_flats)
+    payload = {
+        "source": "live",
+        "city": cid,
+        "property_type": pt_norm,
+        "eff_min_rooms": eff_min_rooms,
+        "check_in": ci,
+        "check_out": co,
+        "cached": False,
+        "cache_mode": "live",
+        "providers": providers_count,
+        "scraped_count": len(candidates) + len(otodom_direct_raw) + len(olx_direct_raw) + len(eu_flats),
+        "parsed_count": len(scraped_raw) + len(eu_flats),
+        "new_added": len(live_extras),
+        "total": len(all_flats),
+        "partner_links": partner_links,
+        "flats": all_flats
+    }
+    open_circuits = get_circuit_status()
+    ha_degraded = ("housinganywhere.com" in open_circuits) and (providers_count.get("HousingAnywhere", 0) == 0)
+    pl_degraded = any(
+        h in open_circuits
+        for h in ("www.olx.pl", "www.otodom.pl", "adresowo.pl", "www.morizon.pl", "gratka.pl", "gethome.pl")
+    )
+    # Mark pool fresh when multi-portal yield is healthy (even if one secondary host like HA is cooling down)
+    if all_flats and not pl_degraded and not (ha_degraded and len(all_flats) < 10):
+        mark_pool_fetched(pool_key, len(all_flats), providers_count)
+    return payload
+
+
+# ---------------------------------------------------------------------------
+# Full Untruncated Listing Detail Extractor + Complete Translation
+# ---------------------------------------------------------------------------
+def _extract_full_description_from_html(url, html_txt):
+    u_low = str(url or "").lower()
+    # 1. Pisos.com description__content
+    if "pisos.com" in u_low:
+        m = re.search(r'<div[^>]*class="[^"]*description__content[^"]*"[^>]*>(.*?)</div>', html_txt, re.S)
+        if m:
+            txt = _strip_html(m.group(1))
+            if len(txt) > 60:
+                return txt
+    # 2. Fotocasa __initial_props__ detail description
+    if "fotocasa.es" in u_low:
+        m = re.search(r'<script[^>]*id="__initial_props__"[^>]*>(.*?)</script>', html_txt, re.S)
+        if m:
+            try:
+                props = json.loads(m.group(1))
+                re_obj = ((props.get("initialDetail") or {}).get("realEstate")) or {}
+                d_txt = _strip_html(str(re_obj.get("description") or ""))
+                if len(d_txt) > 60:
+                    return d_txt
+            except Exception:
+                pass
+    # 3. Otodom __NEXT_DATA__
+    if "otodom.pl" in u_low:
+        m = re.search(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', html_txt, re.S)
+        if m:
+            try:
+                data = json.loads(m.group(1))
+                ad = (data.get("props") or {}).get("pageProps", {}).get("ad") or {}
+                d_txt = _strip_html(str(ad.get("description") or ""))
+                if len(d_txt) > 60:
+                    return d_txt
+            except Exception:
+                pass
+    # 4. OLX __PRERENDERED_STATE__
+    if "olx.pl" in u_low:
+        m = re.search(r'window\.__PRERENDERED_STATE__\s*=\s*"((?:\\.|[^"\\])*)"', html_txt)
+        if m:
+            try:
+                st_data = json.loads(json.loads('"' + m.group(1) + '"'))
+                ad = ((st_data.get("ad") or {}).get("ad")) or {}
+                d_txt = _strip_html(str(ad.get("description") or ""))
+                if len(d_txt) > 60:
+                    return d_txt
+            except Exception:
+                pass
+    # 5. JSON-LD longest description fallback
+    best_desc = ""
+    for ld_raw in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', html_txt, re.S):
+        try:
+            ld = json.loads(ld_raw)
+        except Exception:
+            continue
+        objs = ld if isinstance(ld, list) else [ld]
+        for obj in objs:
+            if not isinstance(obj, dict):
+                continue
+            nodes = obj.get("@graph") if isinstance(obj.get("@graph"), list) else [obj]
+            for n in nodes:
+                if isinstance(n, dict) and n.get("description"):
+                    cand = _strip_html(str(n["description"]))
+                    if len(cand) > len(best_desc):
+                        best_desc = cand
+    if len(best_desc) > 60:
+        return best_desc
+    # 6. OpenGraph / meta description fallback
+    for pat in (
+        r'<meta[^>]+property="og:description"[^>]+content="([^"]+)"',
+        r'<meta[^>]+name="description"[^>]+content="([^"]+)"',
+    ):
+        mm = re.search(pat, html_txt, re.I)
+        if mm:
+            cand = _strip_html(mm.group(1))
+            if len(cand) > len(best_desc):
+                best_desc = cand
+    return best_desc
+
+
+def fetch_listing_detail(url, target="es", title=""):
+    raw_u = str(url or "").strip()
+    if not raw_u.startswith("http"):
+        return {"ok": False, "error": "Invalid URL", "original_description": "", "translated_description": ""}
+    uk = _normalize_url_key(raw_u)
+    full_desc = None
+    if hasattr(_cache_db_mod, "get_cached_detail"):
+        try:
+            full_desc = _cache_db_mod.get_cached_detail(uk, ttl=86400)
+        except Exception:
+            full_desc = None
+    detail_cached = bool(full_desc)
+    if not full_desc:
+        st, _, html_txt = polite_fetch_text(raw_u, timeout=10)
+        if st == 200 and html_txt:
+            full_desc = _extract_full_description_from_html(raw_u, html_txt)
+            if full_desc and hasattr(_cache_db_mod, "set_cached_detail"):
+                try:
+                    _cache_db_mod.set_cached_detail(uk, full_desc)
+                except Exception:
+                    pass
+    full_desc = str(full_desc or "").strip()
+    tr_desc_res = translate_text(full_desc, target=target) if full_desc else {"translated": "", "source_lang": "auto", "provider": "none", "cached": True}
+    tr_title_res = translate_text(title, target=target) if str(title or "").strip() else {"translated": ""}
+    return {
+        "ok": bool(full_desc),
+        "url": raw_u,
+        "cached": detail_cached,
+        "target": target,
+        "source_lang": tr_desc_res.get("source_lang", "auto"),
+        "translation_provider": tr_desc_res.get("provider", "none"),
+        "original_description": full_desc,
+        "translated_description": tr_desc_res.get("translated", full_desc),
+        "original_title": str(title or "").strip(),
+        "translated_title": tr_title_res.get("translated", str(title or "").strip()),
+    }
+
+
+# Backwards-compatible alias
+scrape_live_city = search_europe_city
+
+class EuroNestHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=APP_DIR, **kwargs)
+
+    def end_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.end_headers()
+
+    def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/translate":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                raw_body = self.rfile.read(min(length, 65536)).decode("utf-8", "replace")
+                body = json.loads(raw_body) if raw_body.strip() else {}
+                text = str(body.get("text") or "")
+                target = str(body.get("target") or "es")
+            except Exception:
+                self._send_json(400, {"ok": False, "error": "Invalid JSON body"})
+                return
+            self._send_json(200, translate_text(text, target=target))
+            return
+        if parsed.path == "/api/config":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                raw_body = self.rfile.read(min(length, 16384)).decode("utf-8", "replace")
+                body = json.loads(raw_body) if raw_body.strip() else {}
+                if not isinstance(body, dict):
+                    raise ValueError("Expected JSON object")
+            except Exception:
+                self._send_json(400, {"ok": False, "error": "Invalid JSON body"})
+                return
+            keys_status = save_partner_keys(body)
+            # Clear ES/IT/PT pools so newly configured Idealista API takes effect immediately
+            for c_id, c_info in EUROPE_CITY_SLUGS.items():
+                if c_info.get("cc") in ("ES", "IT", "PT"):
+                    clear_city_pools(c_id)
+            self._send_json(200, {
+                "ok": True,
+                "keys": keys_status,
+                "db": db_stats(),
+                "open_circuits": get_circuit_status(),
+            })
+            return
+        self._send_json(404, {"ok": False, "error": "Not found"})
+
+    def do_GET(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/health":
+            self._send_json(200, {
+                "ok": True,
+                "version": "9.0",
+                "cache_entries": cache_entry_count(),
+                "db": db_stats(),
+                "cities_supported": len(EUROPE_CITY_SLUGS),
+                "open_circuits": get_circuit_status(),
+            })
+            return
+        if parsed.path == "/api/listing_detail":
+            qs = urllib.parse.parse_qs(parsed.query)
+            url = qs.get("url", [""])[0].strip()
+            target = qs.get("target", ["es"])[0].strip()
+            title = qs.get("title", [""])[0].strip()
+            self._send_json(200, fetch_listing_detail(url, target=target, title=title))
+            return
+        if parsed.path == "/api/config":
+            self._send_json(200, {
+                "ok": True,
+                "keys": get_partner_keys_status(),
+                "db": db_stats(),
+                "open_circuits": get_circuit_status(),
+            })
+            return
+        if parsed.path == "/api/translate":
+            qs = urllib.parse.parse_qs(parsed.query)
+            text = qs.get("text", [""])[0]
+            target = qs.get("target", ["es"])[0]
+            self._send_json(200, translate_text(text, target=target))
+            return
+        if parsed.path == "/api/search":
+            qs = urllib.parse.parse_qs(parsed.query)
+            try:
+                city_id = qs.get("city", ["warsaw"])[0].lower().strip()
+                min_pln = int(qs.get("min_pln", ["0"])[0])
+                max_pln = int(qs.get("max_pln", ["9000"])[0])
+                min_rooms = int(qs.get("min_rooms", ["0"])[0])
+                people = int(qs.get("people", ["1"])[0])
+                property_type = qs.get("property_type", ["entire"])[0].strip()
+                check_in = qs.get("check_in", [""])[0].strip()
+                check_out = qs.get("check_out", [""])[0].strip()
+                flex_days = int(qs.get("flex_days", ["0"])[0] or "0")
+                refresh = qs.get("refresh", ["0"])[0].lower() in ("1", "true", "yes")
+            except (ValueError, TypeError):
+                self._send_json(400, {"ok": False, "error": "Invalid query parameters"})
+                return
+            payload = search_europe_city(
+                city_id=city_id,
+                min_pln=min_pln,
+                max_pln=max_pln,
+                min_rooms=min_rooms,
+                property_type=property_type,
+                people=people,
+                check_in=check_in,
+                check_out=check_out,
+                flex_days=flex_days,
+                refresh=refresh,
+            )
+            self._send_json(200, payload)
+            return
+        super().do_GET()
+
+    def _send_json(self, code, data):
+        raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "8765"))
+    srv = ThreadingHTTPServer(("127.0.0.1", port), EuroNestHandler)
+    print(f"EuroNest v9.0 pan-European server ({len(EUROPE_CITY_SLUGS)} cities, SQLite WAL) running at http://127.0.0.1:{port}/index.html")
+    srv.serve_forever()

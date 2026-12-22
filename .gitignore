@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.tmp*
+flatpulse-app/data/euronest_cache.db*
+flatpulse-app/data/search_cache.json
+flatpulse-app/data/translation_cache.json
+flatpulse-app/data/partner_keys.json
+flatpulse-app/data/warsaw_flats.json
+flatpulse_deploy.zip
+.env
+.vscode/
+.DS_Store
