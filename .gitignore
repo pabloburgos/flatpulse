@@ -10,3 +10,4 @@ flatpulse_deploy.zip
 .env
 .vscode/
 .DS_Store
+graphify-out/cache/

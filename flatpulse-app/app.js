@@ -192,78 +192,22 @@
     'Flatfox':        { abbr: 'FF', color: '#8b5cf6', text: '#ffffff' }
   };
 
-  // Multi-City Metro Lines (Official Line Colors & Geometries)
-  const CITY_METRO_LINES = {
-    warsaw: [
-      { id: 'M1', color: '#0ea5e9', pts: [[52.1319,21.0655],[52.1404,21.0575],[52.1497,21.0457],[52.1563,21.0345],[52.1642,21.0270],[52.1726,21.0265],[52.1817,21.0227],[52.1904,21.0167],[52.1984,21.0129],[52.2089,21.0079],[52.2175,21.0148],[52.2307,21.0108],[52.2355,21.0085],[52.2447,21.0014],[52.2535,20.9990],[52.2688,20.9854],[52.2768,20.9721],[52.2804,20.9617],[52.2862,20.9393],[52.2913,20.9293]] },
-      { id: 'M2', color: '#e11d48', pts: [[52.2398,20.9136],[52.2387,20.9334],[52.2367,20.9502],[52.2345,20.9628],[52.2319,20.9735],[52.2301,20.9840],[52.2330,20.9985],[52.2355,21.0085],[52.2371,21.0169],[52.2403,21.0315],[52.2465,21.0442],[52.2546,21.0537],[52.2618,21.0631],[52.2690,21.0748],[52.2775,21.0870],[52.2852,21.1011],[52.2903,21.1165]] }
-    ],
-    madrid: [
-      { id: 'L1', color: '#38bdf8', pts: [[40.474,-3.679],[40.453,-3.688],[40.435,-3.702],[40.420,-3.702],[40.416,-3.703],[40.409,-3.699],[40.391,-3.678],[40.371,-3.635]] },
-      { id: 'L3', color: '#eab308', pts: [[40.435,-3.719],[40.424,-3.712],[40.420,-3.705],[40.416,-3.703],[40.409,-3.702],[40.392,-3.698],[40.369,-3.691]] },
-      { id: 'L6', color: '#9ca3af', pts: [[40.446,-3.726],[40.446,-3.692],[40.438,-3.676],[40.424,-3.668],[40.406,-3.676],[40.392,-3.698],[40.398,-3.725],[40.418,-3.733],[40.435,-3.719],[40.446,-3.726]] }
-    ],
-    barcelona: [
-      { id: 'L1', color: '#ef4444', pts: [[41.362,2.104],[41.375,2.149],[41.385,2.164],[41.387,2.170],[41.391,2.180],[41.412,2.192],[41.440,2.191]] },
-      { id: 'L3', color: '#22c55e', pts: [[41.384,2.111],[41.379,2.140],[41.375,2.150],[41.381,2.173],[41.387,2.170],[41.395,2.162],[41.411,2.154],[41.434,2.148]] },
-      { id: 'L5', color: '#2563eb', pts: [[41.366,2.088],[41.379,2.140],[41.391,2.157],[41.403,2.174],[41.425,2.178]] }
-    ],
-    milan: [
-      { id: 'M1', color: '#ef4444', pts: [[45.495,9.109],[45.468,9.156],[45.464,9.190],[45.475,9.205],[45.495,9.226],[45.525,9.229]] },
-      { id: 'M2', color: '#22c55e', pts: [[45.441,9.155],[45.458,9.170],[45.471,9.181],[45.485,9.204],[45.487,9.225],[45.512,9.261]] },
-      { id: 'M3', color: '#eab308', pts: [[45.518,9.166],[45.494,9.187],[45.485,9.204],[45.464,9.190],[45.448,9.204],[45.430,9.226]] }
-    ],
-    berlin: [
-      { id: 'U2', color: '#ef4444', pts: [[52.509,13.285],[52.506,13.332],[52.509,13.376],[52.512,13.390],[52.522,13.413],[52.548,13.413]] },
-      { id: 'U6', color: '#8b5cf6', pts: [[52.581,13.289],[52.546,13.368],[52.526,13.387],[52.512,13.390],[52.499,13.392],[52.456,13.384]] },
-      { id: 'U8', color: '#2563eb', pts: [[52.567,13.356],[52.538,13.393],[52.522,13.413],[52.504,13.419],[52.476,13.439]] }
-    ],
-    prague: [
-      { id: 'A', color: '#22c55e', pts: [[50.098,14.349],[50.096,14.397],[50.088,14.415],[50.083,14.424],[50.075,14.455],[50.079,14.513]] },
-      { id: 'B', color: '#eab308', pts: [[50.050,14.316],[50.071,14.404],[50.083,14.420],[50.089,14.430],[50.099,14.475],[50.109,14.578]] },
-      { id: 'C', color: '#ef4444', pts: [[50.126,14.477],[50.099,14.436],[50.083,14.435],[50.076,14.430],[50.051,14.442],[50.029,14.492]] }
-    ],
-    lisbon: [
-      { id: 'AZ', color: '#2563eb', pts: [[38.758,-9.193],[38.738,-9.160],[38.725,-9.150],[38.711,-9.137],[38.707,-9.133]] },
-      { id: 'VD', color: '#22c55e', pts: [[38.760,-9.166],[38.742,-9.133],[38.726,-9.135],[38.714,-9.139],[38.706,-9.145]] },
-      { id: 'AM', color: '#eab308', pts: [[38.777,-9.166],[38.748,-9.148],[38.735,-9.145],[38.720,-9.146]] }
-    ],
-    paris: [
-      { id: 'M1', color: '#eab308', pts: [[48.892,2.238],[48.874,2.295],[48.865,2.321],[48.858,2.347],[48.853,2.369],[48.844,2.429]] },
-      { id: 'M4', color: '#a855f7', pts: [[48.898,2.345],[48.877,2.355],[48.862,2.347],[48.853,2.345],[48.842,2.322],[48.818,2.326]] }
-    ],
-    vienna: [
-      { id: 'U1', color: '#ef4444', pts: [[48.257,16.450],[48.219,16.392],[48.208,16.373],[48.185,16.376],[48.148,16.382]] },
-      { id: 'U3', color: '#f97316', pts: [[48.211,16.311],[48.197,16.338],[48.208,16.373],[48.206,16.385],[48.176,16.413]] },
-      { id: 'U4', color: '#22c55e', pts: [[48.248,16.362],[48.217,16.372],[48.200,16.369],[48.186,16.312],[48.201,16.259]] }
-    ],
-    amsterdam: [
-      { id: '52', color: '#38bdf8', pts: [[52.400,4.932],[52.379,4.900],[52.370,4.892],[52.356,4.891],[52.339,4.873]] }
-    ],
-    munich: [
-      { id: 'U3', color: '#f97316', pts: [[48.180,11.531],[48.161,11.577],[48.137,11.575],[48.118,11.547],[48.095,11.498]] },
-      { id: 'U6', color: '#2563eb', pts: [[48.249,11.651],[48.161,11.586],[48.137,11.575],[48.113,11.547],[48.110,11.479]] }
-    ],
-    rome: [
-      { id: 'A', color: '#f97316', pts: [[41.908,12.429],[41.909,12.464],[41.901,12.501],[41.886,12.514],[41.855,12.570]] },
-      { id: 'B', color: '#2563eb', pts: [[41.937,12.548],[41.901,12.501],[41.891,12.491],[41.874,12.481],[41.829,12.471]] }
-    ],
-    budapest: [
-      { id: 'M2', color: '#ef4444', pts: [[47.500,19.024],[47.506,19.038],[47.498,19.055],[47.500,19.084],[47.503,19.136]] },
-      { id: 'M3', color: '#2563eb', pts: [[47.560,19.089],[47.510,19.057],[47.498,19.055],[47.479,19.089],[47.463,19.148]] }
-    ],
-    brussels: [
-      { id: 'M1', color: '#a855f7', pts: [[50.848,4.294],[50.847,4.349],[50.844,4.369],[50.838,4.405],[50.816,4.434]] },
-      { id: 'M2', color: '#f97316', pts: [[50.863,4.353],[50.855,4.368],[50.838,4.366],[50.833,4.345],[50.839,4.336],[50.861,4.334]] }
-    ]
-  };
-
   const savedPrefs = (() => {
     try { return JSON.parse(localStorage.getItem('flateu_prefs') || localStorage.getItem('euronest_prefs') || '{}'); } catch { return {}; }
   })();
   const savedFavs = (() => {
     try { return new Set(JSON.parse(localStorage.getItem('flateu_favs') || localStorage.getItem('euronest_favs') || '[]')); } catch { return new Set(); }
   })();
+
+  const defaultTransitModes = { metro: true, rail: false, tram: false, bus: false };
+  const mergedTransitModes = (savedPrefs.transitModes && typeof savedPrefs.transitModes === 'object')
+    ? {
+        metro: savedPrefs.transitModes.metro !== undefined ? Boolean(savedPrefs.transitModes.metro) : true,
+        rail: Boolean(savedPrefs.transitModes.rail),
+        tram: Boolean(savedPrefs.transitModes.tram),
+        bus: Boolean(savedPrefs.transitModes.bus)
+      }
+    : { ...defaultTransitModes };
 
   const state = {
     lang: savedPrefs.lang || 'es',
@@ -274,6 +218,10 @@
     mapTheme: savedPrefs.mapTheme || 'auto',
     reducedMotion: Boolean(savedPrefs.reducedMotion),
     customApiBase: String(savedPrefs.customApiBase || '').trim().replace(/\/+$/, ''),
+    transitModes: mergedTransitModes,
+    showTransitStops: savedPrefs.showTransitStops !== undefined ? Boolean(savedPrefs.showTransitStops) : true,
+    filterByMapBounds: savedPrefs.filterByMapBounds !== undefined ? Boolean(savedPrefs.filterByMapBounds) : true,
+    recentCities: Array.isArray(savedPrefs.recentCities) ? savedPrefs.recentCities.filter((x) => typeof x === 'string').slice(0, 4) : [],
     cityId: 'warsaw',
     cityQuery: '',
     checkIn: new Date(2027, 1, 20),
@@ -298,7 +246,11 @@
     sortBy: 'price_asc',
     viewMode: 'split',
     streetQuery: '',
-    metroOverlay: true,
+    activeTransitLineKey: null,
+    walkRadiusOrigin: null,
+    mapBounds: null,
+    mapZoom: 12,
+    totalCityFilteredCount: 0,
     isScraping: false,
     scrapedCount: null,
     liveNotice: '',
@@ -315,7 +267,17 @@
   let mapTilesLayer = null;
   let mapLabelsLayer = null;
   let markers = {};
-  let metroLayer = null;
+  let transitCanvasRenderer = null;
+  let transitLineLayerGroup = null;
+  let transitStopLayerGroup = null;
+  let walkRadiusLayerGroup = null;
+  let transitDataByMode = { metro: null, rail: null, tram: null, bus: null };
+  let transitLoadingModes = new Set();
+  let transitAbortByMode = {};
+  let lastTransitCityId = null;
+  let isProgrammaticMapMove = false;
+  let mapMoveTimer = null;
+  let busViewportTimer = null;
   let lastMapCityId = null;
   let lastMapTheme = null;
   let listingMiniMap = null;
@@ -336,6 +298,62 @@
     const val = (LOCALES[state.lang] && LOCALES[state.lang][key]) || (LOCALES.es && LOCALES.es[key]);
     return val || fallback;
   };
+
+  function distanceMeters(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const toR = Math.PI / 180;
+    const dLat = (lat2 - lat1) * toR;
+    const dLng = (lng2 - lng1) * toR;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * toR) * Math.cos(lat2 * toR) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function isLightColor(hex) {
+    const c = String(hex || '').replace('#', '');
+    if (c.length !== 6 && c.length !== 3) return false;
+    const full = c.length === 3 ? c.split('').map((x) => x + x).join('') : c;
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    if (!isFinite(r + g + b)) return false;
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 180;
+  }
+
+  function recordRecentCity(cityId) {
+    if (!cityId || !CITIES.some((c) => c.id === cityId)) return;
+    state.recentCities = [cityId, ...state.recentCities.filter((id) => id !== cityId)].slice(0, 4);
+    persistPrefs();
+  }
+
+  function buildShareableExploreHash() {
+    const qs = new URLSearchParams();
+    qs.set('city', state.cityId);
+    if (state.maxEur > 0 && state.maxEur < 9000) qs.set('max', String(Math.round(state.maxEur)));
+    if (state.people && state.people !== 3) qs.set('people', String(state.people));
+    if (state.propertyType && state.propertyType !== 'entire') qs.set('type', state.propertyType);
+    if (state.minRooms > 0) qs.set('rooms', String(state.minRooms));
+    return `#/explore?${qs.toString()}`;
+  }
+
+  function parseExploreHash(rawHash) {
+    const h = String(rawHash || '');
+    if (!h.startsWith('#/explore')) return null;
+    const qIdx = h.indexOf('?');
+    if (qIdx < 0) return {};
+    const qs = new URLSearchParams(h.slice(qIdx + 1));
+    const out = {};
+    const cityParam = (qs.get('city') || '').trim().toLowerCase();
+    if (cityParam && CITIES.some((c) => c.id === cityParam)) out.cityId = cityParam;
+    const maxParam = Number(qs.get('max'));
+    if (isFinite(maxParam) && maxParam > 0) out.maxEur = maxParam;
+    const pplParam = parseInt(qs.get('people') || '', 10);
+    if (isFinite(pplParam) && pplParam >= 1 && pplParam <= 8) out.people = pplParam;
+    const typeParam = (qs.get('type') || '').trim();
+    if (['entire', 'privateRoom', 'studio', 'residence'].includes(typeParam)) out.propertyType = typeParam;
+    const rmParam = parseInt(qs.get('rooms') || '', 10);
+    if (isFinite(rmParam) && rmParam >= 0 && rmParam <= 6) out.minRooms = rmParam;
+    return out;
+  }
 
   function getEffectiveMapTheme() {
     if (state.mapTheme === 'dark' || state.mapTheme === 'light') return state.mapTheme;
@@ -384,6 +402,7 @@
       mapTilesLayer = layers.baseLayer;
       mapLabelsLayer = layers.refLayer;
       lastMapTheme = effMap;
+      if (typeof renderTransitOnMap === 'function') renderTransitOnMap();
     }
     if (listingMiniMap && listingMiniLayers && typeof applyEsriThemeTiles === 'function') {
       if (listingMiniLayers.baseLayer) listingMiniMap.removeLayer(listingMiniLayers.baseLayer);
@@ -407,7 +426,9 @@
       localStorage.setItem('flateu_prefs', JSON.stringify({
         lang: state.lang, curr: state.curr, perPerson: state.perPerson,
         areaUnit: state.areaUnit, theme: state.theme, mapTheme: state.mapTheme,
-        reducedMotion: state.reducedMotion, customApiBase: state.customApiBase
+        reducedMotion: state.reducedMotion, customApiBase: state.customApiBase,
+        transitModes: state.transitModes, showTransitStops: state.showTransitStops,
+        filterByMapBounds: state.filterByMapBounds, recentCities: state.recentCities
       }));
       localStorage.setItem('flateu_favs', JSON.stringify([...state.favs]));
     } catch {}
@@ -843,8 +864,9 @@
     const qNorm = normText(state.cityQuery);
     let matched;
     if (!qNorm) {
-      const featured = ['warsaw', 'madrid', 'barcelona', 'milan', 'lisbon', 'berlin', 'paris', 'prague', 'amsterdam'];
-      matched = featured.map((id) => CITIES.find((c) => c.id === id)).filter(Boolean);
+      const defaults = ['warsaw', 'madrid', 'barcelona', 'milan', 'lisbon', 'berlin', 'paris', 'prague', 'amsterdam'];
+      const orderedIds = Array.from(new Set([...(state.recentCities || []), ...defaults]));
+      matched = orderedIds.map((id) => CITIES.find((c) => c.id === id)).filter(Boolean).slice(0, 9);
       if (matched.length < 9) matched = CITIES.slice(0, 9);
     } else {
       matched = CITIES.filter((c) => cityMatchesQuery(c, qNorm)).slice(0, 12);
@@ -1005,8 +1027,9 @@
   }
 
   // ==================== FILTERING, PRORATED SORTING & LIVE SCRAPER ====================
-  function getFilteredFlats() {
+  function getFilteredFlats(opts = {}) {
     const q = normText(state.streetQuery);
+    const ignoreMapBounds = Boolean(opts && opts.ignoreMapBounds);
     let list = FLATS.filter((a) => {
       if ((a.city_id || 'warsaw') !== state.cityId) return false;
       if (state.propertyType === 'entire' && (a.property_type === 'privateRoom' || a.property_type === 'studio')) return false;
@@ -1027,6 +1050,13 @@
       if (state.filterWasher && !a.washer) return false;
       if (state.filterFavsOnly && !state.favs.has(a.id)) return false;
       if (state.filterPlatforms.size > 0 && !state.filterPlatforms.has(a.platform_key)) return false;
+      if (state.walkRadiusOrigin && isFinite(a.lat) && isFinite(a.lng)) {
+        const d = distanceMeters(state.walkRadiusOrigin.lat, state.walkRadiusOrigin.lng, a.lat, a.lng);
+        if (d > (state.walkRadiusOrigin.radius || 800)) return false;
+      }
+      if (!ignoreMapBounds && state.filterByMapBounds && state.mapBounds && state.viewMode !== 'grid' && map && isFinite(a.lat) && isFinite(a.lng)) {
+        if (!state.mapBounds.contains([a.lat, a.lng])) return false;
+      }
       if (q) {
         const hay = normText(`${a.display_title || ''} ${a.name} ${a.address} ${a.district} ${a.metro_station} ${a.platform} ${a.description}`);
         if (!hay.includes(q)) return false;
@@ -1038,7 +1068,14 @@
       if (state.sortBy === 'price_desc') return effectiveMonthlyPln(b) - effectiveMonthlyPln(a);
       if (state.sortBy === 'value') return (effectiveMonthlyPln(a) / Math.max(a.area_m2, 1)) - (effectiveMonthlyPln(b) / Math.max(b.area_m2, 1));
       if (state.sortBy === 'largest') return b.area_m2 - a.area_m2;
-      if (state.sortBy === 'metro') return a.metro_walk_min - b.metro_walk_min;
+      if (state.sortBy === 'metro') {
+        if (state.walkRadiusOrigin && isFinite(a.lat) && isFinite(b.lat)) {
+          const da = distanceMeters(state.walkRadiusOrigin.lat, state.walkRadiusOrigin.lng, a.lat, a.lng);
+          const db = distanceMeters(state.walkRadiusOrigin.lat, state.walkRadiusOrigin.lng, b.lat, b.lng);
+          return da - db;
+        }
+        return a.metro_walk_min - b.metro_walk_min;
+      }
       return effectiveMonthlyPln(a) - effectiveMonthlyPln(b);
     });
     return list;
@@ -1459,30 +1496,328 @@
     return { baseLayer, refLayer };
   }
 
-  function updateMetroControlAndLayer(city) {
-    const lines = CITY_METRO_LINES[city.id] || [];
-    const btn = $('metroToggleBtn');
-    const badges = $('metroBadges');
-    if (!lines.length) {
-      btn.classList.add('hidden');
-      if (metroLayer && map && map.hasLayer(metroLayer)) map.removeLayer(metroLayer);
+  function clearTransitRequests() {
+    Object.values(transitAbortByMode).forEach((ctrl) => {
+      try { ctrl.abort(); } catch {}
+    });
+    transitAbortByMode = {};
+    transitLoadingModes.clear();
+  }
+
+  function formatModeLabel(mode) {
+    const meta = (window.FLATEU_TRANSIT && window.FLATEU_TRANSIT.MODES && window.FLATEU_TRANSIT.MODES[mode]) || {};
+    return meta.label || mode;
+  }
+
+  function renderTransitControls() {
+    const modes = ['metro', 'rail', 'tram', 'bus'];
+    const btnMap = { metro: 'trMetroBtn', rail: 'trRailBtn', tram: 'trTramBtn', bus: 'trBusBtn' };
+    const cntMap = { metro: 'trMetroCount', rail: 'trRailCount', tram: 'trTramCount', bus: 'trBusCount' };
+    let totalActiveLines = 0;
+
+    modes.forEach((mode) => {
+      const btn = $(btnMap[mode]);
+      const cnt = $(cntMap[mode]);
+      const active = Boolean(state.transitModes[mode]);
+      const loading = transitLoadingModes.has(mode);
+      const data = transitDataByMode[mode];
+      const lineCount = data && Array.isArray(data.lines) ? data.lines.length : 0;
+      if (active) totalActiveLines += lineCount;
+      if (btn) {
+        btn.classList.toggle('active', active);
+        btn.classList.toggle('loading', active && loading);
+        btn.setAttribute('aria-pressed', String(active));
+      }
+      if (cnt) {
+        cnt.textContent = (active && !loading && lineCount > 0) ? String(lineCount) : '';
+      }
+    });
+
+    if ($('trStopsBtn')) {
+      $('trStopsBtn').classList.toggle('active', state.showTransitStops);
+      $('trStopsBtn').setAttribute('aria-pressed', String(state.showTransitStops));
+    }
+    if ($('trLinesBtn')) {
+      $('trLinesBtn').classList.toggle('hidden', totalActiveLines === 0);
+      const popOpen = $('transitLinesPopover') && !$('transitLinesPopover').classList.contains('hidden');
+      $('trLinesBtn').classList.toggle('active', Boolean(popOpen || state.activeTransitLineKey));
+      $('trLinesBtn').setAttribute('aria-expanded', String(Boolean(popOpen)));
+    }
+    renderTransitLinesPopover();
+  }
+
+  function renderTransitLinesPopover() {
+    const pop = $('transitLinesPopover');
+    if (!pop) return;
+    const activeModes = ['metro', 'rail', 'tram', 'bus'].filter((m) => state.transitModes[m] && transitDataByMode[m] && transitDataByMode[m].lines && transitDataByMode[m].lines.length > 0);
+    if (!activeModes.length) {
+      pop.innerHTML = '';
+      pop.classList.add('hidden');
       return;
     }
-    btn.classList.remove('hidden');
-    btn.classList.toggle('active', state.metroOverlay);
-    btn.setAttribute('aria-pressed', String(state.metroOverlay));
-    badges.innerHTML = lines.map((l) => `<span class="metro-line-dot" style="background:${l.color};">${l.id}</span>`).join('');
 
-    if (map) {
-      if (metroLayer && map.hasLayer(metroLayer)) map.removeLayer(metroLayer);
-      metroLayer = L.layerGroup(lines.map((l) => L.polyline(l.pts, {
-        color: l.color, weight: 3.5, opacity: 0.82, dashArray: '6,5'
-      })));
-      if (state.metroOverlay) metroLayer.addTo(map);
+    const groupsHtml = activeModes.map((mode) => {
+      const data = transitDataByMode[mode];
+      const chips = data.lines.map((ln) => {
+        const key = `${mode}:${ln.id}`;
+        const selected = state.activeTransitLineKey === key;
+        const dimmed = Boolean(state.activeTransitLineKey) && !selected;
+        const inkCls = isLightColor(ln.color) ? 'dark-ink' : '';
+        return `<button type="button" class="transit-line-chip ${inkCls} ${selected ? 'selected' : ''} ${dimmed ? 'dimmed' : ''}" data-transit-line="${escapeHtml(key)}" style="background:${escapeHtml(ln.color)};" title="${escapeHtml(ln.name)}">${escapeHtml(ln.id)}</button>`;
+      }).join('');
+      const srcTag = data.source === 'osm' ? ' · OSM' : '';
+      return `
+        <div class="transit-line-group">
+          <div class="transit-line-group-lbl">${escapeHtml(formatModeLabel(mode))} (${data.lines.length}${srcTag})</div>
+          <div class="transit-line-chips">${chips}</div>
+        </div>
+      `;
+    }).join('');
+
+    pop.innerHTML = `
+      <div class="transit-pop-hdr">
+        <span class="transit-pop-title">Líneas activas</span>
+        <button type="button" class="transit-reset-btn" data-transit-reset="1">Todas</button>
+      </div>
+      ${groupsHtml}
+    `;
+  }
+
+  function renderTransitOnMap() {
+    if (!map || typeof L === 'undefined') return;
+    if (!transitCanvasRenderer) transitCanvasRenderer = L.canvas({ padding: 0.5 });
+    if (!transitLineLayerGroup) transitLineLayerGroup = L.layerGroup().addTo(map);
+    if (!transitStopLayerGroup) transitStopLayerGroup = L.layerGroup().addTo(map);
+    if (!walkRadiusLayerGroup) walkRadiusLayerGroup = L.layerGroup().addTo(map);
+
+    transitLineLayerGroup.clearLayers();
+    transitStopLayerGroup.clearLayers();
+    walkRadiusLayerGroup.clearLayers();
+
+    const zoom = map.getZoom();
+    const isDark = getEffectiveMapTheme() === 'dark';
+    const hasLineFilter = Boolean(state.activeTransitLineKey);
+    const drawOrder = ['bus', 'tram', 'rail', 'metro'];
+
+    drawOrder.forEach((mode) => {
+      if (!state.transitModes[mode]) return;
+      const data = transitDataByMode[mode];
+      if (!data || !Array.isArray(data.lines)) return;
+
+      data.lines.forEach((ln) => {
+        const key = `${mode}:${ln.id}`;
+        const isSelected = hasLineFilter && state.activeTransitLineKey === key;
+        const dimmed = hasLineFilter && !isSelected;
+        const baseWeight = mode === 'metro' ? 3.8 : mode === 'rail' ? 3.2 : mode === 'tram' ? 2.8 : 2.1;
+        const weight = isSelected ? baseWeight + 1.8 : baseWeight;
+        const opacity = dimmed ? 0.16 : (mode === 'bus' ? 0.72 : 0.90);
+        const dashArray = mode === 'rail' ? '10,6' : (mode === 'tram' ? '6,4' : null);
+
+        (ln.segments || []).forEach((pts) => {
+          if (!pts || pts.length < 2) return;
+          if (mode === 'metro' && !dimmed) {
+            L.polyline(pts, {
+              renderer: transitCanvasRenderer,
+              color: isDark ? '#07070b' : '#ffffff',
+              weight: weight + 2.2,
+              opacity: 0.55,
+              lineCap: 'round',
+              lineJoin: 'round',
+              interactive: false
+            }).addTo(transitLineLayerGroup);
+          }
+          const linePoly = L.polyline(pts, {
+            renderer: transitCanvasRenderer,
+            color: ln.color,
+            weight,
+            opacity,
+            dashArray,
+            lineCap: 'round',
+            lineJoin: 'round'
+          }).addTo(transitLineLayerGroup);
+          linePoly.bindTooltip(`<div class="st-tip-name">${escapeHtml(formatModeLabel(mode))} ${escapeHtml(ln.id)}</div><div style="font-size:0.69rem;color:var(--text-secondary);">${escapeHtml(ln.name)}</div>`, {
+            sticky: true,
+            className: 'transit-stop-tooltip'
+          });
+        });
+      });
+
+      if (state.showTransitStops && Array.isArray(data.stops)) {
+        const minZoom = (mode === 'metro' || mode === 'rail') ? 11 : mode === 'tram' ? 12 : 13;
+        if (zoom >= minZoom) {
+          const maxStops = mode === 'bus' ? 450 : 900;
+          const drawn = Math.min(data.stops.length, maxStops);
+          for (let i = 0; i < drawn; i++) {
+            const st = data.stops[i];
+            if (hasLineFilter) {
+              const matchesLine = (st.lines || []).some((l) => `${mode}:${l.id}` === state.activeTransitLineKey);
+              if (!matchesLine) continue;
+            }
+            const lineCount = (st.lines || []).length;
+            const isInterchange = lineCount >= 2;
+            const mainColor = (st.lines && st.lines[0] && st.lines[0].color) || (window.FLATEU_TRANSIT && window.FLATEU_TRANSIT.MODES[mode].defaultColor) || '#5E62F0';
+            const radius = isInterchange
+              ? (zoom >= 13 ? 5.6 : 4.2)
+              : mode === 'bus'
+                ? (zoom >= 15 ? 3.5 : 2.6)
+                : (zoom >= 13 ? 4.0 : 3.0);
+
+            const dot = L.circleMarker([st.lat, st.lng], {
+              renderer: transitCanvasRenderer,
+              radius,
+              color: isDark ? '#0B0B10' : '#FFFFFF',
+              weight: isInterchange ? 2.1 : 1.4,
+              fillColor: isInterchange ? (isDark ? '#FFFFFF' : '#111116') : mainColor,
+              fillOpacity: 0.96
+            }).addTo(transitStopLayerGroup);
+
+            const badgesHtml = (st.lines || []).slice(0, 12).map((l) => {
+              const ink = isLightColor(l.color) ? 'dark-ink' : '';
+              return `<span class="st-line-badge ${ink}" style="background:${escapeHtml(l.color)};">${escapeHtml(l.id)}</span>`;
+            }).join('');
+            const tipHtml = `<div class="st-tip-name">${escapeHtml(st.name)}</div>${badgesHtml ? `<div style="display:flex;flex-wrap:wrap;gap:3px;">${badgesHtml}</div>` : ''}`;
+            dot.bindTooltip(tipHtml, { direction: 'top', offset: [0, -6], className: 'transit-stop-tooltip' });
+
+            const safeNameJs = encodeURIComponent(st.name);
+            const popupHtml = `
+              <div>
+                <div class="st-pop-hdr">${escapeHtml(st.name)}</div>
+                <div class="st-pop-sub">${escapeHtml(formatModeLabel(mode))}${isInterchange ? ' · Intercambiador' : ''}</div>
+                ${badgesHtml ? `<div class="st-pop-badges">${badgesHtml}</div>` : ''}
+                <div class="st-pop-actions">
+                  <button type="button" class="st-pop-btn primary" onclick="window.__fpSetWalkRadius(${st.lat}, ${st.lng}, '${safeNameJs}')">Radio 10 min</button>
+                  <button type="button" class="st-pop-btn" onclick="window.__fpFilterStation('${safeNameJs}')">Filtrar</button>
+                </div>
+              </div>
+            `;
+            dot.bindPopup(popupHtml);
+          }
+        }
+      }
+    });
+
+    if (state.walkRadiusOrigin) {
+      const o = state.walkRadiusOrigin;
+      L.circle([o.lat, o.lng], {
+        radius: o.radius || 800,
+        color: '#5E62F0',
+        weight: 1.5,
+        dashArray: '5,4',
+        fillColor: '#5E62F0',
+        fillOpacity: 0.11,
+        interactive: false
+      }).addTo(walkRadiusLayerGroup);
+      L.circleMarker([o.lat, o.lng], {
+        renderer: transitCanvasRenderer,
+        radius: 6.5,
+        color: '#FFFFFF',
+        weight: 2,
+        fillColor: '#5E62F0',
+        fillOpacity: 1
+      }).addTo(walkRadiusLayerGroup).bindTooltip(`Centro · ${escapeHtml(o.name)}`, { className: 'transit-stop-tooltip' });
     }
   }
 
-  function initOrUpdateMap(list) {
+  function ensureTransitModeLoaded(city, mode, forceRefresh = false) {
+    if (!window.FLATEU_TRANSIT || !city || !state.transitModes[mode]) return;
+    if (!forceRefresh && transitDataByMode[mode] && transitDataByMode[mode].source === 'osm' && mode !== 'bus') {
+      renderTransitControls();
+      renderTransitOnMap();
+      return;
+    }
+
+    // Show instant built-in fallback at 0ms while Overpass upgrades the layer
+    if (!transitDataByMode[mode]) {
+      const fb = window.FLATEU_TRANSIT.getFallbackData(city.id, mode);
+      if (fb) transitDataByMode[mode] = fb;
+    }
+
+    if (transitAbortByMode[mode]) {
+      try { transitAbortByMode[mode].abort(); } catch {}
+    }
+    const ctrl = new AbortController();
+    transitAbortByMode[mode] = ctrl;
+    const reqCityId = city.id;
+    transitLoadingModes.add(mode);
+    renderTransitControls();
+    renderTransitOnMap();
+
+    window.FLATEU_TRANSIT.fetchTransitLayer(city, mode, map ? map.getBounds() : null, ctrl.signal)
+      .then((res) => {
+        if (lastTransitCityId !== reqCityId) return;
+        if (res && (res.lines.length > 0 || res.stops.length > 0 || !transitDataByMode[mode])) {
+          transitDataByMode[mode] = res;
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (transitAbortByMode[mode] === ctrl) delete transitAbortByMode[mode];
+        transitLoadingModes.delete(mode);
+        if (lastTransitCityId === reqCityId) {
+          renderTransitControls();
+          renderTransitOnMap();
+        }
+      });
+  }
+
+  function syncTransitLayers(city) {
+    if (!city) return;
+    if (lastTransitCityId !== city.id) {
+      clearTransitRequests();
+      transitDataByMode = { metro: null, rail: null, tram: null, bus: null };
+      state.activeTransitLineKey = null;
+      lastTransitCityId = city.id;
+    }
+    ['metro', 'rail', 'tram', 'bus'].forEach((mode) => {
+      if (state.transitModes[mode]) {
+        if (!transitDataByMode[mode] && !transitLoadingModes.has(mode)) {
+          ensureTransitModeLoaded(city, mode);
+        }
+      }
+    });
+    renderTransitControls();
+    renderTransitOnMap();
+  }
+
+  function fitMapToActiveTransitLine(lineKey) {
+    if (!map || !lineKey || typeof L === 'undefined') return;
+    const [mode, ...rest] = lineKey.split(':');
+    const lineId = rest.join(':');
+    const data = transitDataByMode[mode];
+    const line = data && data.lines ? data.lines.find((l) => l.id === lineId) : null;
+    if (!line || !line.segments || !line.segments.length) return;
+    const coords = [];
+    line.segments.forEach((seg) => seg.forEach((p) => coords.push(p)));
+    if (coords.length >= 2) {
+      isProgrammaticMapMove = true;
+      map.fitBounds(L.latLngBounds(coords), { padding: [36, 36], maxZoom: 14 });
+      setTimeout(() => { isProgrammaticMapMove = false; }, 350);
+    }
+  }
+
+  window.__fpSetWalkRadius = (lat, lng, encodedName) => {
+    let name = '';
+    try { name = decodeURIComponent(encodedName || ''); } catch { name = String(encodedName || ''); }
+    state.walkRadiusOrigin = { lat: Number(lat), lng: Number(lng), radius: 800, name: name || 'Parada' };
+    if (map) {
+      map.closePopup();
+      isProgrammaticMapMove = true;
+      map.setView([Number(lat), Number(lng)], Math.max(map.getZoom(), 14));
+      setTimeout(() => { isProgrammaticMapMove = false; }, 350);
+    }
+    renderExplorer({ fromMapMove: true });
+  };
+
+  window.__fpFilterStation = (encodedName) => {
+    let name = '';
+    try { name = decodeURIComponent(encodedName || ''); } catch { name = String(encodedName || ''); }
+    state.streetQuery = name;
+    if ($('streetFilterInput')) $('streetFilterInput').value = name;
+    if (map) map.closePopup();
+    renderExplorer({ fromMapMove: true });
+  };
+
+  function initOrUpdateMap(allCityList, opts = {}) {
     const mapEl = $('map');
     if (!mapEl || typeof L === 'undefined') return;
     const city = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
@@ -1490,13 +1825,37 @@
     const isDark = effMapTheme === 'dark';
 
     if (!map) {
-      map = L.map('map', { zoomControl: false }).setView([city.lat, city.lng], 12);
+      map = L.map('map', { zoomControl: false, preferCanvas: true }).setView([city.lat, city.lng], 12);
       L.control.zoom({ position: 'bottomright' }).addTo(map);
       const layers = applyEsriThemeTiles(map, isDark);
       mapTilesLayer = layers.baseLayer;
       mapLabelsLayer = layers.refLayer;
       lastMapTheme = effMapTheme;
       lastMapCityId = city.id;
+      state.mapBounds = map.getBounds();
+      state.mapZoom = map.getZoom();
+
+      map.on('moveend zoomend', () => {
+        if (!map) return;
+        state.mapBounds = map.getBounds();
+        state.mapZoom = map.getZoom();
+        renderTransitOnMap();
+
+        if (state.transitModes.bus && !$('appView').classList.contains('hidden')) {
+          clearTimeout(busViewportTimer);
+          busViewportTimer = setTimeout(() => {
+            const curCity = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
+            if (curCity && state.transitModes.bus) ensureTransitModeLoaded(curCity, 'bus', true);
+          }, 480);
+        }
+
+        if (!isProgrammaticMapMove && state.filterByMapBounds && !$('appView').classList.contains('hidden')) {
+          clearTimeout(mapMoveTimer);
+          mapMoveTimer = setTimeout(() => {
+            renderExplorer({ fromMapMove: true });
+          }, 180);
+        }
+      });
     }
 
     if (lastMapTheme !== effMapTheme) {
@@ -1508,17 +1867,24 @@
       lastMapTheme = effMapTheme;
     }
 
-    if (lastMapCityId !== city.id) {
+    if (lastMapCityId !== city.id && !opts.fromMapMove) {
+      state.mapBounds = null;
+      state.walkRadiusOrigin = null;
+      state.activeTransitLineKey = null;
+      isProgrammaticMapMove = true;
       map.setView([city.lat, city.lng], 12);
       lastMapCityId = city.id;
+      state.mapBounds = map.getBounds();
+      state.mapZoom = map.getZoom();
+      setTimeout(() => { isProgrammaticMapMove = false; }, 350);
     }
 
-    updateMetroControlAndLayer(city);
+    syncTransitLayers(city);
 
     Object.values(markers).forEach((m) => map.removeLayer(m));
     markers = {};
 
-    list.forEach((a) => {
+    (allCityList || []).forEach((a) => {
       const effPln = effectiveMonthlyPln(a);
       const title = a.display_title || a.name;
       const icon = L.divIcon({
@@ -1572,7 +1938,7 @@
     $('openFiltersBtn').classList.toggle('active', activeCount > 0);
   }
 
-  function renderExplorer() {
+  function renderExplorer(opts = {}) {
     $('favCountBadge').textContent = String(state.favs.size);
     $('favFilterBtn').setAttribute('aria-pressed', String(state.filterFavsOnly));
     syncFilterButtons();
@@ -1592,8 +1958,38 @@
     layout.classList.toggle('view-map', state.viewMode === 'map');
     ['Split', 'Grid', 'Map'].forEach((v) => $('v' + v + 'Btn').classList.toggle('active', state.viewMode === v.toLowerCase()));
 
+    const baseList = getFilteredFlats({ ignoreMapBounds: true });
+    state.totalCityFilteredCount = baseList.length;
     const list = getFilteredFlats();
-    const showPortalList = !state.isScraping && list.length === 0 && state.partnerLinks && state.partnerLinks.length > 0;
+    const narrowed = Boolean(state.filterByMapBounds && baseList.length > 0 && list.length < baseList.length);
+
+    if ($('mapBoundsToggleBtn')) {
+      $('mapBoundsToggleBtn').classList.toggle('active', state.filterByMapBounds);
+      $('mapBoundsToggleBtn').classList.toggle('narrowed', narrowed);
+      $('mapBoundsToggleBtn').setAttribute('aria-pressed', String(state.filterByMapBounds));
+    }
+    if ($('mapBoundsLabel')) {
+      if (!state.filterByMapBounds) {
+        $('mapBoundsLabel').textContent = 'Toda la ciudad';
+      } else if (narrowed) {
+        $('mapBoundsLabel').textContent = `${list.length} / ${baseList.length} en zona`;
+      } else {
+        $('mapBoundsLabel').textContent = `Filtrar zona · Z${Math.round(state.mapZoom || 12)}`;
+      }
+    }
+    if ($('walkRadiusChip')) {
+      if (state.walkRadiusOrigin) {
+        $('walkRadiusChip').classList.remove('hidden');
+        $('walkRadiusChip').textContent = `≤10 min · ${state.walkRadiusOrigin.name} ✕`;
+      } else {
+        $('walkRadiusChip').classList.add('hidden');
+        $('walkRadiusChip').textContent = '';
+      }
+    }
+    if ($('setMapBoundsFilterCheck')) $('setMapBoundsFilterCheck').checked = state.filterByMapBounds;
+    if ($('setShowTransitStopsCheck')) $('setShowTransitStopsCheck').checked = state.showTransitStops;
+
+    const showPortalList = !state.isScraping && baseList.length === 0 && !state.walkRadiusOrigin && state.partnerLinks && state.partnerLinks.length > 0;
     const partnerStrip = $('partnerLinksStrip');
 
     if (showPortalList) {
@@ -1615,7 +2011,10 @@
         <div class="static-portals-wrap">
           <div class="static-portals-hdr">
             <h2 class="static-portals-title">${svgFlag(city ? city.cc : 'EU')}<span>Portales en ${escapeHtml(cityName)}</span></h2>
-            <button type="button" class="pill-btn" id="copyPortalLinksBtn">Copiar enlaces</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="pill-btn" id="shareSearchBtn">Compartir</button>
+              <button type="button" class="pill-btn" id="copyPortalLinksBtn">Copiar enlaces</button>
+            </div>
           </div>
           <p class="static-portals-note">${noteHtml}</p>
           <div class="portal-list">
@@ -1640,6 +2039,25 @@
           if ($('appSettingsBtn')) $('appSettingsBtn').click();
           const srvTab = document.querySelector('[data-settings-tab="server"]');
           if (srvTab) srvTab.click();
+        };
+      }
+      if ($('shareSearchBtn')) {
+        $('shareSearchBtn').onclick = async (ev) => {
+          const btn = ev.currentTarget;
+          const shareUrl = `${location.origin}${location.pathname}${buildShareableExploreHash()}`;
+          try { await navigator.clipboard.writeText(shareUrl); } catch {
+            const ta = document.createElement('textarea');
+            ta.value = shareUrl;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch {}
+            document.body.removeChild(ta);
+          }
+          btn.classList.add('active');
+          btn.textContent = '¡Enlace copiado!';
+          setTimeout(() => { btn.classList.remove('active'); btn.textContent = 'Compartir'; }, 1600);
         };
       }
       if ($('copyPortalLinksBtn')) {
@@ -1669,7 +2087,7 @@
       }
     } else {
       setDigitText($('resultsCountVal'), list.length);
-      if ($('resultsCountLbl')) $('resultsCountLbl').textContent = t('resultsCount');
+      if ($('resultsCountLbl')) $('resultsCountLbl').textContent = narrowed ? `de ${baseList.length}` : t('resultsCount');
 
       if (partnerStrip) {
         if (state.partnerLinks && state.partnerLinks.length > 0 && !state.isScraping) {
@@ -1702,6 +2120,27 @@
             </div>
           </div>
         `).join('');
+      } else if (list.length === 0 && baseList.length > 0) {
+        $('cardsGrid').innerHTML = `
+          <div class="map-zone-empty-card">
+            <h3>No hay pisos en esta zona</h3>
+            <p>Hay <strong class="num">${baseList.length}</strong> pisos que cumplen tus filtros en el resto de ${escapeHtml(getCityDisplayName(city))}.</p>
+            <button type="button" class="pill-btn primary-solid" id="zoomOutCityBtn">Ver toda la ciudad</button>
+          </div>
+        `;
+        if ($('zoomOutCityBtn')) {
+          $('zoomOutCityBtn').onclick = () => {
+            state.walkRadiusOrigin = null;
+            if (map) {
+              isProgrammaticMapMove = true;
+              map.setView([city.lat, city.lng], 12);
+              state.mapBounds = map.getBounds();
+              state.mapZoom = map.getZoom();
+              setTimeout(() => { isProgrammaticMapMove = false; }, 350);
+            }
+            renderExplorer();
+          };
+        }
       } else if (list.length === 0) {
         $('cardsGrid').innerHTML = `
           <div style="grid-column:1/-1;padding:40px 20px;text-align:center;background:var(--bg-card);border-radius:16px;">
@@ -1716,8 +2155,8 @@
     }
 
     updateCompareDock();
-    initOrUpdateMap(list);
-    if (map) setTimeout(() => map.invalidateSize(), 60);
+    initOrUpdateMap(baseList, opts);
+    if (map && !opts.fromMapMove) setTimeout(() => map.invalidateSize(), 60);
   }
 
   function resetFilters() {
@@ -2103,7 +2542,13 @@
     const listingView = $('listingView');
     const fromLanding = !landingView.classList.contains('hidden');
 
-    if (pushHash) { try { location.hash = '#/explore'; } catch {} }
+    recordRecentCity(state.cityId);
+    if (pushHash) {
+      const nextHash = buildShareableExploreHash();
+      if (location.hash !== nextHash) {
+        try { history.pushState(null, '', nextHash); } catch { try { location.hash = nextHash; } catch {} }
+      }
+    }
 
     if (triggerScan && fromLanding && !state.reducedMotion) {
       landingView.classList.add('view-leaving');
@@ -2201,6 +2646,14 @@
       if (filtersPop && !filtersPop.classList.contains('hidden') && !filtersPop.contains(e.target) && !e.target.closest('#openFiltersBtn')) {
         filtersPop.classList.add('hidden');
       }
+      const transitPop = $('transitLinesPopover');
+      if (transitPop && !transitPop.classList.contains('hidden') && !transitPop.contains(e.target) && !e.target.closest('#trLinesBtn')) {
+        transitPop.classList.add('hidden');
+        if ($('trLinesBtn')) {
+          $('trLinesBtn').classList.toggle('active', Boolean(state.activeTransitLineKey));
+          $('trLinesBtn').setAttribute('aria-expanded', 'false');
+        }
+      }
 
       const cityBtn = e.target.closest('[data-city-id], [data-pick-city]');
       if (cityBtn) {
@@ -2208,6 +2661,9 @@
         if (nextCityId !== state.cityId) {
           state.partnerLinks = [];
           state.filterPlatforms.clear();
+          state.walkRadiusOrigin = null;
+          state.mapBounds = null;
+          state.activeTransitLineKey = null;
         }
         state.cityId = nextCityId;
         state.cityQuery = '';
@@ -2402,7 +2858,80 @@
     $('vSplitBtn').onclick = () => { state.viewMode = 'split'; renderExplorer(); };
     $('vGridBtn').onclick = () => { state.viewMode = 'grid'; renderExplorer(); };
     $('vMapBtn').onclick = () => { state.viewMode = 'map'; renderExplorer(); };
-    $('metroToggleBtn').onclick = () => { state.metroOverlay = !state.metroOverlay; renderExplorer(); };
+    document.querySelectorAll('[data-transit-mode]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const mode = btn.getAttribute('data-transit-mode');
+        if (!mode || !(mode in state.transitModes)) return;
+        const nextVal = !state.transitModes[mode];
+        state.transitModes[mode] = nextVal;
+        if (!nextVal && state.activeTransitLineKey && state.activeTransitLineKey.startsWith(`${mode}:`)) {
+          state.activeTransitLineKey = null;
+        }
+        persistPrefs();
+        const city = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
+        if (nextVal && city) {
+          ensureTransitModeLoaded(city, mode);
+        }
+        renderTransitControls();
+        renderTransitOnMap();
+      };
+    });
+    if ($('trStopsBtn')) {
+      $('trStopsBtn').onclick = (e) => {
+        e.stopPropagation();
+        state.showTransitStops = !state.showTransitStops;
+        persistPrefs();
+        if ($('setShowTransitStopsCheck')) $('setShowTransitStopsCheck').checked = state.showTransitStops;
+        renderTransitControls();
+        renderTransitOnMap();
+      };
+    }
+    if ($('trLinesBtn')) {
+      $('trLinesBtn').onclick = (e) => {
+        e.stopPropagation();
+        const pop = $('transitLinesPopover');
+        if (!pop) return;
+        pop.classList.toggle('hidden');
+        renderTransitControls();
+      };
+    }
+    if ($('transitLinesPopover')) {
+      $('transitLinesPopover').onclick = (e) => {
+        e.stopPropagation();
+        const resetBtn = e.target.closest('[data-transit-reset]');
+        if (resetBtn) {
+          state.activeTransitLineKey = null;
+          renderTransitControls();
+          renderTransitOnMap();
+          return;
+        }
+        const chip = e.target.closest('[data-transit-line]');
+        if (chip) {
+          const key = chip.getAttribute('data-transit-line');
+          state.activeTransitLineKey = state.activeTransitLineKey === key ? null : key;
+          renderTransitControls();
+          renderTransitOnMap();
+          if (state.activeTransitLineKey) fitMapToActiveTransitLine(state.activeTransitLineKey);
+        }
+      };
+    }
+    if ($('mapBoundsToggleBtn')) {
+      $('mapBoundsToggleBtn').onclick = (e) => {
+        e.stopPropagation();
+        state.filterByMapBounds = !state.filterByMapBounds;
+        persistPrefs();
+        if ($('setMapBoundsFilterCheck')) $('setMapBoundsFilterCheck').checked = state.filterByMapBounds;
+        renderExplorer({ fromMapMove: true });
+      };
+    }
+    if ($('walkRadiusChip')) {
+      $('walkRadiusChip').onclick = (e) => {
+        e.stopPropagation();
+        state.walkRadiusOrigin = null;
+        renderExplorer({ fromMapMove: true });
+      };
+    }
 
     $('openCompareBtn').onclick = openCompareModal;
     $('clearCompareBtn').onclick = () => { state.compareIds = []; renderExplorer(); };
@@ -2585,13 +3114,52 @@
     $('setMapDarkBtn').onclick = () => { state.mapTheme = 'dark'; persistPrefs(); applyTranslations(); };
     $('setMapLightBtn').onclick = () => { state.mapTheme = 'light'; persistPrefs(); applyTranslations(); };
     $('setReducedMotionCheck').onchange = (e) => { state.reducedMotion = e.target.checked; persistPrefs(); applyTranslations(); };
+    if ($('setMapBoundsFilterCheck')) {
+      $('setMapBoundsFilterCheck').onchange = (e) => {
+        state.filterByMapBounds = Boolean(e.target.checked);
+        persistPrefs();
+        if (!$('appView').classList.contains('hidden')) renderExplorer({ fromMapMove: true });
+      };
+    }
+    if ($('setShowTransitStopsCheck')) {
+      $('setShowTransitStopsCheck').onchange = (e) => {
+        state.showTransitStops = Boolean(e.target.checked);
+        persistPrefs();
+        renderTransitControls();
+        renderTransitOnMap();
+      };
+    }
+
+    const applyExploreHashParams = (rawHash) => {
+      const parsed = parseExploreHash(rawHash);
+      if (!parsed) return false;
+      const prevCity = state.cityId;
+      if (parsed.cityId) state.cityId = parsed.cityId;
+      if (parsed.cityId && parsed.cityId !== prevCity) {
+        state.partnerLinks = [];
+        state.filterPlatforms.clear();
+        state.walkRadiusOrigin = null;
+        state.mapBounds = null;
+        state.activeTransitLineKey = null;
+      }
+      if (parsed.maxEur !== undefined) state.maxEur = parsed.maxEur;
+      if (parsed.people !== undefined) state.people = parsed.people;
+      if (parsed.propertyType !== undefined) state.propertyType = parsed.propertyType;
+      if (parsed.minRooms !== undefined) state.minRooms = parsed.minRooms;
+      return true;
+    };
 
     window.addEventListener('hashchange', () => {
       const h = location.hash || '#/';
       const m = h.match(/^#\/listing\/(\d+)$/);
       if (m) openListingPage(Number(m[1]), false);
-      else if (h === '#/explore') enterExplorer(false, false);
-      else backToLanding(false);
+      else if (h.startsWith('#/explore')) {
+        applyExploreHashParams(h);
+        applyTranslations();
+        enterExplorer(false, false);
+      } else {
+        backToLanding(false);
+      }
     });
 
     document.addEventListener('keydown', (e) => {
@@ -2600,6 +3168,13 @@
         $('compareModal').classList.add('hidden');
         $('filtersDrawer').classList.add('hidden');
         $('settingsDrawer').classList.add('hidden');
+        if ($('transitLinesPopover')) {
+          $('transitLinesPopover').classList.add('hidden');
+          if ($('trLinesBtn')) {
+            $('trLinesBtn').classList.toggle('active', Boolean(state.activeTransitLineKey));
+            $('trLinesBtn').setAttribute('aria-expanded', 'false');
+          }
+        }
         setOpenPopover(null);
         closeFloatingMenus();
       }
@@ -2608,6 +3183,8 @@
         if (e.key === 'ArrowRight') stepLightbox(1);
       }
     });
+
+    return applyExploreHashParams;
   }
 
   function initLandingExtras() {
@@ -2627,7 +3204,12 @@
 
   populateSettingsLangSelect();
   initLandingExtras();
-  bindEvents();
+  const applyInitialExploreHash = bindEvents();
+  const initialHash = location.hash || '';
+  const hasInitialExplore = applyInitialExploreHash(initialHash);
   applyTheme();
   applyTranslations();
+  if (hasInitialExplore) {
+    enterExplorer(false, false);
+  }
 })();
