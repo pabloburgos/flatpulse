@@ -277,6 +277,8 @@
   let lastTransitCityId = null;
   let isProgrammaticMapMove = false;
   let mapMoveTimer = null;
+  let transitPreloadTimer = null;
+  let transitPreloadSeq = 0;
   let cityGeoTimer = null;
   let cityGeoAbort = null;
   let liveCityResults = [];
@@ -1591,6 +1593,8 @@
   }
 
   function clearTransitRequests() {
+    clearTimeout(transitPreloadTimer);
+    transitPreloadSeq++;
     Object.values(transitAbortByMode).forEach((ctrl) => {
       try { ctrl.abort(); } catch {}
     });
@@ -1807,10 +1811,10 @@
       map.addSource('flateu-walk-radius', { type: 'geojson', data: emptyFC });
     }
     if (!map.getSource('flateu-transit-lines')) {
-      map.addSource('flateu-transit-lines', { type: 'geojson', data: emptyFC });
+      map.addSource('flateu-transit-lines', { type: 'geojson', data: emptyFC, buffer: 64, tolerance: 0.45 });
     }
     if (!map.getSource('flateu-transit-stops')) {
-      map.addSource('flateu-transit-stops', { type: 'geojson', data: emptyFC });
+      map.addSource('flateu-transit-stops', { type: 'geojson', data: emptyFC, buffer: 64 });
     }
 
     const addLayerSafe = (def) => {
@@ -1845,54 +1849,115 @@
         'circle-stroke-width': 2
       }
     });
+    const offsetExpr = [
+      '*',
+      ['coalesce', ['get', 'offsetPx'], 0],
+      ['interpolate', ['linear'], ['zoom'], 10.5, 0.35, 13, 0.9, 15.5, 1.35]
+    ];
+
     addLayerSafe({
       id: 'flateu-transit-casing',
       type: 'line',
       source: 'flateu-transit-lines',
-      filter: ['all', ['match', ['get', 'mode'], ['metro', 'rail'], true, false], ['!', ['get', 'dimmed']]],
+      filter: ['all', ['!', ['get', 'dimmed']], ['!', ['get', 'isSelected']]],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': isDark ? '#06060A' : '#FFFFFF',
-        'line-width': ['+', ['get', 'weight'], 2.4],
-        'line-opacity': 0.65
+        'line-color': isDark ? '#08080D' : '#FFFFFF',
+        'line-width': ['+', ['get', 'weight'], 2.2],
+        'line-opacity': 0.78,
+        'line-offset': offsetExpr
       }
     });
     addLayerSafe({
       id: 'flateu-transit-solid',
       type: 'line',
       source: 'flateu-transit-lines',
-      filter: ['!', ['get', 'isDashed']],
+      filter: ['all', ['!', ['get', 'isDashed']], ['!', ['get', 'isSelected']]],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': ['get', 'color'],
         'line-width': ['get', 'weight'],
-        'line-opacity': ['get', 'opacity']
+        'line-opacity': ['get', 'opacity'],
+        'line-offset': offsetExpr
       }
     });
     addLayerSafe({
       id: 'flateu-transit-rail',
       type: 'line',
       source: 'flateu-transit-lines',
-      filter: ['==', ['get', 'mode'], 'rail'],
+      filter: ['all', ['==', ['get', 'mode'], 'rail'], ['!', ['get', 'isSelected']]],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': ['get', 'color'],
         'line-width': ['get', 'weight'],
         'line-opacity': ['get', 'opacity'],
-        'line-dasharray': [3.2, 1.8]
+        'line-dasharray': [3.2, 1.8],
+        'line-offset': offsetExpr
       }
     });
     addLayerSafe({
       id: 'flateu-transit-tram',
       type: 'line',
       source: 'flateu-transit-lines',
-      filter: ['==', ['get', 'mode'], 'tram'],
+      filter: ['all', ['==', ['get', 'mode'], 'tram'], ['!', ['get', 'isSelected']]],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': ['get', 'color'],
         'line-width': ['get', 'weight'],
         'line-opacity': ['get', 'opacity'],
-        'line-dasharray': [2.0, 1.3]
+        'line-dasharray': [2.0, 1.3],
+        'line-offset': offsetExpr
+      }
+    });
+    // Dedicated Focus Layers rendered cleanly on top of all other transit lines
+    addLayerSafe({
+      id: 'flateu-transit-focus-glow',
+      type: 'line',
+      source: 'flateu-transit-lines',
+      filter: ['==', ['get', 'isSelected'], true],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': ['+', ['get', 'weight'], 10],
+        'line-blur': 6,
+        'line-opacity': 0.35
+      }
+    });
+    addLayerSafe({
+      id: 'flateu-transit-focus-casing',
+      type: 'line',
+      source: 'flateu-transit-lines',
+      filter: ['==', ['get', 'isSelected'], true],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': isDark ? '#FFFFFF' : '#111116',
+        'line-width': ['+', ['get', 'weight'], 3.2],
+        'line-opacity': 0.9
+      }
+    });
+    addLayerSafe({
+      id: 'flateu-transit-focus-solid',
+      type: 'line',
+      source: 'flateu-transit-lines',
+      filter: ['all', ['==', ['get', 'isSelected'], true], ['!', ['get', 'isDashed']]],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': ['get', 'weight'],
+        'line-opacity': 1
+      }
+    });
+    addLayerSafe({
+      id: 'flateu-transit-focus-dashed',
+      type: 'line',
+      source: 'flateu-transit-lines',
+      filter: ['all', ['==', ['get', 'isSelected'], true], ['get', 'isDashed']],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': ['get', 'weight'],
+        'line-opacity': 1,
+        'line-dasharray': [3.0, 1.6]
       }
     });
     addLayerSafe({
@@ -1924,8 +1989,14 @@
       id: 'flateu-stops-circle',
       type: 'circle',
       source: 'flateu-transit-stops',
+      filter: ['>=', ['zoom'], ['get', 'stopMinZoom']],
       paint: {
-        'circle-radius': ['get', 'radius'],
+        'circle-radius': [
+          'interpolate', ['linear'], ['zoom'],
+          10.5, ['case', ['get', 'isInterchange'], 3.8, 2.4],
+          13.0, ['case', ['get', 'isInterchange'], 5.4, ['==', ['get', 'mode'], 'bus'], 3.1, 3.9],
+          15.5, ['case', ['get', 'isInterchange'], 6.8, ['==', ['get', 'mode'], 'bus'], 4.4, 5.0]
+        ],
         'circle-color': ['case', ['get', 'isInterchange'], isDark ? '#FFFFFF' : '#111116', ['get', 'color']],
         'circle-stroke-color': isDark ? '#0A0A0E' : '#FFFFFF',
         'circle-stroke-width': ['get', 'strokeWidth'],
@@ -1953,9 +2024,166 @@
       }
     });
 
+    applyTransitStopsVisibility();
+
     if (window.FLATEU_VEHICLES_3D) {
       window.FLATEU_VEHICLES_3D.attach(map);
     }
+  }
+
+  function applyTransitStopsVisibility() {
+    if (!map) return;
+    const vis = state.showTransitStops ? 'visible' : 'none';
+    if (map.getLayer('flateu-stops-circle')) {
+      map.setLayoutProperty('flateu-stops-circle', 'visibility', vis);
+    }
+    if (map.getLayer('flateu-stop-labels')) {
+      map.setLayoutProperty('flateu-stop-labels', 'visibility', vis);
+    }
+  }
+
+  function computeCorridorFeatures(items, hasLineFilter) {
+    // Fast path when focusing a line: skip edge-splitting so click-to-focus is instant
+    if (hasLineFilter) {
+      const normalFeatures = [];
+      const selectedFeatures = [];
+      items.forEach((it) => {
+        const targetArr = it.isSelected ? selectedFeatures : normalFeatures;
+        const baseProps = {
+          mode: it.mode,
+          id: it.id,
+          name: it.name,
+          color: it.color,
+          weight: it.weight,
+          opacity: it.opacity,
+          isDashed: it.isDashed,
+          dimmed: it.dimmed,
+          isSelected: it.isSelected,
+          labelMinZoom: it.labelMinZoom,
+          offsetPx: 0
+        };
+        (it.segments || []).forEach((pts) => {
+          if (!pts || pts.length < 2) return;
+          targetArr.push({
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: pts.map((p) => [p[1], p[0]]) },
+            properties: baseProps
+          });
+        });
+      });
+      return normalFeatures.concat(selectedFeatures);
+    }
+
+    const GRID = 2200; // ~45m grid for shared road corridor detection
+    const gridKey = (pt) => `${Math.round(pt[0] * GRID)},${Math.round(pt[1] * GRID)}`;
+    const edgeKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+    // Build undirected corridor -> Set(lineKey)
+    const corridorSets = new Map();
+    items.forEach((it) => {
+      if (it.dimmed) return;
+      (it.segments || []).forEach((pts) => {
+        if (!pts || pts.length < 2) return;
+        for (let i = 1; i < pts.length; i++) {
+          const cA = gridKey(pts[i - 1]);
+          const cB = gridKey(pts[i]);
+          if (cA === cB) continue;
+          const ck = edgeKey(cA, cB);
+          let set = corridorSets.get(ck);
+          if (!set) { set = new Set(); corridorSets.set(ck, set); }
+          set.add(it.key);
+        }
+      });
+    });
+
+    // Freeze sorted lineKey arrays per corridor
+    const corridorLists = new Map();
+    corridorSets.forEach((set, ck) => {
+      if (set.size >= 2) {
+        corridorLists.set(ck, Array.from(set).sort());
+      }
+    });
+
+    const normalFeatures = [];
+    const selectedFeatures = [];
+
+    items.forEach((it) => {
+      const targetArr = it.isSelected ? selectedFeatures : normalFeatures;
+      const baseProps = {
+        mode: it.mode,
+        id: it.id,
+        name: it.name,
+        color: it.color,
+        weight: it.weight,
+        opacity: it.opacity,
+        isDashed: it.isDashed,
+        dimmed: it.dimmed,
+        isSelected: it.isSelected,
+        labelMinZoom: it.labelMinZoom
+      };
+
+      (it.segments || []).forEach((pts) => {
+        if (!pts || pts.length < 2) return;
+        if (it.isSelected) {
+          targetArr.push({
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: pts.map((p) => [p[1], p[0]]) },
+            properties: Object.assign({ offsetPx: 0 }, baseProps)
+          });
+          return;
+        }
+
+        let runOffset = null;
+        let runCoords = null;
+
+        const flushRun = () => {
+          if (runCoords && runCoords.length >= 2) {
+            targetArr.push({
+              type: 'Feature',
+              geometry: { type: 'LineString', coordinates: runCoords },
+              properties: Object.assign({ offsetPx: runOffset || 0 }, baseProps)
+            });
+          }
+        };
+
+        for (let i = 1; i < pts.length; i++) {
+          const p0 = pts[i - 1];
+          const p1 = pts[i];
+          const cA = gridKey(p0);
+          const cB = gridKey(p1);
+          let off = 0;
+          if (cA === cB) {
+            off = runOffset !== null ? runOffset : 0;
+          } else {
+            const list = corridorLists.get(edgeKey(cA, cB));
+            if (list && list.length >= 2) {
+              const idx = list.indexOf(it.key);
+              if (idx >= 0) {
+                const n = list.length;
+                const slot = idx - (n - 1) * 0.5;
+                const stepPx = n <= 3 ? 3.5 : n <= 5 ? 2.9 : 2.35;
+                const dirSign = cA < cB ? 1 : -1;
+                off = Math.round(slot * stepPx * dirSign * 100) / 100;
+              }
+            }
+          }
+
+          if (runOffset === null) {
+            runOffset = off;
+            runCoords = [[p0[1], p0[0]], [p1[1], p1[0]]];
+          } else if (off === runOffset) {
+            runCoords.push([p1[1], p1[0]]);
+          } else {
+            flushRun();
+            runOffset = off;
+            runCoords = [[p0[1], p0[0]], [p1[1], p1[0]]];
+          }
+        }
+        flushRun();
+      });
+    });
+
+    return normalFeatures.concat(selectedFeatures);
   }
 
   function renderTransitOnMap() {
@@ -1970,8 +2198,7 @@
     const availableModes = new Set(profile.modes || ['bus']);
     const hasLineFilter = hasTransitLineFilter();
     const drawOrder = ['bus', 'tram', 'rail', 'metro'];
-    const lineFeatures = [];
-    const selectedLineFeatures = [];
+    const lineItems = [];
     const stopFeatures = [];
     const vehicleLines = [];
 
@@ -1985,8 +2212,8 @@
         const isSelected = hasLineFilter && isTransitLineSelected(key);
         const dimmed = hasLineFilter && !isSelected;
         const baseWeight = mode === 'metro' ? 3.8 : mode === 'rail' ? 3.2 : mode === 'tram' ? 2.9 : 2.6;
-        const weight = isSelected ? baseWeight + 2.0 : baseWeight;
-        const opacity = dimmed ? 0.14 : (mode === 'bus' ? 0.86 : 0.94);
+        const weight = isSelected ? baseWeight + 2.2 : (dimmed ? Math.max(1.6, baseWeight * 0.72) : baseWeight);
+        const opacity = dimmed ? 0.32 : (isSelected ? 1 : (mode === 'bus' ? 0.88 : 0.94));
         const isDashed = mode === 'rail' || mode === 'tram';
         const labelMinZoom = isSelected ? 9.5 : (mode === 'metro' || mode === 'rail' ? 11.4 : mode === 'tram' ? 12.2 : 12.8);
 
@@ -2002,72 +2229,59 @@
           });
         }
 
-        (ln.segments || []).forEach((pts) => {
-          if (!pts || pts.length < 2) return;
-          const coords = pts.map((p) => [p[1], p[0]]);
-          const feat = {
-            type: 'Feature',
-            geometry: { type: 'LineString', coordinates: coords },
-            properties: {
-              mode,
-              id: ln.id,
-              name: ln.name || ln.id,
-              color: ln.color || '#5E62F0',
-              weight,
-              opacity,
-              isDashed,
-              dimmed,
-              isSelected,
-              labelMinZoom
-            }
-          };
-          if (isSelected) selectedLineFeatures.push(feat);
-          else lineFeatures.push(feat);
-        });
+        if (Array.isArray(ln.segments) && ln.segments.length) {
+          lineItems.push({
+            key,
+            mode,
+            id: ln.id,
+            name: ln.name || ln.id,
+            color: ln.color || '#5E62F0',
+            weight,
+            opacity,
+            isDashed,
+            dimmed,
+            isSelected,
+            labelMinZoom,
+            segments: ln.segments
+          });
+        }
       });
 
-      if (state.showTransitStops && Array.isArray(data.stops)) {
-        const minZoom = hasLineFilter
+      if (Array.isArray(data.stops)) {
+        const stopMinZoom = hasLineFilter
           ? 9.5
           : (mode === 'metro' || mode === 'rail')
             ? 10.2
             : mode === 'tram'
               ? 11.0
               : (data.stops.length <= 60 ? 10.4 : 11.4);
-        if (zoom >= minZoom) {
-          const maxStops = mode === 'bus' ? 1500 : 1200;
-          const drawn = Math.min(data.stops.length, maxStops);
-          for (let i = 0; i < drawn; i++) {
-            const st = data.stops[i];
-            if (hasLineFilter) {
-              const matchesLine = (st.lines || []).some((l) => isTransitLineSelected(`${mode}:${l.id}`));
-              if (!matchesLine) continue;
-            }
-            const lineCount = (st.lines || []).length;
-            const isInterchange = lineCount >= 2;
-            const mainColor = (st.lines && st.lines[0] && st.lines[0].color) || (window.FLATEU_TRANSIT && window.FLATEU_TRANSIT.MODES[mode].defaultColor) || '#5E62F0';
-            const radius = isInterchange
-              ? (zoom >= 12.4 ? 5.6 : 4.2)
-              : mode === 'bus'
-                ? (zoom >= 14 ? 3.8 : 2.9)
-                : (zoom >= 12.4 ? 4.1 : 3.2);
-            const stopLabelMinZoom = hasLineFilter ? 11.8 : (mode === 'bus' ? 14.5 : 13.6);
-
-            stopFeatures.push({
-              type: 'Feature',
-              geometry: { type: 'Point', coordinates: [st.lng, st.lat] },
-              properties: {
-                mode,
-                name: st.name,
-                isInterchange,
-                color: mainColor,
-                radius,
-                strokeWidth: isInterchange ? 2.1 : 1.4,
-                labelMinZoom: stopLabelMinZoom,
-                linesJson: JSON.stringify((st.lines || []).slice(0, 12))
-              }
-            });
+        const maxStops = mode === 'bus' ? 1500 : 1200;
+        const drawn = Math.min(data.stops.length, maxStops);
+        for (let i = 0; i < drawn; i++) {
+          const st = data.stops[i];
+          if (hasLineFilter) {
+            const matchesLine = (st.lines || []).some((l) => isTransitLineSelected(`${mode}:${l.id}`));
+            if (!matchesLine) continue;
           }
+          const lineCount = (st.lines || []).length;
+          const isInterchange = lineCount >= 2;
+          const mainColor = (st.lines && st.lines[0] && st.lines[0].color) || (window.FLATEU_TRANSIT && window.FLATEU_TRANSIT.MODES[mode].defaultColor) || '#5E62F0';
+          const stopLabelMinZoom = hasLineFilter ? 11.8 : (mode === 'bus' ? 14.5 : 13.6);
+
+          stopFeatures.push({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [st.lng, st.lat] },
+            properties: {
+              mode,
+              name: st.name,
+              isInterchange,
+              color: mainColor,
+              stopMinZoom,
+              strokeWidth: isInterchange ? 2.1 : 1.4,
+              labelMinZoom: stopLabelMinZoom,
+              linesJson: JSON.stringify((st.lines || []).slice(0, 12))
+            }
+          });
         }
       }
     });
@@ -2090,9 +2304,11 @@
       });
     }
 
-    lineSrc.setData({ type: 'FeatureCollection', features: lineFeatures.concat(selectedLineFeatures) });
+    const allLineFeatures = computeCorridorFeatures(lineItems, hasLineFilter);
+    lineSrc.setData({ type: 'FeatureCollection', features: allLineFeatures });
     stopSrc.setData({ type: 'FeatureCollection', features: stopFeatures });
     walkSrc.setData({ type: 'FeatureCollection', features: walkFeatures });
+    applyTransitStopsVisibility();
 
     if (window.FLATEU_VEHICLES_3D) {
       window.FLATEU_VEHICLES_3D.syncRoutes(vehicleLines, { reducedMotion: state.reducedMotion });
@@ -2100,12 +2316,18 @@
     }
   }
 
-  function ensureTransitModeLoaded(city, mode, forceRefresh = false) {
-    if (!window.FLATEU_TRANSIT || !city || !state.transitModes[mode]) return;
+  function ensureTransitModeLoaded(city, mode, opts = {}) {
+    if (!window.FLATEU_TRANSIT || !city) return Promise.resolve();
+    const forceRefresh = typeof opts === 'boolean' ? opts : Boolean(opts.forceRefresh);
+    const silent = typeof opts === 'object' && Boolean(opts.silent);
+    if (!silent && !state.transitModes[mode]) return Promise.resolve();
+
     if (!forceRefresh && transitDataByMode[mode] && transitDataByMode[mode].source === 'osm') {
-      renderTransitControls();
-      renderTransitOnMap();
-      return;
+      if (!silent) {
+        renderTransitControls();
+        renderTransitOnMap();
+      }
+      return Promise.resolve();
     }
 
     if (!transitDataByMode[mode]) {
@@ -2113,18 +2335,27 @@
       if (fb) transitDataByMode[mode] = fb;
     }
 
-    if (transitAbortByMode[mode]) {
-      try { transitAbortByMode[mode].abort(); } catch {}
+    // If a silent preload is already in flight for this mode, don't abort it; just surface loading UI
+    if (!forceRefresh && transitAbortByMode[mode]) {
+      if (!silent && state.transitModes[mode]) {
+        transitLoadingModes.add(mode);
+        renderTransitControls();
+        renderTransitOnMap();
+      }
+      return Promise.resolve();
     }
+
     const ctrl = new AbortController();
     transitAbortByMode[mode] = ctrl;
     const reqCityId = city.id;
-    transitLoadingModes.add(mode);
-    renderTransitControls();
-    renderTransitOnMap();
+    if (!silent) {
+      transitLoadingModes.add(mode);
+      renderTransitControls();
+      renderTransitOnMap();
+    }
 
     const apiBase = hasLiveBackend() ? getApiBase() : '';
-    window.FLATEU_TRANSIT.fetchTransitLayer(city, mode, apiBase, ctrl.signal)
+    return window.FLATEU_TRANSIT.fetchTransitLayer(city, mode, apiBase, ctrl.signal)
       .then((res) => {
         if (lastTransitCityId !== reqCityId) return;
         if (res && ((res.lines && res.lines.length > 0) || (res.stops && res.stops.length > 0) || !transitDataByMode[mode])) {
@@ -2134,18 +2365,41 @@
       .catch(() => {})
       .finally(() => {
         if (transitAbortByMode[mode] === ctrl) delete transitAbortByMode[mode];
-        transitLoadingModes.delete(mode);
-        if (lastTransitCityId === reqCityId) {
+        const wasLoading = transitLoadingModes.delete(mode);
+        if (lastTransitCityId === reqCityId && (wasLoading || state.transitModes[mode])) {
           renderTransitControls();
           renderTransitOnMap();
         }
       });
   }
 
+  function scheduleBackgroundTransitPreload(city, availableModes) {
+    clearTimeout(transitPreloadTimer);
+    const mySeq = ++transitPreloadSeq;
+    const queue = availableModes.filter((m) => !transitDataByMode[m] && !transitAbortByMode[m]);
+    if (!queue.length) return;
+
+    const runNext = () => {
+      if (mySeq !== transitPreloadSeq || lastTransitCityId !== city.id) return;
+      const nextMode = queue.shift();
+      if (!nextMode) return;
+      if (transitDataByMode[nextMode] && transitDataByMode[nextMode].source === 'osm') {
+        transitPreloadTimer = setTimeout(runNext, 60);
+        return;
+      }
+      ensureTransitModeLoaded(city, nextMode, { silent: !state.transitModes[nextMode] }).finally(() => {
+        if (mySeq !== transitPreloadSeq || lastTransitCityId !== city.id) return;
+        transitPreloadTimer = setTimeout(runNext, 350);
+      });
+    };
+    transitPreloadTimer = setTimeout(runNext, 180);
+  }
+
   function syncTransitLayers(city) {
     if (!city) return;
     const profile = getActiveCityTransitProfile();
-    const available = new Set(profile.modes || ['bus']);
+    const availableModes = profile.modes || ['bus'];
+    const available = new Set(availableModes);
 
     if (lastTransitCityId !== city.id) {
       clearTransitRequests();
@@ -2157,7 +2411,7 @@
       lastTransitCityId = city.id;
 
       // Auto-activate city's primary mode (e.g., bus in Burgos!) if no available mode is active
-      const hasAnyActiveAvailable = (profile.modes || []).some((m) => state.transitModes[m]);
+      const hasAnyActiveAvailable = availableModes.some((m) => state.transitModes[m]);
       if (!hasAnyActiveAvailable && profile.defaultMode) {
         state.transitModes[profile.defaultMode] = true;
       }
@@ -2171,6 +2425,9 @@
     });
     renderTransitControls();
     renderTransitOnMap();
+
+    // Silently preload remaining modes for instant 0ms toggling
+    scheduleBackgroundTransitPreload(city, availableModes);
   }
 
   function openLineItinerary(lineKey, isolate = false) {
@@ -2199,7 +2456,12 @@
     line.segments.forEach((seg) => seg.forEach((p) => { bounds.extend([p[1], p[0]]); count++; }));
     if (count >= 2) {
       isProgrammaticMapMove = true;
-      map.fitBounds(bounds, { padding: 44, maxZoom: 13.5, duration: 450 });
+      const padLeft = (typeof window !== 'undefined' && window.innerWidth > 900) ? 415 : 44;
+      map.fitBounds(bounds, {
+        padding: { top: 64, right: 56, bottom: 76, left: padLeft },
+        maxZoom: 13.8,
+        duration: 450
+      });
       setTimeout(() => { isProgrammaticMapMove = false; }, 520);
     }
   }
@@ -2336,14 +2598,21 @@
         mapActivePopup.setLngLat(coords).setHTML(popupHtml).addTo(map);
       });
 
-      const lineLayers = ['flateu-transit-solid', 'flateu-transit-rail', 'flateu-transit-tram'];
+      const lineLayers = [
+        'flateu-transit-solid',
+        'flateu-transit-rail',
+        'flateu-transit-tram',
+        'flateu-transit-focus-solid',
+        'flateu-transit-focus-dashed'
+      ];
       lineLayers.forEach((layerId) => {
         map.on('mousemove', layerId, (e) => {
           if (hoveringStop || !e.features || !e.features.length) return;
           const props = e.features[0].properties || {};
-          if (props.dimmed === true || props.dimmed === 'true') return;
           map.getCanvas().style.cursor = 'pointer';
-          const html = `<div class="st-tip-name">${escapeHtml(formatModeLabel(props.mode || 'metro'))} ${escapeHtml(props.id || '')}</div><div style="font-size:0.69rem;color:var(--text-secondary);">${escapeHtml(props.name || '')}</div><div style="font-size:0.65rem;color:var(--brand-indigo-light);margin-top:2px;">Click para ver itinerario</div>`;
+          const isDimmed = props.dimmed === true || props.dimmed === 'true';
+          const hintTxt = isDimmed ? 'Click para enfocar esta línea' : 'Click para enfocar y ver itinerario';
+          const html = `<div class="st-tip-name">${escapeHtml(formatModeLabel(props.mode || 'metro'))} ${escapeHtml(props.id || '')}</div><div style="font-size:0.69rem;color:var(--text-secondary);">${escapeHtml(props.name || '')}</div><div style="font-size:0.65rem;color:var(--brand-indigo-light);margin-top:2px;">${hintTxt}</div>`;
           mapHoverPopup.setLngLat(e.lngLat).setHTML(html).addTo(map);
         });
         map.on('mouseleave', layerId, () => {
@@ -2355,10 +2624,23 @@
         map.on('click', layerId, (e) => {
           if (hoveringStop || !e.features || !e.features.length) return;
           const props = e.features[0].properties || {};
-          if (props.dimmed === true || props.dimmed === 'true') return;
           const key = `${props.mode || 'metro'}:${props.id || ''}`;
-          openLineItinerary(key, false);
+          openLineItinerary(key, true);
         });
+      });
+
+      map.on('click', (e) => {
+        if (!hasTransitLineFilter()) return;
+        const interactiveLayers = ['flateu-stops-circle', ...lineLayers].filter((id) => map.getLayer(id));
+        if (!interactiveLayers.length) return;
+        const hits = map.queryRenderedFeatures(e.point, { layers: interactiveLayers });
+        if (hits && hits.length > 0) return;
+        state.selectedTransitLines.clear();
+        state.activeTransitLineKey = null;
+        state.itineraryLineKey = null;
+        if ($('transitLinesPopover')) $('transitLinesPopover').classList.add('hidden');
+        renderTransitControls();
+        renderTransitOnMap();
       });
 
       const onMapViewportChange = () => {
@@ -2371,7 +2653,7 @@
         if (state.filterByMapBounds && $('mapBoundsLabel') && !$('mapBoundsToggleBtn').classList.contains('narrowed')) {
           $('mapBoundsLabel').textContent = `Filtrar zona · Z${Math.round(state.mapZoom || 12)}`;
         }
-        renderTransitOnMap();
+        // Transit lines & stops are native GPU-tiled MapLibre layers — never rebuild on pan/zoom!
 
         if (!isProgrammaticMapMove && state.filterByMapBounds && !$('appView').classList.contains('hidden')) {
           clearTimeout(mapMoveTimer);
@@ -3456,7 +3738,7 @@
         persistPrefs();
         if ($('setShowTransitStopsCheck')) $('setShowTransitStopsCheck').checked = state.showTransitStops;
         renderTransitControls();
-        renderTransitOnMap();
+        applyTransitStopsVisibility();
       };
     }
     if ($('trLinesBtn')) {
@@ -3485,7 +3767,10 @@
         e.stopPropagation();
         if (e.target.closest('[data-itin-back]')) {
           state.itineraryLineKey = null;
+          state.selectedTransitLines.clear();
+          state.activeTransitLineKey = null;
           renderTransitControls();
+          renderTransitOnMap();
           return;
         }
         const fitBtn = e.target.closest('[data-itin-fit]');
