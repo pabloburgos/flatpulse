@@ -142,7 +142,7 @@ LOCALES = {
         "scanPhrase2": "Comparando comisiones, tasas y gastos reales…",
         "scanPhrase3": "Calculando el coste prorrateado para tu estancia…",
         "scanPhrase4": "Ordenando las mejores ofertas disponibles…",
-        "comparatorDisclaimer": "EuroNest es únicamente un comparador de pisos. No gestiona reservas ni pagos y no se hace responsable de los anuncios de portales externos.",
+        "comparatorDisclaimer": "FlatEU es únicamente un comparador de pisos. No gestiona reservas ni pagos y no se hace responsable de los anuncios de portales externos.",
         "bookingFeeIncluded": "Comisiones y tasas incluidas",
         "partnerLinksTitle": "Buscar también directamente en portales locales",
         "descTranslatedTitle": "Descripción traducida",
@@ -295,7 +295,7 @@ LOCALES = {
         "scanPhrase2": "Comparing commissions, fees & real bills…",
         "scanPhrase3": "Calculating prorated cost for your stay…",
         "scanPhrase4": "Ranking the best available deals…",
-        "comparatorDisclaimer": "EuroNest is solely a housing comparator. It does not process bookings or payments and is not responsible for third-party listings.",
+        "comparatorDisclaimer": "FlatEU is solely a housing comparator. It does not process bookings or payments and is not responsible for third-party listings.",
         "bookingFeeIncluded": "Commissions & fees included",
         "partnerLinksTitle": "Also search directly on local portals",
         "descTranslatedTitle": "Translated description",
@@ -448,7 +448,7 @@ LOCALES = {
         "scanPhrase2": "Porównywanie prowizji, opłat i realnych rachunków…",
         "scanPhrase3": "Obliczanie kosztu proporcjonalnego dla Twojego pobytu…",
         "scanPhrase4": "Sortowanie najlepszych dostępnych ofert…",
-        "comparatorDisclaimer": "EuroNest jest wyłącznie porównywarką mieszkań. Nie obsługuje rezerwacji ani płatności i nie odpowiada za ogłoszenia z portali zewnętrznych.",
+        "comparatorDisclaimer": "FlatEU jest wyłącznie porównywarką mieszkań. Nie obsługuje rezerwacji ani płatności i nie odpowiada za ogłoszenia z portali zewnętrznych.",
         "bookingFeeIncluded": "Prowizje i opłaty wliczone",
         "partnerLinksTitle": "Szukaj także bezpośrednio na lokalnych portalach",
         "descTranslatedTitle": "Przetłumaczony opis",
@@ -601,7 +601,7 @@ LOCALES = {
         "scanPhrase2": "Comparaison des commissions, frais et charges réelles…",
         "scanPhrase3": "Calcul du coût proratisé pour votre séjour…",
         "scanPhrase4": "Classement des meilleures offres disponibles…",
-        "comparatorDisclaimer": "EuroNest est uniquement un comparateur de logements. Il ne gère ni les réservations ni les paiements et décline toute responsabilité concernant les annonces tierces.",
+        "comparatorDisclaimer": "FlatEU est uniquement un comparateur de logements. Il ne gère ni les réservations ni les paiements et décline toute responsabilité concernant les annonces tierces.",
         "bookingFeeIncluded": "Commissions et frais inclus",
         "partnerLinksTitle": "Rechercher aussi directement sur les portails locaux",
         "descTranslatedTitle": "Description traduite",
@@ -754,7 +754,7 @@ LOCALES = {
         "scanPhrase2": "Vergleich von Provisionen, Gebühren und echten Nebenkosten…",
         "scanPhrase3": "Berechnung der anteiligen Kosten für deinen Aufenthalt…",
         "scanPhrase4": "Sortierung der besten verfügbaren Angebote…",
-        "comparatorDisclaimer": "EuroNest ist ausschließlich ein Wohnungsvergleich. Es wickelt keine Buchungen oder Zahlungen ab und übernimmt keine Haftung für Inserate externer Portale.",
+        "comparatorDisclaimer": "FlatEU ist ausschließlich ein Wohnungsvergleich. Es wickelt keine Buchungen oder Zahlungen ab und übernimmt keine Haftung für Inserate externer Portale.",
         "bookingFeeIncluded": "Provisionen & Gebühren inklusive",
         "partnerLinksTitle": "Auch direkt auf lokalen Portalen suchen",
         "descTranslatedTitle": "Übersetzte Beschreibung",
@@ -907,7 +907,7 @@ LOCALES = {
         "scanPhrase2": "Confronto di commissioni, tariffe e spese reali…",
         "scanPhrase3": "Calcolo del costo proporzionato al tuo soggiorno…",
         "scanPhrase4": "Classifica delle migliori offerte disponibili…",
-        "comparatorDisclaimer": "EuroNest è esclusivamente un comparatore di alloggi. Non gestisce prenotazioni né pagamenti e non è responsabile degli annunci di portali esterni.",
+        "comparatorDisclaimer": "FlatEU è esclusivamente un comparatore di alloggi. Non gestisce prenotazioni né pagamenti e non è responsabile degli annunci di portali esterni.",
         "bookingFeeIncluded": "Commissioni e spese incluse",
         "partnerLinksTitle": "Cerca anche direttamente sui portali locali",
         "descTranslatedTitle": "Descrizione tradotta",
@@ -1060,7 +1060,7 @@ LOCALES = {
         "scanPhrase2": "A comparar comissões, taxas e despesas reais…",
         "scanPhrase3": "A calcular o custo proporcional para a tua estadia…",
         "scanPhrase4": "A ordenar as melhores ofertas disponíveis…",
-        "comparatorDisclaimer": "A EuroNest é exclusivamente um comparador de alojamento. Não processa reservas nem pagamentos e não se responsabiliza por anúncios de portais externos.",
+        "comparatorDisclaimer": "A FlatEU é exclusivamente um comparador de alojamento. Não processa reservas nem pagamentos e não se responsabiliza por anúncios de portais externos.",
         "bookingFeeIncluded": "Comissões e taxas incluídas",
         "partnerLinksTitle": "Pesquisar também diretamente nos portais locais",
         "descTranslatedTitle": "Descrição traduzida",
@@ -1213,7 +1213,7 @@ LOCALES = {
         "scanPhrase2": "Vergelijken van courtage, kosten en echte lasten…",
         "scanPhrase3": "Berekenen van de kosten naar rato voor jouw verblijf…",
         "scanPhrase4": "Rangschikken van de beste beschikbare aanbiedingen…",
-        "comparatorDisclaimer": "EuroNest is uitsluitend een woningvergelijker. Het verwerkt geen boekingen of betalingen en is niet verantwoordelijk voor advertenties van externe portals.",
+        "comparatorDisclaimer": "FlatEU is uitsluitend een woningvergelijker. Het verwerkt geen boekingen of betalingen en is niet verantwoordelijk voor advertenties van externe portals.",
         "bookingFeeIncluded": "Courtage & kosten inbegrepen",
         "partnerLinksTitle": "Zoek ook rechtstreeks op lokale portals",
         "descTranslatedTitle": "Vertaalde beschrijving",
@@ -1360,6 +1360,28 @@ CITIES = [
     # Serbia (RS)
     {"id":"belgrade","cc":"RS","flag":"🇷🇸","lat":44.7866,"lng":20.4489,"active":True,"flatCount":0,"avgPriceEur":330,"portals":EU_CORE+["Halo Oglasi","4zida.rs"],"en":"Belgrade","native":"Београд (Beograd)","names":{"es":"Belgrado","en":"Belgrade","pl":"Belgrad","fr":"Belgrade","de":"Belgrad","it":"Belgrado","pt":"Belgrado","nl":"Belgrado"},"aliases":["Beograd"]}
 ]
+
+# Attach real multi-portal deep-link configuration from europe_providers.py (static GitHub Pages support)
+try:
+    import sys as _sys
+    _app_dir = os.path.dirname(os.path.abspath(__file__))
+    if _app_dir not in _sys.path:
+        _sys.path.insert(0, _app_dir)
+    from europe_providers import EUROPE_CITY_SLUGS as _EU_CITY_SLUGS
+    for _city in CITIES:
+        _info = _EU_CITY_SLUGS.get(_city["id"])
+        if _info:
+            _city["portalConfig"] = {
+                "ha": _info.get("ha", ""),
+                "pepe": _info.get("pepe", ""),
+                "spotahome": _info.get("spotahome", ""),
+                "uniplaces": _info.get("uniplaces", ""),
+                "flatio": _info.get("flatio", ""),
+                "erasmusu": _info.get("erasmusu", ""),
+                "localLinks": [[n, u] for n, u in _info.get("local_links", [])],
+            }
+except Exception as _exc:
+    print(f"Warning: could not attach portalConfig from europe_providers: {_exc}")
 
 with open("flatpulse-app/data/cities.json", "w", encoding="utf-8") as f:
     json.dump(CITIES, f, ensure_ascii=False, indent=2)
@@ -1558,11 +1580,14 @@ for a in raw_apts:
 with open("flatpulse-app/data/warsaw_flats.json", "w", encoding="utf-8") as f:
     json.dump(flats, f, ensure_ascii=False, indent=2)
 
-# 4. OFFLINE-COMPATIBLE JS BUNDLE (for file:// + HTTP — equal empty initial flats for all cities)
+# 4. OFFLINE-COMPATIBLE JS BUNDLE (for file:// + HTTP + GitHub Pages — equal empty initial flats for all cities)
 bundle_js = (
     "window.FLATPULSE_LOCALES = " + json.dumps(LOCALES, ensure_ascii=False) + ";\n"
     "window.FLATPULSE_CITIES = " + json.dumps(CITIES, ensure_ascii=False) + ";\n"
     "window.FLATPULSE_FLATS = [];\n"
+    "window.FLATEU_LOCALES = window.FLATPULSE_LOCALES;\n"
+    "window.FLATEU_CITIES = window.FLATPULSE_CITIES;\n"
+    "window.FLATEU_FLATS = window.FLATPULSE_FLATS;\n"
 )
 with open("flatpulse-app/data/bundle.js", "w", encoding="utf-8") as f:
     f.write(bundle_js)

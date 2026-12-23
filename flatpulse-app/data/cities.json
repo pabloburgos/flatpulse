@@ -36,7 +36,41 @@
     },
     "aliases": [
       "Wawa"
-    ]
+    ],
+    "portalConfig": {
+      "ha": "Warsaw--Poland",
+      "pepe": "warszawa",
+      "spotahome": "warsaw",
+      "uniplaces": "warsaw",
+      "flatio": "warsaw",
+      "erasmusu": "warsaw",
+      "localLinks": [
+        [
+          "Otodom",
+          "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/mazowieckie/warszawa"
+        ],
+        [
+          "OLX",
+          "https://www.olx.pl/nieruchomosci/mieszkania/wynajem/warszawa/"
+        ],
+        [
+          "Adresowo",
+          "https://adresowo.pl/mieszkania/warszawa/"
+        ],
+        [
+          "Morizon",
+          "https://www.morizon.pl/do-wynajecia/mieszkania/warszawa/"
+        ],
+        [
+          "Gratka",
+          "https://gratka.pl/nieruchomosci/mieszkania/warszawa/wynajem"
+        ],
+        [
+          "Gethome",
+          "https://gethome.pl/mieszkania/do-wynajecia/warszawa/"
+        ]
+      ]
+    }
   },
   {
     "id": "krakow",
@@ -75,7 +109,41 @@
     },
     "aliases": [
       "Cracow"
-    ]
+    ],
+    "portalConfig": {
+      "ha": "Krakow--Poland",
+      "pepe": "krakow",
+      "spotahome": "krakow",
+      "uniplaces": "krakow",
+      "flatio": "krakow",
+      "erasmusu": "krakow",
+      "localLinks": [
+        [
+          "Otodom",
+          "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/malopolskie/krakow"
+        ],
+        [
+          "OLX",
+          "https://www.olx.pl/nieruchomosci/mieszkania/wynajem/krakow/"
+        ],
+        [
+          "Adresowo",
+          "https://adresowo.pl/mieszkania/krakow/"
+        ],
+        [
+          "Morizon",
+          "https://www.morizon.pl/do-wynajecia/mieszkania/krakow/"
+        ],
+        [
+          "Gratka",
+          "https://gratka.pl/nieruchomosci/mieszkania/krakow/wynajem"
+        ],
+        [
+          "Gethome",
+          "https://gethome.pl/mieszkania/do-wynajecia/krakow/"
+        ]
+      ]
+    }
   },
   {
     "id": "wroclaw",
@@ -112,7 +180,41 @@
       "pt": "Breslávia",
       "nl": "Wrocław"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Wroclaw--Poland",
+      "pepe": "wroclaw",
+      "spotahome": "wroclaw",
+      "uniplaces": "wroclaw",
+      "flatio": "wroclaw",
+      "erasmusu": "wroclaw",
+      "localLinks": [
+        [
+          "Otodom",
+          "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/dolnoslaskie/wroclaw"
+        ],
+        [
+          "OLX",
+          "https://www.olx.pl/nieruchomosci/mieszkania/wynajem/wroclaw/"
+        ],
+        [
+          "Adresowo",
+          "https://adresowo.pl/mieszkania/wroclaw/"
+        ],
+        [
+          "Morizon",
+          "https://www.morizon.pl/do-wynajecia/mieszkania/wroclaw/"
+        ],
+        [
+          "Gratka",
+          "https://gratka.pl/nieruchomosci/mieszkania/wroclaw/wynajem"
+        ],
+        [
+          "Gethome",
+          "https://gethome.pl/mieszkania/do-wynajecia/wroclaw/"
+        ]
+      ]
+    }
   },
   {
     "id": "gdansk",
@@ -149,7 +251,41 @@
       "pt": "Gdansk",
       "nl": "Gdansk"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Gdansk--Poland",
+      "pepe": "gdansk",
+      "spotahome": "gdansk",
+      "uniplaces": "gdansk",
+      "flatio": "gdansk",
+      "erasmusu": "gdansk",
+      "localLinks": [
+        [
+          "Otodom",
+          "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/pomorskie/gdansk"
+        ],
+        [
+          "OLX",
+          "https://www.olx.pl/nieruchomosci/mieszkania/wynajem/gdansk/"
+        ],
+        [
+          "Adresowo",
+          "https://adresowo.pl/mieszkania/gdansk/"
+        ],
+        [
+          "Morizon",
+          "https://www.morizon.pl/do-wynajecia/mieszkania/gdansk/"
+        ],
+        [
+          "Gratka",
+          "https://gratka.pl/nieruchomosci/mieszkania/gdansk/wynajem"
+        ],
+        [
+          "Gethome",
+          "https://gethome.pl/mieszkania/do-wynajecia/gdansk/"
+        ]
+      ]
+    }
   },
   {
     "id": "poznan",
@@ -186,7 +322,41 @@
       "pt": "Poznan",
       "nl": "Poznań"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Poznan--Poland",
+      "pepe": "poznan",
+      "spotahome": "poznan",
+      "uniplaces": "poznan",
+      "flatio": "poznan",
+      "erasmusu": "poznan",
+      "localLinks": [
+        [
+          "Otodom",
+          "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/wielkopolskie/poznan"
+        ],
+        [
+          "OLX",
+          "https://www.olx.pl/nieruchomosci/mieszkania/wynajem/poznan/"
+        ],
+        [
+          "Adresowo",
+          "https://adresowo.pl/mieszkania/poznan/"
+        ],
+        [
+          "Morizon",
+          "https://www.morizon.pl/do-wynajecia/mieszkania/poznan/"
+        ],
+        [
+          "Gratka",
+          "https://gratka.pl/nieruchomosci/mieszkania/poznan/wynajem"
+        ],
+        [
+          "Gethome",
+          "https://gethome.pl/mieszkania/do-wynajecia/poznan/"
+        ]
+      ]
+    }
   },
   {
     "id": "lodz",
@@ -223,7 +393,41 @@
       "pt": "Lodz",
       "nl": "Łódź"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Lodz--Poland",
+      "pepe": "lodz",
+      "spotahome": "lodz",
+      "uniplaces": "lodz",
+      "flatio": "lodz",
+      "erasmusu": "lodz",
+      "localLinks": [
+        [
+          "Otodom",
+          "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/lodzkie/lodz"
+        ],
+        [
+          "OLX",
+          "https://www.olx.pl/nieruchomosci/mieszkania/wynajem/lodz/"
+        ],
+        [
+          "Adresowo",
+          "https://adresowo.pl/mieszkania/lodz/"
+        ],
+        [
+          "Morizon",
+          "https://www.morizon.pl/do-wynajecia/mieszkania/lodz/"
+        ],
+        [
+          "Gratka",
+          "https://gratka.pl/nieruchomosci/mieszkania/lodz/wynajem"
+        ],
+        [
+          "Gethome",
+          "https://gethome.pl/mieszkania/do-wynajecia/lodz/"
+        ]
+      ]
+    }
   },
   {
     "id": "madrid",
@@ -256,7 +460,25 @@
       "pt": "Madrid",
       "nl": "Madrid"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Madrid--Spain",
+      "pepe": "madrid",
+      "spotahome": "madrid",
+      "uniplaces": "madrid",
+      "flatio": "madrid",
+      "erasmusu": "madrid",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/madrid-madrid/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/madrid-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
   },
   {
     "id": "barcelona",
@@ -292,7 +514,25 @@
     },
     "aliases": [
       "BCN"
-    ]
+    ],
+    "portalConfig": {
+      "ha": "Barcelona--Spain",
+      "pepe": "barcelona",
+      "spotahome": "barcelona",
+      "uniplaces": "barcelona",
+      "flatio": "barcelona",
+      "erasmusu": "barcelona",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/barcelona-barcelona/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/barcelona-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
   },
   {
     "id": "valencia",
@@ -325,7 +565,25 @@
       "pt": "Valência",
       "nl": "Valencia"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Valencia--Spain",
+      "pepe": "",
+      "spotahome": "valencia",
+      "uniplaces": "valencia",
+      "flatio": "valencia",
+      "erasmusu": "valencia",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/valencia-valencia/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/valencia-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
   },
   {
     "id": "sevilla",
@@ -358,7 +616,25 @@
       "pt": "Sevilha",
       "nl": "Sevilla"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Seville--Spain",
+      "pepe": "sevilla",
+      "spotahome": "seville",
+      "uniplaces": "seville",
+      "flatio": "seville",
+      "erasmusu": "sevilla",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/sevilla-sevilla/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/sevilla-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
   },
   {
     "id": "granada",
@@ -391,7 +667,25 @@
       "pt": "Granada",
       "nl": "Granada"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Granada--Spain",
+      "pepe": "",
+      "spotahome": "granada",
+      "uniplaces": "granada",
+      "flatio": "granada",
+      "erasmusu": "granada",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/granada-granada/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/granada-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
   },
   {
     "id": "malaga",
@@ -424,7 +718,25 @@
       "pt": "Málaga",
       "nl": "Málaga"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Malaga--Spain",
+      "pepe": "",
+      "spotahome": "malaga",
+      "uniplaces": "malaga",
+      "flatio": "malaga",
+      "erasmusu": "malaga",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/malaga-malaga/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/malaga-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
   },
   {
     "id": "bilbao",
@@ -457,7 +769,25 @@
       "pt": "Bilbau",
       "nl": "Bilbao"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Bilbao--Spain",
+      "pepe": "",
+      "spotahome": "bilbao",
+      "uniplaces": "bilbao",
+      "flatio": "bilbao",
+      "erasmusu": "bilbao",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/bilbao-bilbao/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/bilbao/todas-las-zonas/l"
+        ]
+      ]
+    }
   },
   {
     "id": "salamanca",
@@ -490,7 +820,25 @@
       "pt": "Salamanca",
       "nl": "Salamanca"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Salamanca--Spain",
+      "pepe": "",
+      "spotahome": "salamanca",
+      "uniplaces": "salamanca",
+      "flatio": "salamanca",
+      "erasmusu": "salamanca",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/salamanca-salamanca/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/salamanca-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
   },
   {
     "id": "zaragoza",
@@ -523,7 +871,25 @@
       "pt": "Saragoça",
       "nl": "Zaragoza"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Zaragoza--Spain",
+      "pepe": "",
+      "spotahome": "zaragoza",
+      "uniplaces": "zaragoza",
+      "flatio": "zaragoza",
+      "erasmusu": "zaragoza",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/zaragoza-zaragoza/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/zaragoza-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
   },
   {
     "id": "milan",
@@ -558,7 +924,29 @@
       "pt": "Milão",
       "nl": "Milaan"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Milan--Italy",
+      "pepe": "",
+      "spotahome": "milan",
+      "uniplaces": "milan",
+      "flatio": "milan",
+      "erasmusu": "milan",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/milano-milano/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/milano/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/milano/"
+        ]
+      ]
+    }
   },
   {
     "id": "rome",
@@ -593,7 +981,29 @@
       "pt": "Roma",
       "nl": "Rome"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Rome--Italy",
+      "pepe": "",
+      "spotahome": "rome",
+      "uniplaces": "rome",
+      "flatio": "rome",
+      "erasmusu": "rome",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/roma-roma/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/roma/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/roma/"
+        ]
+      ]
+    }
   },
   {
     "id": "bologna",
@@ -629,7 +1039,29 @@
       "pt": "Bolonha",
       "nl": "Bologna"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Bologna--Italy",
+      "pepe": "",
+      "spotahome": "bologna",
+      "uniplaces": "bologna",
+      "flatio": "bologna",
+      "erasmusu": "bologna",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/bologna-bologna/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/bologna/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/bologna/"
+        ]
+      ]
+    }
   },
   {
     "id": "florence",
@@ -664,7 +1096,29 @@
       "pt": "Florença",
       "nl": "Florence"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Florence--Italy",
+      "pepe": "",
+      "spotahome": "florence",
+      "uniplaces": "florence",
+      "flatio": "florence",
+      "erasmusu": "florence",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/firenze-firenze/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/firenze/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/firenze/"
+        ]
+      ]
+    }
   },
   {
     "id": "turin",
@@ -699,7 +1153,29 @@
       "pt": "Turim",
       "nl": "Turijn"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Turin--Italy",
+      "pepe": "",
+      "spotahome": "turin",
+      "uniplaces": "turin",
+      "flatio": "turin",
+      "erasmusu": "turin",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/torino-torino/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/torino/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/torino/"
+        ]
+      ]
+    }
   },
   {
     "id": "naples",
@@ -734,7 +1210,29 @@
       "pt": "Nápoles",
       "nl": "Napels"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Naples--Italy",
+      "pepe": "",
+      "spotahome": "naples",
+      "uniplaces": "naples",
+      "flatio": "naples",
+      "erasmusu": "naples",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/napoli-napoli/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/napoli/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/napoli/"
+        ]
+      ]
+    }
   },
   {
     "id": "padua",
@@ -769,7 +1267,29 @@
       "pt": "Pádua",
       "nl": "Padua"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Padua--Italy",
+      "pepe": "",
+      "spotahome": "padua",
+      "uniplaces": "padua",
+      "flatio": "padua",
+      "erasmusu": "padua",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/padova-padova/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/padova/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/padova/"
+        ]
+      ]
+    }
   },
   {
     "id": "venice",
@@ -804,7 +1324,29 @@
       "pt": "Veneza",
       "nl": "Venetië"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Venice--Italy",
+      "pepe": "",
+      "spotahome": "venice",
+      "uniplaces": "venice",
+      "flatio": "venice",
+      "erasmusu": "venice",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/venezia-venezia/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/venezia/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/venezia/"
+        ]
+      ]
+    }
   },
   {
     "id": "pisa",
@@ -839,7 +1381,29 @@
       "pt": "Pisa",
       "nl": "Pisa"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Pisa--Italy",
+      "pepe": "",
+      "spotahome": "pisa",
+      "uniplaces": "pisa",
+      "flatio": "pisa",
+      "erasmusu": "pisa",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/pisa-pisa/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/pisa/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/pisa/"
+        ]
+      ]
+    }
   },
   {
     "id": "berlin",
@@ -874,7 +1438,25 @@
       "pt": "Berlim",
       "nl": "Berlijn"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Berlin--Germany",
+      "pepe": "",
+      "spotahome": "berlin",
+      "uniplaces": "berlin",
+      "flatio": "berlin",
+      "erasmusu": "berlin",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Berlin.8.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/berlin/berlin/wohnung-mieten"
+        ]
+      ]
+    }
   },
   {
     "id": "munich",
@@ -911,7 +1493,25 @@
     },
     "aliases": [
       "Munchen"
-    ]
+    ],
+    "portalConfig": {
+      "ha": "Munich--Germany",
+      "pepe": "",
+      "spotahome": "munich",
+      "uniplaces": "munich",
+      "flatio": "munich",
+      "erasmusu": "munich",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Muenchen.90.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/bayern/muenchen/wohnung-mieten"
+        ]
+      ]
+    }
   },
   {
     "id": "cologne",
@@ -948,7 +1548,25 @@
     },
     "aliases": [
       "Koln"
-    ]
+    ],
+    "portalConfig": {
+      "ha": "Cologne--Germany",
+      "pepe": "",
+      "spotahome": "cologne",
+      "uniplaces": "cologne",
+      "flatio": "cologne",
+      "erasmusu": "cologne",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Koeln.73.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/nordrhein-westfalen/koeln/wohnung-mieten"
+        ]
+      ]
+    }
   },
   {
     "id": "hamburg",
@@ -983,7 +1601,25 @@
       "pt": "Hamburgo",
       "nl": "Hamburg"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Hamburg--Germany",
+      "pepe": "",
+      "spotahome": "hamburg",
+      "uniplaces": "hamburg",
+      "flatio": "hamburg",
+      "erasmusu": "hamburg",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Hamburg.55.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/hamburg/hamburg/wohnung-mieten"
+        ]
+      ]
+    }
   },
   {
     "id": "frankfurt",
@@ -1018,7 +1654,25 @@
       "pt": "Frankfurt",
       "nl": "Frankfurt"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Frankfurt--Germany",
+      "pepe": "",
+      "spotahome": "frankfurt",
+      "uniplaces": "frankfurt",
+      "flatio": "frankfurt",
+      "erasmusu": "frankfurt",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Frankfurt-am-Main.41.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/hessen/frankfurt-am-main/wohnung-mieten"
+        ]
+      ]
+    }
   },
   {
     "id": "heidelberg",
@@ -1053,7 +1707,25 @@
       "pt": "Heidelberg",
       "nl": "Heidelberg"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Heidelberg--Germany",
+      "pepe": "",
+      "spotahome": "heidelberg",
+      "uniplaces": "heidelberg",
+      "flatio": "heidelberg",
+      "erasmusu": "heidelberg",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Heidelberg.59.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/baden-wuerttemberg/heidelberg/wohnung-mieten"
+        ]
+      ]
+    }
   },
   {
     "id": "leipzig",
@@ -1088,7 +1760,25 @@
       "pt": "Leipzig",
       "nl": "Leipzig"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Leipzig--Germany",
+      "pepe": "",
+      "spotahome": "leipzig",
+      "uniplaces": "leipzig",
+      "flatio": "leipzig",
+      "erasmusu": "leipzig",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Leipzig.77.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/sachsen/leipzig/wohnung-mieten"
+        ]
+      ]
+    }
   },
   {
     "id": "stuttgart",
@@ -1123,7 +1813,25 @@
       "pt": "Estugarda",
       "nl": "Stuttgart"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Stuttgart--Germany",
+      "pepe": "",
+      "spotahome": "stuttgart",
+      "uniplaces": "stuttgart",
+      "flatio": "stuttgart",
+      "erasmusu": "stuttgart",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Stuttgart.124.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/baden-wuerttemberg/stuttgart/wohnung-mieten"
+        ]
+      ]
+    }
   },
   {
     "id": "paris",
@@ -1158,7 +1866,25 @@
       "pt": "Paris",
       "nl": "Parijs"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Paris--France",
+      "pepe": "",
+      "spotahome": "paris",
+      "uniplaces": "paris",
+      "flatio": "paris",
+      "erasmusu": "paris",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Paris"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Paris}]"
+        ]
+      ]
+    }
   },
   {
     "id": "lyon",
@@ -1192,7 +1918,25 @@
       "pt": "Lyon",
       "nl": "Lyon"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Lyon--France",
+      "pepe": "",
+      "spotahome": "lyon",
+      "uniplaces": "lyon",
+      "flatio": "lyon",
+      "erasmusu": "lyon",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Lyon"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Lyon}]"
+        ]
+      ]
+    }
   },
   {
     "id": "toulouse",
@@ -1226,7 +1970,25 @@
       "pt": "Toulouse",
       "nl": "Toulouse"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Toulouse--France",
+      "pepe": "",
+      "spotahome": "toulouse",
+      "uniplaces": "toulouse",
+      "flatio": "toulouse",
+      "erasmusu": "toulouse",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Toulouse"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Toulouse}]"
+        ]
+      ]
+    }
   },
   {
     "id": "bordeaux",
@@ -1260,7 +2022,25 @@
       "pt": "Bordéus",
       "nl": "Bordeaux"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Bordeaux--France",
+      "pepe": "",
+      "spotahome": "bordeaux",
+      "uniplaces": "bordeaux",
+      "flatio": "bordeaux",
+      "erasmusu": "bordeaux",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Bordeaux"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Bordeaux}]"
+        ]
+      ]
+    }
   },
   {
     "id": "marseille",
@@ -1294,7 +2074,25 @@
       "pt": "Marselha",
       "nl": "Marseille"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Marseille--France",
+      "pepe": "",
+      "spotahome": "marseille",
+      "uniplaces": "marseille",
+      "flatio": "marseille",
+      "erasmusu": "marseille",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Marseille"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Marseille}]"
+        ]
+      ]
+    }
   },
   {
     "id": "lille",
@@ -1328,7 +2126,25 @@
       "pt": "Lille",
       "nl": "Rijsel"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Lille--France",
+      "pepe": "",
+      "spotahome": "lille",
+      "uniplaces": "lille",
+      "flatio": "lille",
+      "erasmusu": "lille",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Lille"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Lille}]"
+        ]
+      ]
+    }
   },
   {
     "id": "montpellier",
@@ -1362,7 +2178,25 @@
       "pt": "Montpellier",
       "nl": "Montpellier"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Montpellier--France",
+      "pepe": "",
+      "spotahome": "montpellier",
+      "uniplaces": "montpellier",
+      "flatio": "montpellier",
+      "erasmusu": "montpellier",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Montpellier"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Montpellier}]"
+        ]
+      ]
+    }
   },
   {
     "id": "lisbon",
@@ -1396,7 +2230,21 @@
       "pt": "Lisboa",
       "nl": "Lissabon"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Lisbon--Portugal",
+      "pepe": "",
+      "spotahome": "lisbon",
+      "uniplaces": "lisbon",
+      "flatio": "lisbon",
+      "erasmusu": "lisbon",
+      "localLinks": [
+        [
+          "Idealista PT",
+          "https://www.idealista.pt/arrendar-casas/lisboa/"
+        ]
+      ]
+    }
   },
   {
     "id": "porto",
@@ -1430,7 +2278,21 @@
       "pt": "Porto",
       "nl": "Porto"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Porto--Portugal",
+      "pepe": "",
+      "spotahome": "porto",
+      "uniplaces": "porto",
+      "flatio": "porto",
+      "erasmusu": "porto",
+      "localLinks": [
+        [
+          "Idealista PT",
+          "https://www.idealista.pt/arrendar-casas/porto/"
+        ]
+      ]
+    }
   },
   {
     "id": "coimbra",
@@ -1463,7 +2325,21 @@
       "pt": "Coimbra",
       "nl": "Coimbra"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Coimbra--Portugal",
+      "pepe": "",
+      "spotahome": "coimbra",
+      "uniplaces": "coimbra",
+      "flatio": "coimbra",
+      "erasmusu": "coimbra",
+      "localLinks": [
+        [
+          "Idealista PT",
+          "https://www.idealista.pt/arrendar-casas/coimbra/"
+        ]
+      ]
+    }
   },
   {
     "id": "prague",
@@ -1496,7 +2372,25 @@
       "pt": "Praga",
       "nl": "Praag"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Prague--Czech-Republic",
+      "pepe": "",
+      "spotahome": "prague",
+      "uniplaces": "prague",
+      "flatio": "prague",
+      "erasmusu": "prague",
+      "localLinks": [
+        [
+          "Sreality",
+          "https://www.sreality.cz/en/search/for-rent/apartments/praha"
+        ],
+        [
+          "Bezrealitky",
+          "https://www.bezrealitky.com/search?offerType=PRONAJEM&estateType=BYT&location=osm_value&q=Praha"
+        ]
+      ]
+    }
   },
   {
     "id": "brno",
@@ -1529,7 +2423,25 @@
       "pt": "Brno",
       "nl": "Brno"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Brno--Czech-Republic",
+      "pepe": "",
+      "spotahome": "brno",
+      "uniplaces": "brno",
+      "flatio": "brno",
+      "erasmusu": "brno",
+      "localLinks": [
+        [
+          "Sreality",
+          "https://www.sreality.cz/en/search/for-rent/apartments/brno"
+        ],
+        [
+          "Bezrealitky",
+          "https://www.bezrealitky.com/search?offerType=PRONAJEM&estateType=BYT&location=osm_value&q=Brno"
+        ]
+      ]
+    }
   },
   {
     "id": "amsterdam",
@@ -1563,7 +2475,29 @@
       "pt": "Amesterdão",
       "nl": "Amsterdam"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Amsterdam--Netherlands",
+      "pepe": "",
+      "spotahome": "amsterdam",
+      "uniplaces": "amsterdam",
+      "flatio": "amsterdam",
+      "erasmusu": "amsterdam",
+      "localLinks": [
+        [
+          "Funda",
+          "https://www.funda.nl/en/zoeken/huur?selected_area=[%22amsterdam%22]"
+        ],
+        [
+          "Pararius",
+          "https://www.pararius.com/apartments/amsterdam"
+        ],
+        [
+          "Kamernet",
+          "https://kamernet.nl/en/for-rent/apartments-amsterdam"
+        ]
+      ]
+    }
   },
   {
     "id": "utrecht",
@@ -1597,7 +2531,29 @@
       "pt": "Utreque",
       "nl": "Utrecht"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Utrecht--Netherlands",
+      "pepe": "",
+      "spotahome": "utrecht",
+      "uniplaces": "utrecht",
+      "flatio": "utrecht",
+      "erasmusu": "utrecht",
+      "localLinks": [
+        [
+          "Funda",
+          "https://www.funda.nl/en/zoeken/huur?selected_area=[%22utrecht%22]"
+        ],
+        [
+          "Pararius",
+          "https://www.pararius.com/apartments/utrecht"
+        ],
+        [
+          "Kamernet",
+          "https://kamernet.nl/en/for-rent/apartments-utrecht"
+        ]
+      ]
+    }
   },
   {
     "id": "groningen",
@@ -1631,7 +2587,29 @@
       "pt": "Groninga",
       "nl": "Groningen"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Groningen--Netherlands",
+      "pepe": "",
+      "spotahome": "groningen",
+      "uniplaces": "groningen",
+      "flatio": "groningen",
+      "erasmusu": "groningen",
+      "localLinks": [
+        [
+          "Funda",
+          "https://www.funda.nl/en/zoeken/huur?selected_area=[%22groningen%22]"
+        ],
+        [
+          "Pararius",
+          "https://www.pararius.com/apartments/groningen"
+        ],
+        [
+          "Kamernet",
+          "https://kamernet.nl/en/for-rent/apartments-groningen"
+        ]
+      ]
+    }
   },
   {
     "id": "brussels",
@@ -1664,7 +2642,21 @@
       "pt": "Bruxelas",
       "nl": "Brussel"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Brussels--Belgium",
+      "pepe": "",
+      "spotahome": "brussels",
+      "uniplaces": "brussels",
+      "flatio": "brussels",
+      "erasmusu": "brussels",
+      "localLinks": [
+        [
+          "Immoweb",
+          "https://www.immoweb.be/en/search/apartment/for-rent/brussels/"
+        ]
+      ]
+    }
   },
   {
     "id": "ghent",
@@ -1697,7 +2689,21 @@
       "pt": "Gante",
       "nl": "Gent"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Ghent--Belgium",
+      "pepe": "",
+      "spotahome": "ghent",
+      "uniplaces": "ghent",
+      "flatio": "ghent",
+      "erasmusu": "ghent",
+      "localLinks": [
+        [
+          "Immoweb",
+          "https://www.immoweb.be/en/search/apartment/for-rent/ghent/"
+        ]
+      ]
+    }
   },
   {
     "id": "leuven",
@@ -1729,7 +2735,21 @@
       "pt": "Lovaina",
       "nl": "Leuven"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Leuven--Belgium",
+      "pepe": "",
+      "spotahome": "leuven",
+      "uniplaces": "leuven",
+      "flatio": "leuven",
+      "erasmusu": "leuven",
+      "localLinks": [
+        [
+          "Immoweb",
+          "https://www.immoweb.be/en/search/apartment/for-rent/leuven/"
+        ]
+      ]
+    }
   },
   {
     "id": "vienna",
@@ -1762,7 +2782,21 @@
       "pt": "Viena",
       "nl": "Wenen"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Vienna--Austria",
+      "pepe": "",
+      "spotahome": "vienna",
+      "uniplaces": "vienna",
+      "flatio": "vienna",
+      "erasmusu": "vienna",
+      "localLinks": [
+        [
+          "Willhaben",
+          "https://www.willhaben.at/iad/immobilien/mietwohnungen/wien"
+        ]
+      ]
+    }
   },
   {
     "id": "budapest",
@@ -1794,7 +2828,21 @@
       "pt": "Budapeste",
       "nl": "Boedapest"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Budapest--Hungary",
+      "pepe": "budapest",
+      "spotahome": "budapest",
+      "uniplaces": "budapest",
+      "flatio": "budapest",
+      "erasmusu": "budapest",
+      "localLinks": [
+        [
+          "Ingatlan.com",
+          "https://ingatlan.com/lista/kiado+lakas+budapest"
+        ]
+      ]
+    }
   },
   {
     "id": "dublin",
@@ -1826,7 +2874,21 @@
       "pt": "Dublin",
       "nl": "Dublin"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Dublin--Ireland",
+      "pepe": "",
+      "spotahome": "dublin",
+      "uniplaces": "dublin",
+      "flatio": "dublin",
+      "erasmusu": "dublin",
+      "localLinks": [
+        [
+          "Daft.ie",
+          "https://www.daft.ie/property-for-rent/dublin"
+        ]
+      ]
+    }
   },
   {
     "id": "stockholm",
@@ -1858,7 +2920,21 @@
       "pt": "Estocolmo",
       "nl": "Stockholm"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Stockholm--Sweden",
+      "pepe": "",
+      "spotahome": "stockholm",
+      "uniplaces": "stockholm",
+      "flatio": "stockholm",
+      "erasmusu": "stockholm",
+      "localLinks": [
+        [
+          "Blocket Bostad",
+          "https://bostad.blocket.se/p2/sv/find-home/?homeTypes=apartment&searchAreas=Stockholm"
+        ]
+      ]
+    }
   },
   {
     "id": "copenhagen",
@@ -1892,7 +2968,21 @@
     },
     "aliases": [
       "Kobenhavn"
-    ]
+    ],
+    "portalConfig": {
+      "ha": "Copenhagen--Denmark",
+      "pepe": "",
+      "spotahome": "copenhagen",
+      "uniplaces": "copenhagen",
+      "flatio": "copenhagen",
+      "erasmusu": "copenhagen",
+      "localLinks": [
+        [
+          "BoligPortal",
+          "https://www.boligportal.dk/en/apartments/copenhagen/"
+        ]
+      ]
+    }
   },
   {
     "id": "athens",
@@ -1926,7 +3016,21 @@
     },
     "aliases": [
       "Athina"
-    ]
+    ],
+    "portalConfig": {
+      "ha": "Athens--Greece",
+      "pepe": "",
+      "spotahome": "athens",
+      "uniplaces": "athens",
+      "flatio": "athens",
+      "erasmusu": "athens",
+      "localLinks": [
+        [
+          "Spitogatos",
+          "https://www.spitogatos.gr/en/for_rent-homes/athens-center"
+        ]
+      ]
+    }
   },
   {
     "id": "thessaloniki",
@@ -1960,7 +3064,21 @@
     },
     "aliases": [
       "Salonica"
-    ]
+    ],
+    "portalConfig": {
+      "ha": "Thessaloniki--Greece",
+      "pepe": "",
+      "spotahome": "thessaloniki",
+      "uniplaces": "thessaloniki",
+      "flatio": "thessaloniki",
+      "erasmusu": "thessaloniki",
+      "localLinks": [
+        [
+          "Spitogatos",
+          "https://www.spitogatos.gr/en/for_rent-homes/thessaloniki-municipality"
+        ]
+      ]
+    }
   },
   {
     "id": "zurich",
@@ -1993,7 +3111,21 @@
       "pt": "Zurique",
       "nl": "Zürich"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Zurich--Switzerland",
+      "pepe": "",
+      "spotahome": "zurich",
+      "uniplaces": "zurich",
+      "flatio": "zurich",
+      "erasmusu": "zurich",
+      "localLinks": [
+        [
+          "Flatfox",
+          "https://flatfox.ch/en/search/?query=Zurich&offer_type=RENT"
+        ]
+      ]
+    }
   },
   {
     "id": "geneva",
@@ -2028,7 +3160,21 @@
     },
     "aliases": [
       "Genf"
-    ]
+    ],
+    "portalConfig": {
+      "ha": "Geneva--Switzerland",
+      "pepe": "",
+      "spotahome": "geneva",
+      "uniplaces": "geneva",
+      "flatio": "geneva",
+      "erasmusu": "geneva",
+      "localLinks": [
+        [
+          "Flatfox",
+          "https://flatfox.ch/en/search/?query=Geneva&offer_type=RENT"
+        ]
+      ]
+    }
   },
   {
     "id": "basel",
@@ -2061,7 +3207,21 @@
       "pt": "Basileia",
       "nl": "Bazel"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Basel--Switzerland",
+      "pepe": "",
+      "spotahome": "basel",
+      "uniplaces": "basel",
+      "flatio": "basel",
+      "erasmusu": "basel",
+      "localLinks": [
+        [
+          "Flatfox",
+          "https://flatfox.ch/en/search/?query=Basel&offer_type=RENT"
+        ]
+      ]
+    }
   },
   {
     "id": "ljubljana",
@@ -2093,7 +3253,21 @@
       "pt": "Liubliana",
       "nl": "Ljubljana"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Ljubljana--Slovenia",
+      "pepe": "",
+      "spotahome": "ljubljana",
+      "uniplaces": "ljubljana",
+      "flatio": "ljubljana",
+      "erasmusu": "ljubljana",
+      "localLinks": [
+        [
+          "Nepremicnine.net",
+          "https://www.nepremicnine.net/oglasi-oddaja/ljubljana-mesto/stanovanje/"
+        ]
+      ]
+    }
   },
   {
     "id": "tallinn",
@@ -2125,7 +3299,21 @@
       "pt": "Talim",
       "nl": "Tallinn"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Tallinn--Estonia",
+      "pepe": "",
+      "spotahome": "tallinn",
+      "uniplaces": "tallinn",
+      "flatio": "tallinn",
+      "erasmusu": "tallinn",
+      "localLinks": [
+        [
+          "KV.ee",
+          "https://www.kv.ee/?act=search.simple&deal_type=2&county=1&parish=1061"
+        ]
+      ]
+    }
   },
   {
     "id": "vilnius",
@@ -2157,7 +3345,21 @@
       "pt": "Vílnius",
       "nl": "Vilnius"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Vilnius--Lithuania",
+      "pepe": "",
+      "spotahome": "vilnius",
+      "uniplaces": "vilnius",
+      "flatio": "vilnius",
+      "erasmusu": "vilnius",
+      "localLinks": [
+        [
+          "Aruodas.lt",
+          "https://en.aruodas.lt/butu-nuoma/vilniuje/"
+        ]
+      ]
+    }
   },
   {
     "id": "london",
@@ -2190,7 +3392,25 @@
       "pt": "Londres",
       "nl": "Londen"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "London--United-Kingdom",
+      "pepe": "",
+      "spotahome": "london",
+      "uniplaces": "london",
+      "flatio": "london",
+      "erasmusu": "london",
+      "localLinks": [
+        [
+          "Rightmove",
+          "https://www.rightmove.co.uk/property-to-rent/London.html"
+        ],
+        [
+          "SpareRoom",
+          "https://www.spareroom.co.uk/flatshare/London"
+        ]
+      ]
+    }
   },
   {
     "id": "edinburgh",
@@ -2223,7 +3443,25 @@
       "pt": "Edimburgo",
       "nl": "Edinburgh"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Edinburgh--United-Kingdom",
+      "pepe": "",
+      "spotahome": "edinburgh",
+      "uniplaces": "edinburgh",
+      "flatio": "edinburgh",
+      "erasmusu": "edinburgh",
+      "localLinks": [
+        [
+          "Rightmove",
+          "https://www.rightmove.co.uk/property-to-rent/Edinburgh.html"
+        ],
+        [
+          "SpareRoom",
+          "https://www.spareroom.co.uk/flatshare/Edinburgh"
+        ]
+      ]
+    }
   },
   {
     "id": "manchester",
@@ -2256,7 +3494,25 @@
       "pt": "Manchester",
       "nl": "Manchester"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Manchester--United-Kingdom",
+      "pepe": "",
+      "spotahome": "manchester",
+      "uniplaces": "manchester",
+      "flatio": "manchester",
+      "erasmusu": "manchester",
+      "localLinks": [
+        [
+          "Rightmove",
+          "https://www.rightmove.co.uk/property-to-rent/Manchester.html"
+        ],
+        [
+          "SpareRoom",
+          "https://www.spareroom.co.uk/flatshare/Manchester"
+        ]
+      ]
+    }
   },
   {
     "id": "oslo",
@@ -2288,7 +3544,21 @@
       "pt": "Oslo",
       "nl": "Oslo"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Oslo--Norway",
+      "pepe": "",
+      "spotahome": "oslo",
+      "uniplaces": "oslo",
+      "flatio": "oslo",
+      "erasmusu": "oslo",
+      "localLinks": [
+        [
+          "Finn.no",
+          "https://www.finn.no/realestate/lettings/search.html?location=0.20061"
+        ]
+      ]
+    }
   },
   {
     "id": "helsinki",
@@ -2320,7 +3590,21 @@
       "pt": "Helsínquia",
       "nl": "Helsinki"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Helsinki--Finland",
+      "pepe": "",
+      "spotahome": "helsinki",
+      "uniplaces": "helsinki",
+      "flatio": "helsinki",
+      "erasmusu": "helsinki",
+      "localLinks": [
+        [
+          "Oikotie",
+          "https://asunnot.oikotie.fi/vuokra-asunnot?locations=%5B%5B64,6,%22Helsinki%22%5D%5D"
+        ]
+      ]
+    }
   },
   {
     "id": "bratislava",
@@ -2352,7 +3636,21 @@
       "pt": "Bratislava",
       "nl": "Bratislava"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Bratislava--Slovakia",
+      "pepe": "",
+      "spotahome": "bratislava",
+      "uniplaces": "bratislava",
+      "flatio": "bratislava",
+      "erasmusu": "bratislava",
+      "localLinks": [
+        [
+          "Nehnutelnosti.sk",
+          "https://www.nehnutelnosti.sk/bratislava/byty/prenajom/"
+        ]
+      ]
+    }
   },
   {
     "id": "bucharest",
@@ -2387,7 +3685,21 @@
     },
     "aliases": [
       "Bucuresti"
-    ]
+    ],
+    "portalConfig": {
+      "ha": "Bucharest--Romania",
+      "pepe": "",
+      "spotahome": "bucharest",
+      "uniplaces": "bucharest",
+      "flatio": "bucharest",
+      "erasmusu": "bucharest",
+      "localLinks": [
+        [
+          "Imobiliare.ro",
+          "https://www.imobiliare.ro/inchirieri-apartamente/bucuresti"
+        ]
+      ]
+    }
   },
   {
     "id": "cluj",
@@ -2422,7 +3734,21 @@
     },
     "aliases": [
       "Cluj"
-    ]
+    ],
+    "portalConfig": {
+      "ha": "Cluj-Napoca--Romania",
+      "pepe": "",
+      "spotahome": "cluj-napoca",
+      "uniplaces": "cluj-napoca",
+      "flatio": "cluj-napoca",
+      "erasmusu": "cluj-napoca",
+      "localLinks": [
+        [
+          "Imobiliare.ro",
+          "https://www.imobiliare.ro/inchirieri-apartamente/cluj-napoca"
+        ]
+      ]
+    }
   },
   {
     "id": "sofia",
@@ -2454,7 +3780,21 @@
       "pt": "Sófia",
       "nl": "Sofia"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Sofia--Bulgaria",
+      "pepe": "",
+      "spotahome": "sofia",
+      "uniplaces": "sofia",
+      "flatio": "sofia",
+      "erasmusu": "sofia",
+      "localLinks": [
+        [
+          "Imot.bg",
+          "https://www.imot.bg/pcgi/imot.cgi?act=3&slink=sofia"
+        ]
+      ]
+    }
   },
   {
     "id": "zagreb",
@@ -2486,7 +3826,21 @@
       "pt": "Zagreb",
       "nl": "Zagreb"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Zagreb--Croatia",
+      "pepe": "",
+      "spotahome": "zagreb",
+      "uniplaces": "zagreb",
+      "flatio": "zagreb",
+      "erasmusu": "zagreb",
+      "localLinks": [
+        [
+          "Njuskalo",
+          "https://www.njuskalo.hr/iznajmljivanje-stanova/zagreb"
+        ]
+      ]
+    }
   },
   {
     "id": "split",
@@ -2518,7 +3872,21 @@
       "pt": "Split",
       "nl": "Split"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Split--Croatia",
+      "pepe": "",
+      "spotahome": "split",
+      "uniplaces": "split",
+      "flatio": "split",
+      "erasmusu": "split",
+      "localLinks": [
+        [
+          "Njuskalo",
+          "https://www.njuskalo.hr/iznajmljivanje-stanova/split"
+        ]
+      ]
+    }
   },
   {
     "id": "riga",
@@ -2550,7 +3918,21 @@
       "pt": "Riga",
       "nl": "Riga"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Riga--Latvia",
+      "pepe": "riga",
+      "spotahome": "riga",
+      "uniplaces": "riga",
+      "flatio": "riga",
+      "erasmusu": "riga",
+      "localLinks": [
+        [
+          "SS.lv",
+          "https://www.ss.lv/en/real-estate/flats/riga/hand_over/"
+        ]
+      ]
+    }
   },
   {
     "id": "luxembourg",
@@ -2582,7 +3964,21 @@
       "pt": "Luxemburgo",
       "nl": "Luxemburg"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Luxembourg--Luxembourg",
+      "pepe": "",
+      "spotahome": "luxembourg",
+      "uniplaces": "luxembourg",
+      "flatio": "luxembourg",
+      "erasmusu": "luxembourg",
+      "localLinks": [
+        [
+          "Athome.lu",
+          "https://www.athome.lu/en/rent/apartment/luxembourg"
+        ]
+      ]
+    }
   },
   {
     "id": "valletta",
@@ -2616,7 +4012,21 @@
     },
     "aliases": [
       "Malta"
-    ]
+    ],
+    "portalConfig": {
+      "ha": "Valletta--Malta",
+      "pepe": "",
+      "spotahome": "valletta",
+      "uniplaces": "valletta",
+      "flatio": "valletta",
+      "erasmusu": "valletta",
+      "localLinks": [
+        [
+          "MaltaProperty",
+          "https://www.propertymarket.com.mt/to-let/valletta/"
+        ]
+      ]
+    }
   },
   {
     "id": "nicosia",
@@ -2648,7 +4058,21 @@
       "pt": "Nicósia",
       "nl": "Nicosia"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Nicosia--Cyprus",
+      "pepe": "",
+      "spotahome": "nicosia",
+      "uniplaces": "nicosia",
+      "flatio": "nicosia",
+      "erasmusu": "nicosia",
+      "localLinks": [
+        [
+          "Bazaraki",
+          "https://www.bazaraki.com/real-estate-to-rent/apartments-flats/nicosia-district-nicosia/"
+        ]
+      ]
+    }
   },
   {
     "id": "reykjavik",
@@ -2680,7 +4104,21 @@
       "pt": "Reiquiavique",
       "nl": "Reykjavik"
     },
-    "aliases": []
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Reykjavik--Iceland",
+      "pepe": "",
+      "spotahome": "reykjavik",
+      "uniplaces": "reykjavik",
+      "flatio": "reykjavik",
+      "erasmusu": "reykjavik",
+      "localLinks": [
+        [
+          "Mbl.is",
+          "https://www.mbl.is/fasteignir/leiga/"
+        ]
+      ]
+    }
   },
   {
     "id": "belgrade",
@@ -2714,6 +4152,20 @@
     },
     "aliases": [
       "Beograd"
-    ]
+    ],
+    "portalConfig": {
+      "ha": "Belgrade--Serbia",
+      "pepe": "",
+      "spotahome": "belgrade",
+      "uniplaces": "belgrade",
+      "flatio": "belgrade",
+      "erasmusu": "belgrade",
+      "localLinks": [
+        [
+          "HaloOglasi",
+          "https://www.halooglasi.com/nekretnine/izdavanje-stanova/beograd"
+        ]
+      ]
+    }
   }
 ]

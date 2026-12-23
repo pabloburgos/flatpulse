@@ -1,4 +1,4 @@
-"""EuroNest Local Server & Pan-European Multi-Portal Live Aggregator API (CORS-Enabled)."""
+"""FlatEU Local Server & Pan-European Multi-Portal Live Aggregator API (CORS-Enabled)."""
 import os
 import sys
 import re
@@ -1382,5 +1382,5 @@ class EuroNestHandler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8765"))
     srv = ThreadingHTTPServer(("127.0.0.1", port), EuroNestHandler)
-    print(f"EuroNest v9.0 pan-European server ({len(EUROPE_CITY_SLUGS)} cities, SQLite WAL) running at http://127.0.0.1:{port}/index.html")
+    print(f"FlatEU v1.0 pan-European server ({len(EUROPE_CITY_SLUGS)} cities, SQLite WAL) running at http://127.0.0.1:{port}/index.html")
     srv.serve_forever()

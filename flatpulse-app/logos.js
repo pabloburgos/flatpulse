@@ -1,4 +1,4 @@
-/* EuroNest Monochrome White Transparent Portal Logos (viewBox 0 0 180 40, no background rects) */
+/* FlatEU Monochrome White Transparent Portal Logos (viewBox 0 0 180 40, no background rects) */
 (function () {
   "use strict";
 
@@ -21,7 +21,7 @@
       .replace(/>/g, "&gt;");
   }
 
-  const EURONEST_LOGOS = {
+  const FLATEU_LOGOS = {
     "HousingAnywhere": wrap(
       "HousingAnywhere",
       '<path d="M12 22.5 21 14l9 8.5M15 20.5V30h12v-9.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>' +
@@ -390,8 +390,8 @@
   }
 
   const NORMALIZED_MAP = {};
-  Object.keys(EURONEST_LOGOS).forEach(function (k) {
-    NORMALIZED_MAP[normalizeKey(k)] = EURONEST_LOGOS[k];
+  Object.keys(FLATEU_LOGOS).forEach(function (k) {
+    NORMALIZED_MAP[normalizeKey(k)] = FLATEU_LOGOS[k];
   });
 
   function buildFallbackWordmark(name) {
@@ -407,12 +407,12 @@
     );
   }
 
-  function getEuroNestLogoSVG(name) {
+  function getFlatEULogoSVG(name) {
     if (!name) return buildFallbackWordmark("Portal");
     const raw = String(name).trim();
-    if (EURONEST_LOGOS[raw]) return EURONEST_LOGOS[raw];
+    if (FLATEU_LOGOS[raw]) return FLATEU_LOGOS[raw];
     const base = raw.split("/")[0].trim();
-    if (EURONEST_LOGOS[base]) return EURONEST_LOGOS[base];
+    if (FLATEU_LOGOS[base]) return FLATEU_LOGOS[base];
     const norm = normalizeKey(raw);
     if (NORMALIZED_MAP[norm]) return NORMALIZED_MAP[norm];
     const normBase = normalizeKey(base);
@@ -420,6 +420,8 @@
     return buildFallbackWordmark(base || raw);
   }
 
-  window.EURONEST_LOGOS = EURONEST_LOGOS;
-  window.getEuroNestLogoSVG = getEuroNestLogoSVG;
+  window.FLATEU_LOGOS = FLATEU_LOGOS;
+  window.getFlatEULogoSVG = getFlatEULogoSVG;
+  window.EURONEST_LOGOS = FLATEU_LOGOS;
+  window.getEuroNestLogoSVG = getFlatEULogoSVG;
 })();

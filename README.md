@@ -1,8 +1,36 @@
-# FlatPulse / EuroNest
+<p align="center">
+  <img src="./flatpulse-app/assets/brand/flateu-logo-dark.svg" alt="FlatEU" width="220">
+</p>
 
-Comparador paneuropeo de pisos para Erasmus y estancias medias (**80 ciudades en 32 países**, **8 idiomas**, **53 logos SVG monocromo**, **caché SQLite WAL + SWR**, **globo terráqueo 3D de puntos azules** y **traducción automática dual**).
+<p align="center">
+  Comparador paneuropeo de pisos para Erasmus y estancias medias.<br>
+  <strong>80 ciudades en 32 países · 8 idiomas · 53 logotipos SVG · globo terráqueo 3D interactivo · traducción automática dual</strong>
+</p>
 
-## Cómo ejecutarlo en casa (sin `pip install`)
+<p align="center">
+  <a href="https://pabloburgos.github.io/flatpulse/"><strong>Abrir FlatEU en GitHub Pages →</strong></a>
+</p>
+
+---
+
+## Identidad visual (`flatpulse-app/assets/brand/`)
+
+Kit completo de logotipos **vectorizados en SVG** listos para web, favicon, README y redes sociales:
+
+- `flateu-mark.svg` — Isotipo geométrico (tejado arquitectónico + monograma `F` + estrella europea).
+- `flateu-logo-dark.svg` — Logotipo horizontal para fondos oscuros.
+- `flateu-logo-light.svg` — Logotipo horizontal para fondos claros.
+- `flateu-logo-mono.svg` — Versión monocromo (`currentColor`).
+- `favicon.svg` — Icono optimizado para pestañas de navegador.
+- `og-card.svg` — Tarjeta OpenGraph `1200×630` para compartir en redes.
+
+## Cómo usar FlatEU
+
+### 1. Versión web pública (GitHub Pages)
+
+Disponible directamente en **https://pabloburgos.github.io/flatpulse/** (compilada desde `docs/`). En modo estático genera enlaces directos prefiltrados por ciudad, presupuesto y habitaciones hacia los portales europeos y locales de cada ciudad, con mapa interactivo y líneas de metro.
+
+### 2. Servidor local con búsqueda en tiempo real (sin `pip install`)
 
 Solo necesitas **Python 3.10+**:
 
@@ -12,27 +40,28 @@ cd flatpulse
 python flatpulse-app/server.py
 ```
 
-Luego abre **http://127.0.0.1:8765/index.html** en tu navegador (en Windows también puedes hacer doble clic en `Iniciar_EuroNest.bat`).
+Luego abre **http://127.0.0.1:8765/index.html** en tu navegador (en Windows también puedes hacer doble clic en `Iniciar_FlatEU.bat`).
 
-## Recompilar datos y bundle autónomo
+## Recompilar datos y GitHub Pages (`docs/`)
 
 ```bash
-python flatpulse-app/build_data.py
-python flatpulse-app/build_bundle.py
+python flatpulse-app/build_pages.py
 ```
 
-Esto regenera `flatpulse-app/data/cities.json`, `flatpulse-app/locales/*.json`, `flatpulse-app/data/bundle.js` y `varsovia_minimal_app.html`.
+Esto regenera `flatpulse-app/data/cities.json`, `flatpulse-app/locales/*.json`, `flatpulse-app/data/bundle.js` y sincroniza los archivos estáticos en `docs/` para GitHub Pages.
 
 ## APIs oficiales opcionales (Idealista, etc.)
 
-Idealista protege sus páginas públicas con DataDome (`HTTP 403`). Puedes activar su API oficial desde **Ajustes → APIs oficiales (opcional)** usando tus claves gratuitas de `developers.idealista.com`. Las claves se guardan únicamente en local en `flatpulse-app/data/partner_keys.json` (incluido en `.gitignore`).
+Idealista protege sus páginas públicas con DataDome (`HTTP 403`). En modo local puedes activar su API oficial desde **Ajustes → APIs oficiales (opcional)** usando tus claves gratuitas de `developers.idealista.com`. Las claves se guardan únicamente en local en `flatpulse-app/data/partner_keys.json` (incluido en `.gitignore`).
 
 ## Estructura principal
 
-- `flatpulse-app/index.html`, `styles.css`, `app.js` — Interfaz web minimalista (Landing, Explorador con mapa y metro, Ficha de anuncio con descripción traducida + original).
-- `flatpulse-app/logos.js` — 53 logotipos SVG monocromo blanco transparentes.
-- `flatpulse-app/server.py` — Servidor local HTTP/API v9.0 (`/api/search`, `/api/listing_detail`, `/api/translate`, `/api/config`, `/api/health`).
+- `docs/` — Publicación estática de FlatEU para GitHub Pages (`.nojekyll`, HTML, CSS, JS, datos y SVGs).
+- `flatpulse-app/assets/brand/` — Kit vectorizado de marca FlatEU (isotipo, lockups claro/oscuro/mono, favicon, OpenGraph).
+- `flatpulse-app/index.html`, `styles.css`, `app.js` — Interfaz web minimalista OLED Dark (Landing, Explorador con mapa y metro, Ficha de anuncio con descripción traducida + original).
+- `flatpulse-app/logos.js` — 53 logotipos SVG monocromo transparentes de portales europeos y locales.
+- `flatpulse-app/server.py` — Servidor local HTTP/API (`/api/search`, `/api/listing_detail`, `/api/translate`, `/api/config`, `/api/health`).
 - `flatpulse-app/europe_providers.py` — Conectores paneuropeos (HousingAnywhere, Pepe Housing, Flatio, Spotahome, Uniplaces, Pisos.com, Fotocasa, Flatfox, hook API Idealista), caché TTL de 2 niveles, rate limiter y circuit breaker.
 - `flatpulse-app/national_providers.py` — 15 conectores nacionales (Bien'ici, Imovirtual, Casa Sapo, Willhaben, Rightmove, Immoweb, Bezrealitky, Immowelt, Kleinanzeigen, Tecnocasa, Alberlet.hu, etc.).
 - `flatpulse-app/cache_db.py` — Caché indexada SQLite WAL + Stale-While-Revalidate + caché de detalles + almacén local de claves.
-- `varsovia_minimal_app.html` — Versión autónoma empaquetada en un solo HTML.
+- `flatpulse-app/build_pages.py` — Script para regenerar datos y construir `docs/`.

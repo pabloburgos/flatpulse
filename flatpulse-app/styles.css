@@ -1,4 +1,4 @@
-/* EuroNest — Ultra-Minimalist OLED Dark + Solid Borderless UI */
+/* FlatEU — Ultra-Minimalist OLED Dark + Solid Borderless UI */
 :root {
   color-scheme: dark;
   --bg-base: #050507;
@@ -76,6 +76,7 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   font-weight: 800; font-size: 1.08rem; letter-spacing: -0.03em;
   padding: 4px 6px; border-radius: 10px;
 }
+.brand-eu { color: var(--accent); }
 
 .svg-flag {
   width: 20px; height: 20px; border-radius: 50%;

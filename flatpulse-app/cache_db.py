@@ -1,4 +1,4 @@
-"""Thread-safe SQLite WAL cache and local partner API key store for EuroNest.
+"""Thread-safe SQLite WAL cache and local partner API key store for FlatEU.
 
 Zero external dependencies (Python stdlib only).
 Database location: ``flatpulse-app/data/euronest_cache.db``.

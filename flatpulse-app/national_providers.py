@@ -1,4 +1,4 @@
-"""EuroNest National Real Estate Portal Connectors (V9, search-page-only, polite).
+"""FlatEU National Real Estate Portal Connectors (V9, search-page-only, polite).
 
 Implements 15 European national rental portals with server-side filter pushdown
 where supported (1-2 HTTP requests per portal, zero detail-page loops, zero
@@ -29,7 +29,7 @@ V9 Accuracy Guarantees:
   ``0 < area_m2 < rooms * 12``.
 
 All connectors reuse polite rate-limiting, circuit breaker, TTL cache, and the
-EuroNest schema normalizer from ``europe_providers.py``. Any HTTP error, open
+FlatEU schema normalizer from ``europe_providers.py``. Any HTTP error, open
 circuit breaker, timeout, or schema change gracefully returns ``[]``.
 """
 from __future__ import annotations

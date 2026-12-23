@@ -1,4 +1,4 @@
-"""EuroNest V9 End-to-End Verification Suite (Headless Chrome CDP)."""
+"""FlatEU V9 End-to-End Verification Suite (Headless Chrome CDP)."""
 import argparse
 import base64
 import json
@@ -326,7 +326,7 @@ def main():
 
         assert not errors, f"Console/JS errors: {errors}"
 
-        print("EURONEST V9 VERIFY_APP PASSED!")
+        print("FLATEU V9 VERIFY_APP PASSED!")
         print(f"  DOM_IDs={len(js_refs)} | errors=0 | cityPop={city_pop} | guestsMax={guests_max}")
         print(f"  EXP_LAYOUT={exp_check} | FILTERS_POP={pop_geom}")
         print(f"  VALENCIA cards={val_info['count']} providers={val_info['providers']}")

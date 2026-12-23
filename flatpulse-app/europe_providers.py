@@ -1,4 +1,4 @@
-"""EuroNest Pan-European Housing Aggregation Layer (polite, cache-backed, official-API-ready).
+"""FlatEU Pan-European Housing Aggregation Layer (polite, cache-backed, official-API-ready).
 
 Provides:
 - 2-tier TTL cache (in-memory dict + persistent JSON disk cache at data/search_cache.json, TTL 1800s)
@@ -36,7 +36,7 @@ MIN_DOMAIN_GAP_SEC = 0.55
 CIRCUIT_BREAKER_SEC = 600  # 10 minutes
 CIRCUIT_BREAKER_CODES = {403, 429, 503}
 
-POLITE_USER_AGENT = "EuroNestComparator/8.0 (polite housing aggregator; +https://localhost)"
+POLITE_USER_AGENT = "FlatEUComparator/1.0 (polite housing aggregator; +https://pabloburgos.github.io/flatpulse/)"
 SSL_CTX = ssl.create_default_context()
 
 # Optional official B2B / affiliate feed environment variables (also loaded dynamically from partner_keys.json)

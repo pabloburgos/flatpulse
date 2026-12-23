@@ -1,10 +1,10 @@
-/* EuroNest — Ultra-Minimalist App Logic with Live Scraper, Prorated Stay & Multi-City Metro */
+/* FlatEU — Ultra-Minimalist App Logic with Live Scraper, Prorated Stay & Multi-City Metro */
 (function () {
   'use strict';
 
-  const LOCALES = window.FLATPULSE_LOCALES || {};
-  const CITIES = window.FLATPULSE_CITIES || [];
-  let FLATS = [...(window.FLATPULSE_FLATS || [])];
+  const LOCALES = window.FLATEU_LOCALES || window.FLATPULSE_LOCALES || {};
+  const CITIES = window.FLATEU_CITIES || window.FLATPULSE_CITIES || [];
+  let FLATS = [...(window.FLATEU_FLATS || window.FLATPULSE_FLATS || [])];
 
   const RATES_FROM_PLN = {
     PLN: 1, EUR: 0.2267, USD: 0.2448, GBP: 0.1927, CHF: 0.2142, CZK: 5.71
@@ -56,6 +56,83 @@
   const PLATFORMS = [...CORE_EU_PLATFORMS, 'Otodom', 'OLX', 'Adresowo', 'Morizon', 'Gratka', 'Gethome', 'Lento'];
   const POLISH_LIVE_CITIES = new Set(['warsaw', 'krakow', 'wroclaw', 'gdansk', 'poznan', 'lodz']);
   const API_BASE = location.protocol.startsWith('http') ? '' : 'http://127.0.0.1:8765';
+
+  function isStaticGitHubPages() {
+    const host = (location.hostname || '').toLowerCase();
+    return host.endsWith('github.io') || host.endsWith('pages.dev') || host.endsWith('netlify.app');
+  }
+
+  function buildStaticPartnerLinks(city, maxEur, minRooms) {
+    const cfg = city && city.portalConfig;
+    const links = [];
+    const rm = Math.max(1, parseInt(minRooms || 1, 10) || 1);
+    const budget = (maxEur && maxEur > 0 && maxEur < 9000) ? Math.round(maxEur) : 0;
+
+    if (cfg) {
+      let haUrl = `https://housinganywhere.com/s/${cfg.ha}/apartment-for-rent`;
+      if (budget > 0) haUrl += `?priceMax=${budget}`;
+      links.push({ name: 'HousingAnywhere', url: haUrl });
+
+      if (cfg.pepe) {
+        links.push({ name: 'Pepe Housing', url: `https://pepehousing.com/${cfg.pepe}` });
+      }
+      if (cfg.spotahome) {
+        links.push({ name: 'Spotahome', url: `https://www.spotahome.com/s/${cfg.spotahome}/for-rent:apartments` });
+      }
+      if (cfg.uniplaces) {
+        links.push({ name: 'Uniplaces', url: `https://www.uniplaces.com/accommodation/${cfg.uniplaces}` });
+      }
+      if (cfg.flatio) {
+        links.push({ name: 'Flatio', url: `https://www.flatio.com/rent/apartments-${cfg.flatio}` });
+      }
+      if (cfg.erasmusu) {
+        links.push({ name: 'Erasmusu', url: `https://erasmusu.com/en/erasmus-${cfg.erasmusu}/student-housing` });
+      }
+      if (Array.isArray(cfg.localLinks)) {
+        cfg.localLinks.forEach(([name, rawUrl]) => {
+          let outUrl = rawUrl;
+          if (String(name).startsWith('Idealista')) {
+            const params = [];
+            if (budget > 0) {
+              params.push(
+                name === 'Idealista' ? `maxPrecio=${budget}`
+                  : name === 'Idealista IT' ? `prezzo-massimo=${budget}`
+                  : `preco-maximo=${budget}`
+              );
+            }
+            if (name === 'Idealista' && rm >= 3) {
+              const roomSeg = rm >= 4
+                ? 'con-cuatro-o-cinco-habitaciones-o-mas'
+                : 'con-tres-dormitorios,cuatro-o-cinco-habitaciones-o-mas';
+              outUrl = outUrl.replace(/\/+$/, '') + '/' + roomSeg + '/';
+            }
+            if (params.length) {
+              outUrl += (outUrl.includes('?') ? '&' : '?') + params.join('&');
+            }
+          } else if (name === 'Fotocasa') {
+            const fParams = [];
+            if (rm >= 2) fParams.push(`minRooms=${rm}`);
+            if (budget > 0) fParams.push(`maxPrice=${budget}`);
+            if (fParams.length) {
+              outUrl += (outUrl.includes('?') ? '&' : '?') + fParams.join('&');
+            }
+          }
+          links.push({ name, url: outUrl });
+        });
+      }
+      return links;
+    }
+
+    const slug = String((city && city.id) || 'europe').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'europe';
+    const titleSlug = slug.charAt(0).toUpperCase() + slug.slice(1);
+    return [
+      { name: 'HousingAnywhere', url: `https://housinganywhere.com/s/${titleSlug}` },
+      { name: 'Spotahome', url: `https://www.spotahome.com/s/${slug}/for-rent:apartments` },
+      { name: 'Uniplaces', url: `https://www.uniplaces.com/accommodation/${slug}` },
+      { name: 'Flatio', url: `https://www.flatio.com/rent/apartments-${slug}` },
+      { name: 'Erasmusu', url: `https://erasmusu.com/en/erasmus-${slug}/student-housing` }
+    ];
+  }
 
   function getActivePlatforms(cityFlats) {
     const set = new Set(CORE_EU_PLATFORMS);
@@ -168,10 +245,10 @@
   };
 
   const savedPrefs = (() => {
-    try { return JSON.parse(localStorage.getItem('euronest_prefs') || '{}'); } catch { return {}; }
+    try { return JSON.parse(localStorage.getItem('flateu_prefs') || localStorage.getItem('euronest_prefs') || '{}'); } catch { return {}; }
   })();
   const savedFavs = (() => {
-    try { return new Set(JSON.parse(localStorage.getItem('euronest_favs') || '[]')); } catch { return new Set(); }
+    try { return new Set(JSON.parse(localStorage.getItem('flateu_favs') || localStorage.getItem('euronest_favs') || '[]')); } catch { return new Set(); }
   })();
 
   const state = {
@@ -250,11 +327,11 @@
 
   function persistPrefs() {
     try {
-      localStorage.setItem('euronest_prefs', JSON.stringify({
+      localStorage.setItem('flateu_prefs', JSON.stringify({
         lang: state.lang, curr: state.curr, perPerson: state.perPerson,
         areaUnit: state.areaUnit, mapTheme: state.mapTheme, reducedMotion: state.reducedMotion
       }));
-      localStorage.setItem('euronest_favs', JSON.stringify([...state.favs]));
+      localStorage.setItem('flateu_favs', JSON.stringify([...state.favs]));
     } catch {}
   }
 
@@ -354,7 +431,7 @@
   // Translation cache (in-memory + sessionStorage)
   const translationCache = new Map();
   try {
-    const savedTrans = JSON.parse(sessionStorage.getItem('euronest_trans_cache') || '{}');
+    const savedTrans = JSON.parse(sessionStorage.getItem('flateu_trans_cache') || sessionStorage.getItem('euronest_trans_cache') || '{}');
     Object.entries(savedTrans).forEach(([k, v]) => translationCache.set(k, v));
   } catch {}
 
@@ -364,7 +441,7 @@
       for (const [k, v] of Array.from(translationCache.entries()).slice(-120)) {
         obj[k] = v;
       }
-      sessionStorage.setItem('euronest_trans_cache', JSON.stringify(obj));
+      sessionStorage.setItem('flateu_trans_cache', JSON.stringify(obj));
     } catch {}
   }
 
@@ -478,7 +555,7 @@
 
     const disclaimerText = tFallback(
       'comparatorDisclaimer',
-      'EuroNest es únicamente un comparador de pisos. No gestiona reservas ni pagos y no se hace responsable de los anuncios de portales externos.'
+      'FlatEU es únicamente un comparador de pisos. No gestiona reservas ni pagos y no se hace responsable de los anuncios de portales externos.'
     );
     ['landDisclaimer', 'appDisclaimer', 'listDisclaimer'].forEach((id) => {
       if ($(id)) $(id).textContent = disclaimerText;
@@ -989,7 +1066,7 @@
     if (!canvas) return;
     ensureGlobeGeometry();
 
-    // Always spin smoothly unless the user explicitly enabled Reduced Motion in EuroNest Settings
+    // Always spin smoothly unless the user explicitly enabled Reduced Motion in FlatEU Settings
     if (state.reducedMotion) {
       drawGlobeFrame(canvas, 0.85);
       return;
@@ -1014,9 +1091,10 @@
 
   // ==================== EMERGING MONOCHROME WHITE SVG LOGO STAGE ====================
   function getPortalLogoSVG(name) {
-    if (typeof window.getEuroNestLogoSVG === 'function') {
+    const fn = window.getFlatEULogoSVG || window.getEuroNestLogoSVG;
+    if (typeof fn === 'function') {
       try {
-        const svg = window.getEuroNestLogoSVG(name);
+        const svg = fn(name);
         if (svg) return svg;
       } catch {}
     }
@@ -1094,6 +1172,10 @@
       const timeoutId = setTimeout(() => ctrl.abort(), 55000);
       const minWait = new Promise((r) => setTimeout(r, 1100));
       const fetchPromise = (async () => {
+        if (isStaticGitHubPages()) {
+          clearTimeout(timeoutId);
+          return;
+        }
         try {
           const mult = state.perPerson ? state.people : 1;
           const minPln = Math.max(0, Math.round((state.minEur * mult) / RATES_FROM_PLN.EUR));
@@ -1141,10 +1223,12 @@
         const availCount = getFilteredFlats().length;
         state.liveNotice = `${getCityDisplayName(city)} · ${apiResult.scraped_count || availCount} anuncios revisados en vivo (${availCount} disponibles).`;
       } else {
-        state.partnerLinks = [];
+        const effMinRooms = getEffectiveMinRooms();
+        const maxPerSearch = state.maxEur >= 9000 ? 0 : Math.round(state.maxEur * (state.perPerson ? state.people : 1));
+        state.partnerLinks = buildStaticPartnerLinks(city, maxPerSearch, effMinRooms);
         const availCount = FLATS.filter((x) => (x.city_id || 'warsaw') === city.id).length;
-        if (availCount === 0) {
-          state.liveNotice = `Para buscar anuncios en tiempo real en ${getCityDisplayName(city)}, inicia py flatpulse-app/server.py (o Iniciar_EuroNest.bat).`;
+        if (availCount === 0 && !isStaticGitHubPages()) {
+          state.liveNotice = `Para buscar anuncios en tiempo real en ${getCityDisplayName(city)}, inicia py flatpulse-app/server.py (o Iniciar_FlatEU.bat).`;
         } else {
           state.liveNotice = '';
         }
@@ -2024,6 +2108,10 @@
       const statusEl = $('partnerKeysStatus');
       if (!statusEl) return;
       statusEl.classList.remove('ok', 'err');
+      if (isStaticGitHubPages()) {
+        statusEl.textContent = 'Modo web estático (GitHub Pages)';
+        return;
+      }
       try {
         const res = await fetch(`${API_BASE}/api/config`);
         if (!res.ok) throw new Error('config_http');
@@ -2055,6 +2143,10 @@
         const idealista_secret = secInput ? secInput.value.trim() : '';
         if (!statusEl) return;
         statusEl.classList.remove('ok', 'err');
+        if (isStaticGitHubPages()) {
+          statusEl.textContent = 'Modo web estático (GitHub Pages) — ejecuta server.py en local para usar APIs.';
+          return;
+        }
         try {
           const res = await fetch(`${API_BASE}/api/config`, {
             method: 'POST',

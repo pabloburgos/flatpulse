@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" role="img" aria-label="FlatEU">
+  <defs>
+    <linearGradient id="feMarkBg" x1="20" y1="0" x2="20" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <linearGradient id="feMarkSheen" x1="6" y1="2" x2="32" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="40" height="40" rx="10" fill="url(#feMarkBg)"/>
+  <rect width="40" height="40" rx="10" fill="url(#feMarkSheen)"/>
+  <!-- Architectural pitched roof integrated with geometric F monogram -->
+  <path d="M9.5 18.2L20 9.5L30.5 18.2" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14.5 17.5V29.5" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M14.5 17.5H25.2" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <path d="M14.5 23.2H22.2" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- European 4-point star-node accent -->
+  <path d="M27.6 24.4L28.55 26.85L31 27.8L28.55 28.75L27.6 31.2L26.65 28.75L24.2 27.8L26.65 26.85Z" fill="#FBBF24"/>
+</svg>

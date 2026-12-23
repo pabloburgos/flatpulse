@@ -3,7 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EuroNest</title>
+  <title>FlatEU</title>
+  <meta name="description" content="FlatEU — Comparador paneuropeo de pisos para Erasmus en 80 ciudades y 32 países.">
+  <meta name="theme-color" content="#050507">
+  <meta property="og:title" content="FlatEU — Comparador paneuropeo de pisos para Erasmus">
+  <meta property="og:description" content="Compara pisos en 80 ciudades de 32 países europeos desde portales locales y de media estancia.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="./assets/brand/og-card.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
@@ -17,20 +25,27 @@
   <!-- ================= 1. ULTRA-MINIMALIST LANDING ================= -->
   <div id="landingView">
     <header class="landing-nav">
-      <button type="button" class="brand" id="landBrandBtn" aria-label="EuroNest">
-        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <button type="button" class="brand" id="landBrandBtn" aria-label="FlatEU">
+        <svg width="28" height="28" viewBox="0 0 40 40" fill="none" aria-hidden="true">
           <defs>
-            <linearGradient id="enGrad1" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#38bdf8"/>
-              <stop offset="100%" stop-color="#10b981"/>
+            <linearGradient id="feGrad1" x1="20" y1="0" x2="20" y2="40" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#3B82F6"/>
+              <stop offset="100%" stop-color="#1D4ED8"/>
+            </linearGradient>
+            <linearGradient id="feSheen1" x1="4" y1="2" x2="30" y2="26" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
             </linearGradient>
           </defs>
-          <rect width="28" height="28" rx="8" fill="#12151d"/>
-          <path d="M6.5 14.5L14 7.5L21.5 14.5" stroke="url(#enGrad1)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M9 13V20.5H19V13" stroke="#f4f4f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="14" cy="16" r="1.8" fill="url(#enGrad1)"/>
+          <rect width="40" height="40" rx="10" fill="url(#feGrad1)"/>
+          <rect width="40" height="40" rx="10" fill="url(#feSheen1)"/>
+          <path d="M9.5 18.2L20 9.5L30.5 18.2" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M14.5 17.5V29.5" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M14.5 17.5H25.2" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+          <path d="M14.5 23.2H22.2" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M27.6 24.4L28.55 26.85L31 27.8L28.55 28.75L27.6 31.2L26.65 28.75L24.2 27.8L26.65 26.85Z" fill="#FBBF24"/>
         </svg>
-        <span>EuroNest</span>
+        <span>Flat<span class="brand-eu">EU</span></span>
       </button>
 
       <nav class="nav-actions" aria-label="Global controls">
@@ -183,20 +198,27 @@
   <!-- ================= 2. EXPLORER VIEW ================= -->
   <div id="appView" class="hidden" style="position:relative;">
     <header class="app-topbar">
-      <button type="button" class="brand" id="appBrandBtn" aria-label="Back to search">
-        <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <button type="button" class="brand" id="appBrandBtn" aria-label="FlatEU">
+        <svg width="26" height="26" viewBox="0 0 40 40" fill="none" aria-hidden="true">
           <defs>
-            <linearGradient id="enGrad2" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#38bdf8"/>
-              <stop offset="100%" stop-color="#10b981"/>
+            <linearGradient id="feGrad2" x1="20" y1="0" x2="20" y2="40" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#3B82F6"/>
+              <stop offset="100%" stop-color="#1D4ED8"/>
+            </linearGradient>
+            <linearGradient id="feSheen2" x1="4" y1="2" x2="30" y2="26" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
             </linearGradient>
           </defs>
-          <rect width="28" height="28" rx="8" fill="#12151d"/>
-          <path d="M6.5 14.5L14 7.5L21.5 14.5" stroke="url(#enGrad2)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M9 13V20.5H19V13" stroke="#f4f4f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="14" cy="16" r="1.8" fill="url(#enGrad2)"/>
+          <rect width="40" height="40" rx="10" fill="url(#feGrad2)"/>
+          <rect width="40" height="40" rx="10" fill="url(#feSheen2)"/>
+          <path d="M9.5 18.2L20 9.5L30.5 18.2" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M14.5 17.5V29.5" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M14.5 17.5H25.2" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+          <path d="M14.5 23.2H22.2" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M27.6 24.4L28.55 26.85L31 27.8L28.55 28.75L27.6 31.2L26.65 28.75L24.2 27.8L26.65 26.85Z" fill="#FBBF24"/>
         </svg>
-        <span>EuroNest</span>
+        <span>Flat<span class="brand-eu">EU</span></span>
       </button>
 
       <div class="compact-search-pill">
