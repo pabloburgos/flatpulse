@@ -378,6 +378,38 @@
       '<path d="M14 21.5 21.5 14l7.5 7.5M16.5 21v6.5h10V21" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>' +
       '<circle cx="21.5" cy="22.5" r="1.9" fill="currentColor"/>' +
       '<text x="35" y="25.5" ' + FONT + ' font-size="15.5" font-weight="700" letter-spacing="-0.25" fill="currentColor">Casa <tspan font-weight="800">SAPO</tspan></text>'
+    ),
+
+    "Spiti24": wrap(
+      "Spiti24",
+      '<path d="M14 21 21 14l7 7M16 21v6h10v-6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<text x="36" y="25.5" ' + FONT + ' font-size="16" font-weight="800" letter-spacing="-0.4" fill="currentColor">Spiti<tspan font-weight="500" opacity="0.82">24</tspan></text>'
+    ),
+
+    "XE.gr": wrap(
+      "XE.gr",
+      '<rect x="13" y="13" width="14" height="14" rx="3" stroke="currentColor" stroke-width="2.1"/>' +
+      '<path d="M17.5 17.5l5 5M22.5 17.5l-5 5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>' +
+      '<text x="35" y="25.5" ' + FONT + ' font-size="16.5" font-weight="800" letter-spacing="-0.3" fill="currentColor">XE<tspan font-weight="400" opacity="0.72">.gr</tspan></text>'
+    ),
+
+    "Sahibinden": wrap(
+      "Sahibinden",
+      '<rect x="13" y="13" width="14" height="14" rx="3" stroke="currentColor" stroke-width="2.1"/>' +
+      '<circle cx="20" cy="20" r="2.2" fill="currentColor"/>' +
+      '<text x="35" y="25.5" ' + FONT + ' font-size="15" font-weight="700" letter-spacing="-0.3" fill="currentColor">sahibinden</text>'
+    ),
+
+    "Hepsiemlak": wrap(
+      "Hepsiemlak",
+      '<path d="M14 21.5 21 14.5l7 7M16.5 20.5V27h9v-6.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<text x="35" y="25.5" ' + FONT + ' font-size="14.5" font-weight="700" letter-spacing="-0.3" fill="currentColor">hepsi<tspan font-weight="500" opacity="0.84">emlak</tspan></text>'
+    ),
+
+    "OLX UA": wrap(
+      "OLX UA",
+      '<circle cx="19" cy="20" r="5.5" stroke="currentColor" stroke-width="2.2"/>' +
+      '<text x="32" y="25.5" ' + FONT + ' font-size="16.5" font-weight="800" letter-spacing="-0.2" fill="currentColor">OLX<tspan font-size="10.5" font-weight="600" dx="4" opacity="0.72">UA</tspan></text>'
     )
   };
 

@@ -4,7 +4,7 @@
 
 <p align="center">
   Comparador paneuropeo de pisos para Erasmus y estancias medias.<br>
-  <strong>80 ciudades en 32 países · 8 idiomas · 53 logotipos SVG · globo terráqueo 3D interactivo · traducción automática dual</strong>
+  <strong>194 ciudades en 38 países · 8 idiomas · 58 logotipos SVG · globo terráqueo 3D interactivo · traducción automática dual</strong>
 </p>
 
 <p align="center">

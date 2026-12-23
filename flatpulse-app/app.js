@@ -48,7 +48,13 @@
     MT: '<svg viewBox="0 0 24 24"><rect width="12" height="24" fill="#fff"/><rect x="12" width="12" height="24" fill="#cf142b"/><path d="M5 4h2v2H5zM4 5h4v1H4z" fill="#cbd5e1"/></svg>',
     CY: '<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#fff"/><path d="M6 12.5l4-2.5 5 1 3.5-2.5-1.5 3.5-3.5 2-4.5.5-3-2z" fill="#d57800"/><path d="M7.5 16.5l3.5 1.2M16.5 16.5l-3.5 1.2" stroke="#4e5b31" stroke-width="1.2" stroke-linecap="round"/></svg>',
     IS: '<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#02529c"/><rect x="6" width="5" height="24" fill="#fff"/><rect y="9.5" width="24" height="5" fill="#fff"/><rect x="7.5" width="2" height="24" fill="#dc1e35"/><rect y="11" width="24" height="2" fill="#dc1e35"/></svg>',
-    RS: '<svg viewBox="0 0 24 24"><rect width="24" height="8" fill="#c6363c"/><rect y="8" width="24" height="8" fill="#0c4076"/><rect y="16" width="24" height="8" fill="#fff"/><rect x="7.5" y="7.5" width="4" height="6" rx="1" fill="#c6363c" stroke="#edb92e" stroke-width="0.7"/></svg>'
+    RS: '<svg viewBox="0 0 24 24"><rect width="24" height="8" fill="#c6363c"/><rect y="8" width="24" height="8" fill="#0c4076"/><rect y="16" width="24" height="8" fill="#fff"/><rect x="7.5" y="7.5" width="4" height="6" rx="1" fill="#c6363c" stroke="#edb92e" stroke-width="0.7"/></svg>',
+    TR: '<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#e30a17"/><circle cx="10.2" cy="12" r="5" fill="#fff"/><circle cx="11.5" cy="12" r="4" fill="#e30a17"/><polygon points="15.8,10.2 16.4,11.6 18,11.6 16.7,12.5 17.2,14 15.8,13.1 14.5,14 15,12.5 13.7,11.6 15.2,11.6" fill="#fff"/></svg>',
+    MK: '<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#d20000"/><path d="M0 0h4l8 12L0 0zM20 0h4L12 12 20 0zM0 24h4l8-12L0 24zM20 24h4L12 12l8 12zM10.5 0h3L12 12 10.5 0zM10.5 24h3L12 12l-1.5 12zM0 10.5v3L12 12 0 10.5zM24 10.5v3L12 12l12-1.5z" fill="#ffe600"/><circle cx="12" cy="12" r="3.2" fill="#ffe600" stroke="#d20000" stroke-width="0.9"/></svg>',
+    AL: '<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#e41e20"/><path d="M12 6.5l1.8 2.2 2.5-.8-1.1 2.4 2 2-2.4.7.8 2.6-2.4-.9L12 17.5l-1.2-2.8-2.4.9.8-2.6-2.4-.7 2-2-1.1-2.4 2.5.8z" fill="#111"/></svg>',
+    BA: '<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#002395"/><polygon points="6,0 20,0 20,24" fill="#fecb00"/><circle cx="5.2" cy="3" r="0.9" fill="#fff"/><circle cx="7.4" cy="6.2" r="0.9" fill="#fff"/><circle cx="9.6" cy="9.4" r="0.9" fill="#fff"/><circle cx="11.8" cy="12.6" r="0.9" fill="#fff"/><circle cx="14" cy="15.8" r="0.9" fill="#fff"/><circle cx="16.2" cy="19" r="0.9" fill="#fff"/></svg>',
+    ME: '<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#c40308"/><rect x="1.2" y="1.2" width="21.6" height="21.6" fill="none" stroke="#d4af37" stroke-width="1.4"/><circle cx="12" cy="12" r="4.2" fill="#d4af37"/><rect x="10.4" y="10.6" width="3.2" height="3.2" rx="0.5" fill="#1f4788"/></svg>',
+    UA: '<svg viewBox="0 0 24 24"><rect width="24" height="12" fill="#0057b7"/><rect y="12" width="24" height="12" fill="#ffd700"/></svg>'
   };
   SVG_FLAGS.UK = SVG_FLAGS.GB;
 
@@ -785,9 +791,51 @@
     });
   }
 
+  const COUNTRY_SEARCH_TERMS = {
+    PL: ['polonia', 'poland', 'polska'],
+    ES: ['espana', 'spain'],
+    IT: ['italia', 'italy'],
+    DE: ['alemania', 'germany', 'deutschland'],
+    FR: ['francia', 'france'],
+    PT: ['portugal'],
+    CZ: ['chequia', 'republica checa', 'czech', 'czechia'],
+    NL: ['paises bajos', 'holanda', 'netherlands', 'holland'],
+    BE: ['belgica', 'belgium'],
+    AT: ['austria', 'osterreich'],
+    HU: ['hungria', 'hungary'],
+    IE: ['irlanda', 'ireland'],
+    SE: ['suecia', 'sweden'],
+    DK: ['dinamarca', 'denmark'],
+    GR: ['grecia', 'greece', 'hellas', 'ellada'],
+    CH: ['suiza', 'switzerland'],
+    SI: ['eslovenia', 'slovenia'],
+    EE: ['estonia'],
+    LT: ['lituania', 'lithuania'],
+    LV: ['letonia', 'latvia'],
+    GB: ['reino unido', 'uk', 'inglaterra', 'escocia', 'united kingdom'],
+    NO: ['noruega', 'norway'],
+    FI: ['finlandia', 'finland'],
+    SK: ['eslovaquia', 'slovakia'],
+    RO: ['rumania', 'romania'],
+    BG: ['bulgaria'],
+    HR: ['croacia', 'croatia', 'hrvatska'],
+    LU: ['luxemburgo', 'luxembourg'],
+    MT: ['malta'],
+    CY: ['chipre', 'cyprus'],
+    IS: ['islandia', 'iceland'],
+    RS: ['serbia'],
+    TR: ['turquia', 'turkey', 'turkiye'],
+    MK: ['macedonia', 'north macedonia'],
+    AL: ['albania'],
+    BA: ['bosnia', 'bosnia herzegovina'],
+    ME: ['montenegro'],
+    UA: ['ucrania', 'ukraine']
+  };
+
   function cityMatchesQuery(city, qNorm) {
     if (!qNorm) return true;
-    const pool = [city.en, city.native, city.cc, ...Object.values(city.names || {}), ...(city.aliases || [])];
+    const countryTerms = COUNTRY_SEARCH_TERMS[city.cc] || [];
+    const pool = [city.en, city.native, city.cc, ...countryTerms, ...Object.values(city.names || {}), ...(city.aliases || [])];
     return pool.some((term) => normText(term).includes(qNorm));
   }
 

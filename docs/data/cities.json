@@ -3027,7 +3027,11 @@
       "localLinks": [
         [
           "Spitogatos",
-          "https://www.spitogatos.gr/en/for_rent-homes/athens-center"
+          "https://www.spitogatos.gr/en/to_rent-homes/athens-center"
+        ],
+        [
+          "Spiti24",
+          "https://www.spiti24.gr/en/property-to-rent"
         ]
       ]
     }
@@ -3075,7 +3079,11 @@
       "localLinks": [
         [
           "Spitogatos",
-          "https://www.spitogatos.gr/en/for_rent-homes/thessaloniki-municipality"
+          "https://www.spitogatos.gr/en/to_rent-homes/thessaloniki-municipality"
+        ],
+        [
+          "Spiti24",
+          "https://www.spiti24.gr/en/property-to-rent"
         ]
       ]
     }
@@ -4164,6 +4172,5846 @@
         [
           "HaloOglasi",
           "https://www.halooglasi.com/nekretnine/izdavanje-stanova/beograd"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "crete",
+    "cc": "GR",
+    "flag": "🇬🇷",
+    "lat": 35.2401,
+    "lng": 24.8093,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 310,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Spitogatos",
+      "Spiti24"
+    ],
+    "en": "Crete",
+    "native": "Κρήτη (Kriti)",
+    "names": {
+      "es": "Creta",
+      "en": "Crete",
+      "pl": "Crete",
+      "fr": "Crete",
+      "de": "Crete",
+      "it": "Crete",
+      "pt": "Creta",
+      "nl": "Crete"
+    },
+    "aliases": [
+      "Creta",
+      "Crete",
+      "Kriti",
+      "Heraklion",
+      "Chania",
+      "Rethymno",
+      "Grecia"
+    ],
+    "portalConfig": {
+      "ha": "Crete--Greece",
+      "pepe": "",
+      "spotahome": "crete",
+      "uniplaces": "crete",
+      "flatio": "crete",
+      "erasmusu": "crete",
+      "localLinks": [
+        [
+          "Spitogatos",
+          "https://www.spitogatos.gr/en/to_rent-homes/crete"
+        ],
+        [
+          "Spiti24",
+          "https://www.spiti24.gr/en/property-to-rent"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "heraklion",
+    "cc": "GR",
+    "flag": "🇬🇷",
+    "lat": 35.3387,
+    "lng": 25.1442,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 300,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Spitogatos",
+      "Spiti24"
+    ],
+    "en": "Heraklion",
+    "native": "Ηράκλειο (Iraklio)",
+    "names": {
+      "es": "Heraclión",
+      "en": "Heraklion",
+      "pl": "Heraklion",
+      "fr": "Heraklion",
+      "de": "Heraklion",
+      "it": "Heraklion",
+      "pt": "Heraclión",
+      "nl": "Heraklion"
+    },
+    "aliases": [
+      "Creta",
+      "Crete",
+      "Iraklio",
+      "Heraclion",
+      "Grecia"
+    ],
+    "portalConfig": {
+      "ha": "Heraklion--Greece",
+      "pepe": "",
+      "spotahome": "heraklion",
+      "uniplaces": "heraklion",
+      "flatio": "heraklion",
+      "erasmusu": "heraklion",
+      "localLinks": [
+        [
+          "Spitogatos",
+          "https://www.spitogatos.gr/en/to_rent-homes/heraclion-cretes"
+        ],
+        [
+          "Spiti24",
+          "https://www.spiti24.gr/en/property-to-rent"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "chania",
+    "cc": "GR",
+    "flag": "🇬🇷",
+    "lat": 35.5138,
+    "lng": 24.018,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 320,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Spitogatos",
+      "Spiti24"
+    ],
+    "en": "Chania",
+    "native": "Χανιά (Chania)",
+    "names": {
+      "es": "La Canea",
+      "en": "Chania",
+      "pl": "Chania",
+      "fr": "Chania",
+      "de": "Chania",
+      "it": "Chania",
+      "pt": "La Canea",
+      "nl": "Chania"
+    },
+    "aliases": [
+      "Creta",
+      "Crete",
+      "Hania",
+      "La Canea",
+      "Grecia"
+    ],
+    "portalConfig": {
+      "ha": "Chania--Greece",
+      "pepe": "",
+      "spotahome": "chania",
+      "uniplaces": "chania",
+      "flatio": "chania",
+      "erasmusu": "chania",
+      "localLinks": [
+        [
+          "Spitogatos",
+          "https://www.spitogatos.gr/en/to_rent-homes/chania"
+        ],
+        [
+          "Spiti24",
+          "https://www.spiti24.gr/en/property-to-rent"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "rethymno",
+    "cc": "GR",
+    "flag": "🇬🇷",
+    "lat": 35.3693,
+    "lng": 24.4738,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 290,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Spitogatos",
+      "Spiti24"
+    ],
+    "en": "Rethymno",
+    "native": "Ρέθυμνο (Rethymno)",
+    "names": {
+      "es": "Rétino",
+      "en": "Rethymno",
+      "pl": "Rethymno",
+      "fr": "Rethymno",
+      "de": "Rethymno",
+      "it": "Rethymno",
+      "pt": "Rétino",
+      "nl": "Rethymno"
+    },
+    "aliases": [
+      "Creta",
+      "Crete",
+      "Retino",
+      "Rethymnon",
+      "Grecia"
+    ],
+    "portalConfig": {
+      "ha": "Rethymno--Greece",
+      "pepe": "",
+      "spotahome": "rethymno",
+      "uniplaces": "rethymno",
+      "flatio": "rethymno",
+      "erasmusu": "rethymno",
+      "localLinks": [
+        [
+          "Spitogatos",
+          "https://www.spitogatos.gr/en/to_rent-homes/rethymno"
+        ],
+        [
+          "Spiti24",
+          "https://www.spiti24.gr/en/property-to-rent"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "patras",
+    "cc": "GR",
+    "flag": "🇬🇷",
+    "lat": 38.2466,
+    "lng": 21.7346,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 280,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Spitogatos",
+      "Spiti24"
+    ],
+    "en": "Patras",
+    "native": "Πάτρα (Patra)",
+    "names": {
+      "es": "Patras",
+      "en": "Patras",
+      "pl": "Patras",
+      "fr": "Patras",
+      "de": "Patras",
+      "it": "Patras",
+      "pt": "Patras",
+      "nl": "Patras"
+    },
+    "aliases": [
+      "Patra",
+      "Grecia"
+    ],
+    "portalConfig": {
+      "ha": "Patras--Greece",
+      "pepe": "",
+      "spotahome": "patras",
+      "uniplaces": "patras",
+      "flatio": "patras",
+      "erasmusu": "patras",
+      "localLinks": [
+        [
+          "Spitogatos",
+          "https://www.spitogatos.gr/en/to_rent-homes/patra"
+        ],
+        [
+          "Spiti24",
+          "https://www.spiti24.gr/en/property-to-rent"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "ioannina",
+    "cc": "GR",
+    "flag": "🇬🇷",
+    "lat": 39.665,
+    "lng": 20.8537,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 270,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Spitogatos",
+      "Spiti24"
+    ],
+    "en": "Ioannina",
+    "native": "Ιωάννινα (Ioannina)",
+    "names": {
+      "es": "Ioánina",
+      "en": "Ioannina",
+      "pl": "Ioannina",
+      "fr": "Ioannina",
+      "de": "Ioannina",
+      "it": "Ioannina",
+      "pt": "Ioánina",
+      "nl": "Ioannina"
+    },
+    "aliases": [
+      "Yanina",
+      "Grecia"
+    ],
+    "portalConfig": {
+      "ha": "Ioannina--Greece",
+      "pepe": "",
+      "spotahome": "ioannina",
+      "uniplaces": "ioannina",
+      "flatio": "ioannina",
+      "erasmusu": "ioannina",
+      "localLinks": [
+        [
+          "Spitogatos",
+          "https://www.spitogatos.gr/en/to_rent-homes/ioannina"
+        ],
+        [
+          "Spiti24",
+          "https://www.spiti24.gr/en/property-to-rent"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "volos",
+    "cc": "GR",
+    "flag": "🇬🇷",
+    "lat": 39.3622,
+    "lng": 22.9422,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 275,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Spitogatos",
+      "Spiti24"
+    ],
+    "en": "Volos",
+    "native": "Βόλος (Volos)",
+    "names": {
+      "es": "Volos",
+      "en": "Volos",
+      "pl": "Volos",
+      "fr": "Volos",
+      "de": "Volos",
+      "it": "Volos",
+      "pt": "Volos",
+      "nl": "Volos"
+    },
+    "aliases": [
+      "Grecia"
+    ],
+    "portalConfig": {
+      "ha": "Volos--Greece",
+      "pepe": "",
+      "spotahome": "volos",
+      "uniplaces": "volos",
+      "flatio": "volos",
+      "erasmusu": "volos",
+      "localLinks": [
+        [
+          "Spitogatos",
+          "https://www.spitogatos.gr/en/to_rent-homes/volos"
+        ],
+        [
+          "Spiti24",
+          "https://www.spiti24.gr/en/property-to-rent"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "corfu",
+    "cc": "GR",
+    "flag": "🇬🇷",
+    "lat": 39.6243,
+    "lng": 19.9217,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 320,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Spitogatos",
+      "Spiti24"
+    ],
+    "en": "Corfu",
+    "native": "Κέρκυρα (Kerkyra)",
+    "names": {
+      "es": "Corfú",
+      "en": "Corfu",
+      "pl": "Corfu",
+      "fr": "Corfu",
+      "de": "Corfu",
+      "it": "Corfu",
+      "pt": "Corfú",
+      "nl": "Corfu"
+    },
+    "aliases": [
+      "Kerkyra",
+      "Grecia"
+    ],
+    "portalConfig": {
+      "ha": "Corfu--Greece",
+      "pepe": "",
+      "spotahome": "corfu",
+      "uniplaces": "corfu",
+      "flatio": "corfu",
+      "erasmusu": "corfu",
+      "localLinks": [
+        [
+          "Spitogatos",
+          "https://www.spitogatos.gr/en/to_rent-homes/corfu"
+        ],
+        [
+          "Spiti24",
+          "https://www.spiti24.gr/en/property-to-rent"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "rhodes",
+    "cc": "GR",
+    "flag": "🇬🇷",
+    "lat": 36.4341,
+    "lng": 28.2176,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 330,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Spitogatos",
+      "Spiti24"
+    ],
+    "en": "Rhodes",
+    "native": "Ρόδος (Rodos)",
+    "names": {
+      "es": "Rodas",
+      "en": "Rhodes",
+      "pl": "Rhodes",
+      "fr": "Rhodes",
+      "de": "Rhodes",
+      "it": "Rhodes",
+      "pt": "Rodas",
+      "nl": "Rhodes"
+    },
+    "aliases": [
+      "Rodos",
+      "Grecia"
+    ],
+    "portalConfig": {
+      "ha": "Rhodes--Greece",
+      "pepe": "",
+      "spotahome": "rhodes",
+      "uniplaces": "rhodes",
+      "flatio": "rhodes",
+      "erasmusu": "rhodes",
+      "localLinks": [
+        [
+          "Spitogatos",
+          "https://www.spitogatos.gr/en/to_rent-homes/rhodes"
+        ],
+        [
+          "Spiti24",
+          "https://www.spiti24.gr/en/property-to-rent"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "alicante",
+    "cc": "ES",
+    "flag": "🇪🇸",
+    "lat": 38.3452,
+    "lng": -0.481,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 350,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista",
+      "Fotocasa",
+      "Pisos.com"
+    ],
+    "en": "Alicante",
+    "native": "Alacant / Alicante",
+    "names": {
+      "es": "Alicante",
+      "en": "Alicante",
+      "pl": "Alicante",
+      "fr": "Alicante",
+      "de": "Alicante",
+      "it": "Alicante",
+      "pt": "Alicante",
+      "nl": "Alicante"
+    },
+    "aliases": [
+      "Alacant"
+    ],
+    "portalConfig": {
+      "ha": "Alicante--Spain",
+      "pepe": "",
+      "spotahome": "alicante",
+      "uniplaces": "alicante",
+      "flatio": "alicante",
+      "erasmusu": "alicante",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/alicante-alicante/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/alicante-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "murcia",
+    "cc": "ES",
+    "flag": "🇪🇸",
+    "lat": 37.9922,
+    "lng": -1.1307,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 285,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista",
+      "Fotocasa",
+      "Pisos.com"
+    ],
+    "en": "Murcia",
+    "native": "Murcia",
+    "names": {
+      "es": "Murcia",
+      "en": "Murcia",
+      "pl": "Murcia",
+      "fr": "Murcia",
+      "de": "Murcia",
+      "it": "Murcia",
+      "pt": "Murcia",
+      "nl": "Murcia"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Murcia--Spain",
+      "pepe": "",
+      "spotahome": "murcia",
+      "uniplaces": "murcia",
+      "flatio": "murcia",
+      "erasmusu": "murcia",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/murcia-murcia/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/murcia-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "cordoba",
+    "cc": "ES",
+    "flag": "🇪🇸",
+    "lat": 37.8882,
+    "lng": -4.7794,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 290,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista",
+      "Fotocasa",
+      "Pisos.com"
+    ],
+    "en": "Cordoba",
+    "native": "Córdoba",
+    "names": {
+      "es": "Córdoba",
+      "en": "Cordoba",
+      "pl": "Cordoba",
+      "fr": "Cordoba",
+      "de": "Cordoba",
+      "it": "Cordoba",
+      "pt": "Córdoba",
+      "nl": "Cordoba"
+    },
+    "aliases": [
+      "Cordoba"
+    ],
+    "portalConfig": {
+      "ha": "Cordoba--Spain",
+      "pepe": "",
+      "spotahome": "cordoba",
+      "uniplaces": "cordoba",
+      "flatio": "cordoba",
+      "erasmusu": "cordoba",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/cordoba-cordoba/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/cordoba-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "santiago",
+    "cc": "ES",
+    "flag": "🇪🇸",
+    "lat": 42.8782,
+    "lng": -8.5448,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 295,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista",
+      "Fotocasa",
+      "Pisos.com"
+    ],
+    "en": "Santiago de Compostela",
+    "native": "Santiago de Compostela",
+    "names": {
+      "es": "Santiago de Compostela",
+      "en": "Santiago de Compostela",
+      "pl": "Santiago de Compostela",
+      "fr": "Santiago de Compostela",
+      "de": "Santiago de Compostela",
+      "it": "Santiago de Compostela",
+      "pt": "Santiago de Compostela",
+      "nl": "Santiago de Compostela"
+    },
+    "aliases": [
+      "Compostela",
+      "Galicia"
+    ],
+    "portalConfig": {
+      "ha": "Santiago-de-Compostela--Spain",
+      "pepe": "",
+      "spotahome": "santiago",
+      "uniplaces": "santiago",
+      "flatio": "santiago-de-compostela",
+      "erasmusu": "santiago",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/santiago-de-compostela-santiago-de-compostela/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/santiago-de-compostela/todas-las-zonas/l"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "vigo",
+    "cc": "ES",
+    "flag": "🇪🇸",
+    "lat": 42.2406,
+    "lng": -8.7207,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 310,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista",
+      "Fotocasa",
+      "Pisos.com"
+    ],
+    "en": "Vigo",
+    "native": "Vigo",
+    "names": {
+      "es": "Vigo",
+      "en": "Vigo",
+      "pl": "Vigo",
+      "fr": "Vigo",
+      "de": "Vigo",
+      "it": "Vigo",
+      "pt": "Vigo",
+      "nl": "Vigo"
+    },
+    "aliases": [
+      "Galicia"
+    ],
+    "portalConfig": {
+      "ha": "Vigo--Spain",
+      "pepe": "",
+      "spotahome": "vigo",
+      "uniplaces": "vigo",
+      "flatio": "vigo",
+      "erasmusu": "vigo",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/vigo-vigo/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/vigo/todas-las-zonas/l"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pamplona",
+    "cc": "ES",
+    "flag": "🇪🇸",
+    "lat": 42.8125,
+    "lng": -1.6458,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 340,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista",
+      "Fotocasa",
+      "Pisos.com"
+    ],
+    "en": "Pamplona",
+    "native": "Iruña / Pamplona",
+    "names": {
+      "es": "Pamplona",
+      "en": "Pamplona",
+      "pl": "Pamplona",
+      "fr": "Pamplona",
+      "de": "Pamplona",
+      "it": "Pamplona",
+      "pt": "Pamplona",
+      "nl": "Pamplona"
+    },
+    "aliases": [
+      "Iruna",
+      "Navarra"
+    ],
+    "portalConfig": {
+      "ha": "Pamplona--Spain",
+      "pepe": "",
+      "spotahome": "pamplona",
+      "uniplaces": "pamplona",
+      "flatio": "pamplona",
+      "erasmusu": "pamplona",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/pamplona-pamplona/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/pamplona-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "valladolid",
+    "cc": "ES",
+    "flag": "🇪🇸",
+    "lat": 41.6523,
+    "lng": -4.7245,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 290,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista",
+      "Fotocasa",
+      "Pisos.com"
+    ],
+    "en": "Valladolid",
+    "native": "Valladolid",
+    "names": {
+      "es": "Valladolid",
+      "en": "Valladolid",
+      "pl": "Valladolid",
+      "fr": "Valladolid",
+      "de": "Valladolid",
+      "it": "Valladolid",
+      "pt": "Valladolid",
+      "nl": "Valladolid"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Valladolid--Spain",
+      "pepe": "",
+      "spotahome": "valladolid",
+      "uniplaces": "valladolid",
+      "flatio": "valladolid",
+      "erasmusu": "valladolid",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/valladolid-valladolid/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/valladolid-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "cadiz",
+    "cc": "ES",
+    "flag": "🇪🇸",
+    "lat": 36.5271,
+    "lng": -6.2886,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 320,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista",
+      "Fotocasa",
+      "Pisos.com"
+    ],
+    "en": "Cadiz",
+    "native": "Cádiz",
+    "names": {
+      "es": "Cádiz",
+      "en": "Cadiz",
+      "pl": "Cadiz",
+      "fr": "Cadiz",
+      "de": "Cadiz",
+      "it": "Cadiz",
+      "pt": "Cádiz",
+      "nl": "Cadiz"
+    },
+    "aliases": [
+      "Cadiz"
+    ],
+    "portalConfig": {
+      "ha": "Cadiz--Spain",
+      "pepe": "",
+      "spotahome": "cadiz",
+      "uniplaces": "cadiz",
+      "flatio": "cadiz",
+      "erasmusu": "cadiz",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/cadiz-cadiz/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/cadiz-capital/todas-las-zonas/l"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "san-sebastian",
+    "cc": "ES",
+    "flag": "🇪🇸",
+    "lat": 43.3183,
+    "lng": -1.9812,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 520,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista",
+      "Fotocasa",
+      "Pisos.com"
+    ],
+    "en": "San Sebastian",
+    "native": "Donostia / San Sebastián",
+    "names": {
+      "es": "San Sebastián",
+      "en": "San Sebastian",
+      "pl": "San Sebastian",
+      "fr": "San Sebastian",
+      "de": "San Sebastian",
+      "it": "San Sebastian",
+      "pt": "San Sebastián",
+      "nl": "San Sebastian"
+    },
+    "aliases": [
+      "Donostia"
+    ],
+    "portalConfig": {
+      "ha": "San-Sebastian--Spain",
+      "pepe": "",
+      "spotahome": "san-sebastian",
+      "uniplaces": "san-sebastian",
+      "flatio": "san-sebastian",
+      "erasmusu": "san-sebastian",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/donostia-san-sebastian-donostia-san-sebastian/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/donostia-san-sebastian/todas-las-zonas/l"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "tenerife",
+    "cc": "ES",
+    "flag": "🇪🇸",
+    "lat": 28.4853,
+    "lng": -16.3201,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 340,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista",
+      "Fotocasa",
+      "Pisos.com"
+    ],
+    "en": "La Laguna / Tenerife",
+    "native": "San Cristóbal de La Laguna",
+    "names": {
+      "es": "Tenerife (La Laguna)",
+      "en": "La Laguna / Tenerife",
+      "pl": "La Laguna / Tenerife",
+      "fr": "La Laguna / Tenerife",
+      "de": "La Laguna / Tenerife",
+      "it": "La Laguna / Tenerife",
+      "pt": "Tenerife (La Laguna)",
+      "nl": "La Laguna / Tenerife"
+    },
+    "aliases": [
+      "La Laguna",
+      "Canarias",
+      "Santa Cruz"
+    ],
+    "portalConfig": {
+      "ha": "La-Laguna--Spain",
+      "pepe": "",
+      "spotahome": "tenerife",
+      "uniplaces": "tenerife",
+      "flatio": "la-laguna",
+      "erasmusu": "tenerife",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/san-cristobal-de-la-laguna-san-cristobal-de-la-laguna/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/san-cristobal-de-la-laguna/todas-las-zonas/l"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "palma",
+    "cc": "ES",
+    "flag": "🇪🇸",
+    "lat": 39.5696,
+    "lng": 2.6502,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 480,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista",
+      "Fotocasa",
+      "Pisos.com"
+    ],
+    "en": "Palma de Mallorca",
+    "native": "Palma",
+    "names": {
+      "es": "Palma de Mallorca",
+      "en": "Palma de Mallorca",
+      "pl": "Palma de Mallorca",
+      "fr": "Palma de Mallorca",
+      "de": "Palma de Mallorca",
+      "it": "Palma de Mallorca",
+      "pt": "Palma de Mallorca",
+      "nl": "Palma de Mallorca"
+    },
+    "aliases": [
+      "Mallorca",
+      "Baleares"
+    ],
+    "portalConfig": {
+      "ha": "Palma-de-Mallorca--Spain",
+      "pepe": "",
+      "spotahome": "palma",
+      "uniplaces": "palma",
+      "flatio": "palma-de-mallorca",
+      "erasmusu": "palma",
+      "localLinks": [
+        [
+          "Idealista",
+          "https://www.idealista.com/alquiler-viviendas/palma-de-mallorca-palma-de-mallorca/"
+        ],
+        [
+          "Fotocasa",
+          "https://www.fotocasa.es/es/alquiler/viviendas/palma-de-mallorca/todas-las-zonas/l"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "braga",
+    "cc": "PT",
+    "flag": "🇵🇹",
+    "lat": 41.5454,
+    "lng": -8.4265,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 310,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista PT",
+      "Imovirtual",
+      "Casa Sapo"
+    ],
+    "en": "Braga",
+    "native": "Braga",
+    "names": {
+      "es": "Braga",
+      "en": "Braga",
+      "pl": "Braga",
+      "fr": "Braga",
+      "de": "Braga",
+      "it": "Braga",
+      "pt": "Braga",
+      "nl": "Braga"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Braga--Portugal",
+      "pepe": "",
+      "spotahome": "braga",
+      "uniplaces": "braga",
+      "flatio": "braga",
+      "erasmusu": "braga",
+      "localLinks": [
+        [
+          "Idealista PT",
+          "https://www.idealista.pt/arrendar-casas/braga/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "aveiro",
+    "cc": "PT",
+    "flag": "🇵🇹",
+    "lat": 40.6405,
+    "lng": -8.6538,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 330,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista PT",
+      "Imovirtual",
+      "Casa Sapo"
+    ],
+    "en": "Aveiro",
+    "native": "Aveiro",
+    "names": {
+      "es": "Aveiro",
+      "en": "Aveiro",
+      "pl": "Aveiro",
+      "fr": "Aveiro",
+      "de": "Aveiro",
+      "it": "Aveiro",
+      "pt": "Aveiro",
+      "nl": "Aveiro"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Aveiro--Portugal",
+      "pepe": "",
+      "spotahome": "aveiro",
+      "uniplaces": "aveiro",
+      "flatio": "aveiro",
+      "erasmusu": "aveiro",
+      "localLinks": [
+        [
+          "Idealista PT",
+          "https://www.idealista.pt/arrendar-casas/aveiro/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "faro",
+    "cc": "PT",
+    "flag": "🇵🇹",
+    "lat": 37.0194,
+    "lng": -7.9304,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 340,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista PT",
+      "Imovirtual",
+      "Casa Sapo"
+    ],
+    "en": "Faro",
+    "native": "Faro",
+    "names": {
+      "es": "Faro",
+      "en": "Faro",
+      "pl": "Faro",
+      "fr": "Faro",
+      "de": "Faro",
+      "it": "Faro",
+      "pt": "Faro",
+      "nl": "Faro"
+    },
+    "aliases": [
+      "Algarve"
+    ],
+    "portalConfig": {
+      "ha": "Faro--Portugal",
+      "pepe": "",
+      "spotahome": "faro",
+      "uniplaces": "faro",
+      "flatio": "faro",
+      "erasmusu": "faro",
+      "localLinks": [
+        [
+          "Idealista PT",
+          "https://www.idealista.pt/arrendar-casas/faro/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "evora",
+    "cc": "PT",
+    "flag": "🇵🇹",
+    "lat": 38.5667,
+    "lng": -7.9,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 290,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista PT",
+      "Imovirtual",
+      "Casa Sapo"
+    ],
+    "en": "Evora",
+    "native": "Évora",
+    "names": {
+      "es": "Évora",
+      "en": "Evora",
+      "pl": "Evora",
+      "fr": "Evora",
+      "de": "Evora",
+      "it": "Evora",
+      "pt": "Évora",
+      "nl": "Evora"
+    },
+    "aliases": [
+      "Evora"
+    ],
+    "portalConfig": {
+      "ha": "Evora--Portugal",
+      "pepe": "",
+      "spotahome": "evora",
+      "uniplaces": "evora",
+      "flatio": "evora",
+      "erasmusu": "evora",
+      "localLinks": [
+        [
+          "Idealista PT",
+          "https://www.idealista.pt/arrendar-casas/evora/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "trieste",
+    "cc": "IT",
+    "flag": "🇮🇹",
+    "lat": 45.6495,
+    "lng": 13.7768,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 370,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista IT",
+      "Immobiliare.it",
+      "Subito"
+    ],
+    "en": "Trieste",
+    "native": "Trieste",
+    "names": {
+      "es": "Trieste",
+      "en": "Trieste",
+      "pl": "Trieste",
+      "fr": "Trieste",
+      "de": "Trieste",
+      "it": "Trieste",
+      "pt": "Trieste",
+      "nl": "Trieste"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Trieste--Italy",
+      "pepe": "",
+      "spotahome": "trieste",
+      "uniplaces": "trieste",
+      "flatio": "trieste",
+      "erasmusu": "trieste",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/trieste-trieste/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/trieste/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/trieste/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "genoa",
+    "cc": "IT",
+    "flag": "🇮🇹",
+    "lat": 44.4056,
+    "lng": 8.9463,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 380,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista IT",
+      "Immobiliare.it",
+      "Subito"
+    ],
+    "en": "Genoa",
+    "native": "Genova",
+    "names": {
+      "es": "Génova",
+      "en": "Genoa",
+      "pl": "Genoa",
+      "fr": "Genoa",
+      "de": "Genoa",
+      "it": "Genoa",
+      "pt": "Génova",
+      "nl": "Genoa"
+    },
+    "aliases": [
+      "Genova"
+    ],
+    "portalConfig": {
+      "ha": "Genoa--Italy",
+      "pepe": "",
+      "spotahome": "genoa",
+      "uniplaces": "genoa",
+      "flatio": "genoa",
+      "erasmusu": "genoa",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/genova-genova/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/genova/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/genova/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "palermo",
+    "cc": "IT",
+    "flag": "🇮🇹",
+    "lat": 38.1157,
+    "lng": 13.3615,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 310,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista IT",
+      "Immobiliare.it",
+      "Subito"
+    ],
+    "en": "Palermo",
+    "native": "Palermo",
+    "names": {
+      "es": "Palermo",
+      "en": "Palermo",
+      "pl": "Palermo",
+      "fr": "Palermo",
+      "de": "Palermo",
+      "it": "Palermo",
+      "pt": "Palermo",
+      "nl": "Palermo"
+    },
+    "aliases": [
+      "Sicilia",
+      "Sicily"
+    ],
+    "portalConfig": {
+      "ha": "Palermo--Italy",
+      "pepe": "",
+      "spotahome": "palermo",
+      "uniplaces": "palermo",
+      "flatio": "palermo",
+      "erasmusu": "palermo",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/palermo-palermo/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/palermo/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/palermo/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "catania",
+    "cc": "IT",
+    "flag": "🇮🇹",
+    "lat": 37.5079,
+    "lng": 15.083,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 300,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista IT",
+      "Immobiliare.it",
+      "Subito"
+    ],
+    "en": "Catania",
+    "native": "Catania",
+    "names": {
+      "es": "Catania",
+      "en": "Catania",
+      "pl": "Catania",
+      "fr": "Catania",
+      "de": "Catania",
+      "it": "Catania",
+      "pt": "Catania",
+      "nl": "Catania"
+    },
+    "aliases": [
+      "Sicilia",
+      "Sicily"
+    ],
+    "portalConfig": {
+      "ha": "Catania--Italy",
+      "pepe": "",
+      "spotahome": "catania",
+      "uniplaces": "catania",
+      "flatio": "catania",
+      "erasmusu": "catania",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/catania-catania/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/catania/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/catania/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "bari",
+    "cc": "IT",
+    "flag": "🇮🇹",
+    "lat": 41.1171,
+    "lng": 16.8719,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 320,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista IT",
+      "Immobiliare.it",
+      "Subito"
+    ],
+    "en": "Bari",
+    "native": "Bari",
+    "names": {
+      "es": "Bari",
+      "en": "Bari",
+      "pl": "Bari",
+      "fr": "Bari",
+      "de": "Bari",
+      "it": "Bari",
+      "pt": "Bari",
+      "nl": "Bari"
+    },
+    "aliases": [
+      "Puglia"
+    ],
+    "portalConfig": {
+      "ha": "Bari--Italy",
+      "pepe": "",
+      "spotahome": "bari",
+      "uniplaces": "bari",
+      "flatio": "bari",
+      "erasmusu": "bari",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/bari-bari/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/bari/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/bari/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "verona",
+    "cc": "IT",
+    "flag": "🇮🇹",
+    "lat": 45.4384,
+    "lng": 10.9916,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 430,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista IT",
+      "Immobiliare.it",
+      "Subito"
+    ],
+    "en": "Verona",
+    "native": "Verona",
+    "names": {
+      "es": "Verona",
+      "en": "Verona",
+      "pl": "Verona",
+      "fr": "Verona",
+      "de": "Verona",
+      "it": "Verona",
+      "pt": "Verona",
+      "nl": "Verona"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Verona--Italy",
+      "pepe": "",
+      "spotahome": "verona",
+      "uniplaces": "verona",
+      "flatio": "verona",
+      "erasmusu": "verona",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/verona-verona/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/verona/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/verona/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "trento",
+    "cc": "IT",
+    "flag": "🇮🇹",
+    "lat": 46.0748,
+    "lng": 11.1217,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 390,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista IT",
+      "Immobiliare.it",
+      "Subito"
+    ],
+    "en": "Trento",
+    "native": "Trento",
+    "names": {
+      "es": "Trento",
+      "en": "Trento",
+      "pl": "Trento",
+      "fr": "Trento",
+      "de": "Trento",
+      "it": "Trento",
+      "pt": "Trento",
+      "nl": "Trento"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Trento--Italy",
+      "pepe": "",
+      "spotahome": "trento",
+      "uniplaces": "trento",
+      "flatio": "trento",
+      "erasmusu": "trento",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/trento-trento/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/trento/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/trento/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "perugia",
+    "cc": "IT",
+    "flag": "🇮🇹",
+    "lat": 43.1107,
+    "lng": 12.3908,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 320,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista IT",
+      "Immobiliare.it",
+      "Subito"
+    ],
+    "en": "Perugia",
+    "native": "Perugia",
+    "names": {
+      "es": "Perugia",
+      "en": "Perugia",
+      "pl": "Perugia",
+      "fr": "Perugia",
+      "de": "Perugia",
+      "it": "Perugia",
+      "pt": "Perugia",
+      "nl": "Perugia"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Perugia--Italy",
+      "pepe": "",
+      "spotahome": "perugia",
+      "uniplaces": "perugia",
+      "flatio": "perugia",
+      "erasmusu": "perugia",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/perugia-perugia/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/perugia/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/perugia/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "siena",
+    "cc": "IT",
+    "flag": "🇮🇹",
+    "lat": 43.3188,
+    "lng": 11.3308,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 380,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista IT",
+      "Immobiliare.it",
+      "Subito"
+    ],
+    "en": "Siena",
+    "native": "Siena",
+    "names": {
+      "es": "Siena",
+      "en": "Siena",
+      "pl": "Siena",
+      "fr": "Siena",
+      "de": "Siena",
+      "it": "Siena",
+      "pt": "Siena",
+      "nl": "Siena"
+    },
+    "aliases": [
+      "Toscana"
+    ],
+    "portalConfig": {
+      "ha": "Siena--Italy",
+      "pepe": "",
+      "spotahome": "siena",
+      "uniplaces": "siena",
+      "flatio": "siena",
+      "erasmusu": "siena",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/siena-siena/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/siena/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/siena/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "cagliari",
+    "cc": "IT",
+    "flag": "🇮🇹",
+    "lat": 39.2238,
+    "lng": 9.1217,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 330,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Idealista IT",
+      "Immobiliare.it",
+      "Subito"
+    ],
+    "en": "Cagliari",
+    "native": "Cagliari",
+    "names": {
+      "es": "Cagliari",
+      "en": "Cagliari",
+      "pl": "Cagliari",
+      "fr": "Cagliari",
+      "de": "Cagliari",
+      "it": "Cagliari",
+      "pt": "Cagliari",
+      "nl": "Cagliari"
+    },
+    "aliases": [
+      "Cerdeña",
+      "Sardinia"
+    ],
+    "portalConfig": {
+      "ha": "Cagliari--Italy",
+      "pepe": "",
+      "spotahome": "cagliari",
+      "uniplaces": "cagliari",
+      "flatio": "cagliari",
+      "erasmusu": "cagliari",
+      "localLinks": [
+        [
+          "Idealista IT",
+          "https://www.idealista.it/affitto-case/cagliari-cagliari/"
+        ],
+        [
+          "Immobiliare.it",
+          "https://www.immobiliare.it/affitto-case/cagliari/"
+        ],
+        [
+          "Subito",
+          "https://www.subito.it/annunci-italia/affitto/appartamenti/cagliari/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "strasbourg",
+    "cc": "FR",
+    "flag": "🇫🇷",
+    "lat": 48.5734,
+    "lng": 7.7521,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 450,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Leboncoin",
+      "SeLoger",
+      "Bien'ici"
+    ],
+    "en": "Strasbourg",
+    "native": "Strasbourg",
+    "names": {
+      "es": "Estrasburgo",
+      "en": "Strasbourg",
+      "pl": "Strasbourg",
+      "fr": "Strasbourg",
+      "de": "Strasbourg",
+      "it": "Strasbourg",
+      "pt": "Estrasburgo",
+      "nl": "Strasbourg"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Strasbourg--France",
+      "pepe": "",
+      "spotahome": "strasbourg",
+      "uniplaces": "strasbourg",
+      "flatio": "strasbourg",
+      "erasmusu": "strasbourg",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Strasbourg"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Strasbourg}]"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "nantes",
+    "cc": "FR",
+    "flag": "🇫🇷",
+    "lat": 47.2184,
+    "lng": -1.5536,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 440,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Leboncoin",
+      "SeLoger",
+      "Bien'ici"
+    ],
+    "en": "Nantes",
+    "native": "Nantes",
+    "names": {
+      "es": "Nantes",
+      "en": "Nantes",
+      "pl": "Nantes",
+      "fr": "Nantes",
+      "de": "Nantes",
+      "it": "Nantes",
+      "pt": "Nantes",
+      "nl": "Nantes"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Nantes--France",
+      "pepe": "",
+      "spotahome": "nantes",
+      "uniplaces": "nantes",
+      "flatio": "nantes",
+      "erasmusu": "nantes",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Nantes"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Nantes}]"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "rennes",
+    "cc": "FR",
+    "flag": "🇫🇷",
+    "lat": 48.1173,
+    "lng": -1.6778,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 420,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Leboncoin",
+      "SeLoger",
+      "Bien'ici"
+    ],
+    "en": "Rennes",
+    "native": "Rennes",
+    "names": {
+      "es": "Rennes",
+      "en": "Rennes",
+      "pl": "Rennes",
+      "fr": "Rennes",
+      "de": "Rennes",
+      "it": "Rennes",
+      "pt": "Rennes",
+      "nl": "Rennes"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Rennes--France",
+      "pepe": "",
+      "spotahome": "rennes",
+      "uniplaces": "rennes",
+      "flatio": "rennes",
+      "erasmusu": "rennes",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Rennes"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Rennes}]"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "grenoble",
+    "cc": "FR",
+    "flag": "🇫🇷",
+    "lat": 45.1885,
+    "lng": 5.7245,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 420,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Leboncoin",
+      "SeLoger",
+      "Bien'ici"
+    ],
+    "en": "Grenoble",
+    "native": "Grenoble",
+    "names": {
+      "es": "Grenoble",
+      "en": "Grenoble",
+      "pl": "Grenoble",
+      "fr": "Grenoble",
+      "de": "Grenoble",
+      "it": "Grenoble",
+      "pt": "Grenoble",
+      "nl": "Grenoble"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Grenoble--France",
+      "pepe": "",
+      "spotahome": "grenoble",
+      "uniplaces": "grenoble",
+      "flatio": "grenoble",
+      "erasmusu": "grenoble",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Grenoble"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Grenoble}]"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "nice",
+    "cc": "FR",
+    "flag": "🇫🇷",
+    "lat": 43.7102,
+    "lng": 7.262,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 560,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Leboncoin",
+      "SeLoger",
+      "Bien'ici"
+    ],
+    "en": "Nice",
+    "native": "Nice",
+    "names": {
+      "es": "Niza",
+      "en": "Nice",
+      "pl": "Nice",
+      "fr": "Nice",
+      "de": "Nice",
+      "it": "Nice",
+      "pt": "Niza",
+      "nl": "Nice"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Nice--France",
+      "pepe": "",
+      "spotahome": "nice",
+      "uniplaces": "nice",
+      "flatio": "nice",
+      "erasmusu": "nice",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Nice"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Nice}]"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "tours",
+    "cc": "FR",
+    "flag": "🇫🇷",
+    "lat": 47.3941,
+    "lng": 0.6848,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 390,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Leboncoin",
+      "SeLoger",
+      "Bien'ici"
+    ],
+    "en": "Tours",
+    "native": "Tours",
+    "names": {
+      "es": "Tours",
+      "en": "Tours",
+      "pl": "Tours",
+      "fr": "Tours",
+      "de": "Tours",
+      "it": "Tours",
+      "pt": "Tours",
+      "nl": "Tours"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Tours--France",
+      "pepe": "",
+      "spotahome": "tours",
+      "uniplaces": "tours",
+      "flatio": "tours",
+      "erasmusu": "tours",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Tours"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Tours}]"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "angers",
+    "cc": "FR",
+    "flag": "🇫🇷",
+    "lat": 47.4784,
+    "lng": -0.5632,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 390,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Leboncoin",
+      "SeLoger",
+      "Bien'ici"
+    ],
+    "en": "Angers",
+    "native": "Angers",
+    "names": {
+      "es": "Angers",
+      "en": "Angers",
+      "pl": "Angers",
+      "fr": "Angers",
+      "de": "Angers",
+      "it": "Angers",
+      "pt": "Angers",
+      "nl": "Angers"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Angers--France",
+      "pepe": "",
+      "spotahome": "angers",
+      "uniplaces": "angers",
+      "flatio": "angers",
+      "erasmusu": "angers",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Angers"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Angers}]"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "poitiers",
+    "cc": "FR",
+    "flag": "🇫🇷",
+    "lat": 46.5802,
+    "lng": 0.3404,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 360,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Leboncoin",
+      "SeLoger",
+      "Bien'ici"
+    ],
+    "en": "Poitiers",
+    "native": "Poitiers",
+    "names": {
+      "es": "Poitiers",
+      "en": "Poitiers",
+      "pl": "Poitiers",
+      "fr": "Poitiers",
+      "de": "Poitiers",
+      "it": "Poitiers",
+      "pt": "Poitiers",
+      "nl": "Poitiers"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Poitiers--France",
+      "pepe": "",
+      "spotahome": "poitiers",
+      "uniplaces": "poitiers",
+      "flatio": "poitiers",
+      "erasmusu": "poitiers",
+      "localLinks": [
+        [
+          "Leboncoin",
+          "https://www.leboncoin.fr/recherche?category=10&locations=Poitiers"
+        ],
+        [
+          "SeLoger",
+          "https://www.seloger.com/list.htm?projects=1&types=1&places=[{cp:Poitiers}]"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "dresden",
+    "cc": "DE",
+    "flag": "🇩🇪",
+    "lat": 51.0504,
+    "lng": 13.7373,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 390,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "WG-Gesucht",
+      "ImmoScout24",
+      "Kleinanzeigen"
+    ],
+    "en": "Dresden",
+    "native": "Dresden",
+    "names": {
+      "es": "Dresde",
+      "en": "Dresden",
+      "pl": "Dresden",
+      "fr": "Dresden",
+      "de": "Dresden",
+      "it": "Dresden",
+      "pt": "Dresde",
+      "nl": "Dresden"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Dresden--Germany",
+      "pepe": "",
+      "spotahome": "dresden",
+      "uniplaces": "dresden",
+      "flatio": "dresden",
+      "erasmusu": "dresden",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Dresden.27.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/sachsen/dresden/wohnung-mieten"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "bonn",
+    "cc": "DE",
+    "flag": "🇩🇪",
+    "lat": 50.7374,
+    "lng": 7.0982,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 480,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "WG-Gesucht",
+      "ImmoScout24",
+      "Kleinanzeigen"
+    ],
+    "en": "Bonn",
+    "native": "Bonn",
+    "names": {
+      "es": "Bonn",
+      "en": "Bonn",
+      "pl": "Bonn",
+      "fr": "Bonn",
+      "de": "Bonn",
+      "it": "Bonn",
+      "pt": "Bonn",
+      "nl": "Bonn"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Bonn--Germany",
+      "pepe": "",
+      "spotahome": "bonn",
+      "uniplaces": "bonn",
+      "flatio": "bonn",
+      "erasmusu": "bonn",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Bonn.13.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/nordrhein-westfalen/bonn/wohnung-mieten"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "freiburg",
+    "cc": "DE",
+    "flag": "🇩🇪",
+    "lat": 47.999,
+    "lng": 7.8421,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 520,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "WG-Gesucht",
+      "ImmoScout24",
+      "Kleinanzeigen"
+    ],
+    "en": "Freiburg",
+    "native": "Freiburg im Breisgau",
+    "names": {
+      "es": "Friburgo",
+      "en": "Freiburg",
+      "pl": "Freiburg",
+      "fr": "Freiburg",
+      "de": "Freiburg",
+      "it": "Freiburg",
+      "pt": "Friburgo",
+      "nl": "Freiburg"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Freiburg--Germany",
+      "pepe": "",
+      "spotahome": "freiburg",
+      "uniplaces": "freiburg",
+      "flatio": "freiburg",
+      "erasmusu": "freiburg",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Freiburg.43.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/baden-wuerttemberg/freiburg-im-breisgau/wohnung-mieten"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "tubingen",
+    "cc": "DE",
+    "flag": "🇩🇪",
+    "lat": 48.5216,
+    "lng": 9.0576,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 480,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "WG-Gesucht",
+      "ImmoScout24",
+      "Kleinanzeigen"
+    ],
+    "en": "Tubingen",
+    "native": "Tübingen",
+    "names": {
+      "es": "Tubinga",
+      "en": "Tubingen",
+      "pl": "Tubingen",
+      "fr": "Tubingen",
+      "de": "Tubingen",
+      "it": "Tubingen",
+      "pt": "Tubinga",
+      "nl": "Tubingen"
+    },
+    "aliases": [
+      "Tuebingen"
+    ],
+    "portalConfig": {
+      "ha": "Tubingen--Germany",
+      "pepe": "",
+      "spotahome": "tubingen",
+      "uniplaces": "tubingen",
+      "flatio": "tubingen",
+      "erasmusu": "tubingen",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Tuebingen.127.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/baden-wuerttemberg/tuebingen/wohnung-mieten"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "aachen",
+    "cc": "DE",
+    "flag": "🇩🇪",
+    "lat": 50.7753,
+    "lng": 6.0839,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 430,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "WG-Gesucht",
+      "ImmoScout24",
+      "Kleinanzeigen"
+    ],
+    "en": "Aachen",
+    "native": "Aachen",
+    "names": {
+      "es": "Aquisgrán",
+      "en": "Aachen",
+      "pl": "Aachen",
+      "fr": "Aachen",
+      "de": "Aachen",
+      "it": "Aachen",
+      "pt": "Aquisgrán",
+      "nl": "Aachen"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Aachen--Germany",
+      "pepe": "",
+      "spotahome": "aachen",
+      "uniplaces": "aachen",
+      "flatio": "aachen",
+      "erasmusu": "aachen",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Aachen.1.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/nordrhein-westfalen/aachen/wohnung-mieten"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "munster",
+    "cc": "DE",
+    "flag": "🇩🇪",
+    "lat": 51.9607,
+    "lng": 7.6261,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 470,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "WG-Gesucht",
+      "ImmoScout24",
+      "Kleinanzeigen"
+    ],
+    "en": "Munster",
+    "native": "Münster",
+    "names": {
+      "es": "Münster",
+      "en": "Munster",
+      "pl": "Munster",
+      "fr": "Munster",
+      "de": "Munster",
+      "it": "Munster",
+      "pt": "Münster",
+      "nl": "Munster"
+    },
+    "aliases": [
+      "Muenster"
+    ],
+    "portalConfig": {
+      "ha": "Munster--Germany",
+      "pepe": "",
+      "spotahome": "munster",
+      "uniplaces": "munster",
+      "flatio": "munster",
+      "erasmusu": "munster",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Muenster.91.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/nordrhein-westfalen/muenster/wohnung-mieten"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "dusseldorf",
+    "cc": "DE",
+    "flag": "🇩🇪",
+    "lat": 51.2277,
+    "lng": 6.7735,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 560,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "WG-Gesucht",
+      "ImmoScout24",
+      "Kleinanzeigen"
+    ],
+    "en": "Dusseldorf",
+    "native": "Düsseldorf",
+    "names": {
+      "es": "Düsseldorf",
+      "en": "Dusseldorf",
+      "pl": "Dusseldorf",
+      "fr": "Dusseldorf",
+      "de": "Dusseldorf",
+      "it": "Dusseldorf",
+      "pt": "Düsseldorf",
+      "nl": "Dusseldorf"
+    },
+    "aliases": [
+      "Duesseldorf"
+    ],
+    "portalConfig": {
+      "ha": "Dusseldorf--Germany",
+      "pepe": "",
+      "spotahome": "dusseldorf",
+      "uniplaces": "dusseldorf",
+      "flatio": "dusseldorf",
+      "erasmusu": "dusseldorf",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Duesseldorf.30.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/nordrhein-westfalen/duesseldorf/wohnung-mieten"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "bremen",
+    "cc": "DE",
+    "flag": "🇩🇪",
+    "lat": 53.0793,
+    "lng": 8.8017,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 420,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "WG-Gesucht",
+      "ImmoScout24",
+      "Kleinanzeigen"
+    ],
+    "en": "Bremen",
+    "native": "Bremen",
+    "names": {
+      "es": "Bremen",
+      "en": "Bremen",
+      "pl": "Bremen",
+      "fr": "Bremen",
+      "de": "Bremen",
+      "it": "Bremen",
+      "pt": "Bremen",
+      "nl": "Bremen"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Bremen--Germany",
+      "pepe": "",
+      "spotahome": "bremen",
+      "uniplaces": "bremen",
+      "flatio": "bremen",
+      "erasmusu": "bremen",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Bremen.17.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/bremen/bremen/wohnung-mieten"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "hannover",
+    "cc": "DE",
+    "flag": "🇩🇪",
+    "lat": 52.3759,
+    "lng": 9.732,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 440,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "WG-Gesucht",
+      "ImmoScout24",
+      "Kleinanzeigen"
+    ],
+    "en": "Hannover",
+    "native": "Hannover",
+    "names": {
+      "es": "Hannover",
+      "en": "Hannover",
+      "pl": "Hannover",
+      "fr": "Hannover",
+      "de": "Hannover",
+      "it": "Hannover",
+      "pt": "Hannover",
+      "nl": "Hannover"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Hannover--Germany",
+      "pepe": "",
+      "spotahome": "hannover",
+      "uniplaces": "hannover",
+      "flatio": "hannover",
+      "erasmusu": "hannover",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Hannover.57.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/niedersachsen/hannover/wohnung-mieten"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "karlsruhe",
+    "cc": "DE",
+    "flag": "🇩🇪",
+    "lat": 49.0069,
+    "lng": 8.4037,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 460,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "WG-Gesucht",
+      "ImmoScout24",
+      "Kleinanzeigen"
+    ],
+    "en": "Karlsruhe",
+    "native": "Karlsruhe",
+    "names": {
+      "es": "Karlsruhe",
+      "en": "Karlsruhe",
+      "pl": "Karlsruhe",
+      "fr": "Karlsruhe",
+      "de": "Karlsruhe",
+      "it": "Karlsruhe",
+      "pt": "Karlsruhe",
+      "nl": "Karlsruhe"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Karlsruhe--Germany",
+      "pepe": "",
+      "spotahome": "karlsruhe",
+      "uniplaces": "karlsruhe",
+      "flatio": "karlsruhe",
+      "erasmusu": "karlsruhe",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Karlsruhe.68.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/baden-wuerttemberg/karlsruhe/wohnung-mieten"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "nuremberg",
+    "cc": "DE",
+    "flag": "🇩🇪",
+    "lat": 49.4521,
+    "lng": 11.0767,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 460,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "WG-Gesucht",
+      "ImmoScout24",
+      "Kleinanzeigen"
+    ],
+    "en": "Nuremberg",
+    "native": "Nürnberg",
+    "names": {
+      "es": "Núremberg",
+      "en": "Nuremberg",
+      "pl": "Nuremberg",
+      "fr": "Nuremberg",
+      "de": "Nuremberg",
+      "it": "Nuremberg",
+      "pt": "Núremberg",
+      "nl": "Nuremberg"
+    },
+    "aliases": [
+      "Nuernberg"
+    ],
+    "portalConfig": {
+      "ha": "Nuremberg--Germany",
+      "pepe": "",
+      "spotahome": "nuremberg",
+      "uniplaces": "nuremberg",
+      "flatio": "nuremberg",
+      "erasmusu": "nuremberg",
+      "localLinks": [
+        [
+          "WG-Gesucht",
+          "https://www.wg-gesucht.de/wohnungen-in-Nuernberg.96.html"
+        ],
+        [
+          "ImmoScout24",
+          "https://www.immobilienscout24.de/Suche/de/bayern/nuernberg/wohnung-mieten"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lublin",
+    "cc": "PL",
+    "flag": "🇵🇱",
+    "lat": 51.2465,
+    "lng": 22.5684,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 270,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Otodom",
+      "OLX",
+      "Adresowo"
+    ],
+    "en": "Lublin",
+    "native": "Lublin",
+    "names": {
+      "es": "Lublin",
+      "en": "Lublin",
+      "pl": "Lublin",
+      "fr": "Lublin",
+      "de": "Lublin",
+      "it": "Lublin",
+      "pt": "Lublin",
+      "nl": "Lublin"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Lublin--Poland",
+      "pepe": "",
+      "spotahome": "lublin",
+      "uniplaces": "lublin",
+      "flatio": "lublin",
+      "erasmusu": "lublin",
+      "localLinks": [
+        [
+          "Otodom",
+          "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/lubelskie/lublin"
+        ],
+        [
+          "OLX",
+          "https://www.olx.pl/nieruchomosci/mieszkania/wynajem/lublin/"
+        ],
+        [
+          "Adresowo",
+          "https://adresowo.pl/mieszkania/lublin/"
+        ],
+        [
+          "Morizon",
+          "https://www.morizon.pl/do-wynajecia/mieszkania/lublin/"
+        ],
+        [
+          "Gratka",
+          "https://gratka.pl/nieruchomosci/mieszkania/lublin/wynajem"
+        ],
+        [
+          "Gethome",
+          "https://gethome.pl/mieszkania/do-wynajecia/lublin/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "torun",
+    "cc": "PL",
+    "flag": "🇵🇱",
+    "lat": 53.0138,
+    "lng": 18.5984,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 275,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Otodom",
+      "OLX",
+      "Adresowo"
+    ],
+    "en": "Torun",
+    "native": "Toruń",
+    "names": {
+      "es": "Toruń",
+      "en": "Torun",
+      "pl": "Torun",
+      "fr": "Torun",
+      "de": "Torun",
+      "it": "Torun",
+      "pt": "Toruń",
+      "nl": "Torun"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Torun--Poland",
+      "pepe": "",
+      "spotahome": "torun",
+      "uniplaces": "torun",
+      "flatio": "torun",
+      "erasmusu": "torun",
+      "localLinks": [
+        [
+          "Otodom",
+          "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/kujawsko-pomorskie/torun"
+        ],
+        [
+          "OLX",
+          "https://www.olx.pl/nieruchomosci/mieszkania/wynajem/torun/"
+        ],
+        [
+          "Adresowo",
+          "https://adresowo.pl/mieszkania/torun/"
+        ],
+        [
+          "Morizon",
+          "https://www.morizon.pl/do-wynajecia/mieszkania/torun/"
+        ],
+        [
+          "Gratka",
+          "https://gratka.pl/nieruchomosci/mieszkania/torun/wynajem"
+        ],
+        [
+          "Gethome",
+          "https://gethome.pl/mieszkania/do-wynajecia/torun/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "katowice",
+    "cc": "PL",
+    "flag": "🇵🇱",
+    "lat": 50.2649,
+    "lng": 19.0238,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 290,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Otodom",
+      "OLX",
+      "Adresowo"
+    ],
+    "en": "Katowice",
+    "native": "Katowice",
+    "names": {
+      "es": "Katowice",
+      "en": "Katowice",
+      "pl": "Katowice",
+      "fr": "Katowice",
+      "de": "Katowice",
+      "it": "Katowice",
+      "pt": "Katowice",
+      "nl": "Katowice"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Katowice--Poland",
+      "pepe": "",
+      "spotahome": "katowice",
+      "uniplaces": "katowice",
+      "flatio": "katowice",
+      "erasmusu": "katowice",
+      "localLinks": [
+        [
+          "Otodom",
+          "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/slaskie/katowice"
+        ],
+        [
+          "OLX",
+          "https://www.olx.pl/nieruchomosci/mieszkania/wynajem/katowice/"
+        ],
+        [
+          "Adresowo",
+          "https://adresowo.pl/mieszkania/katowice/"
+        ],
+        [
+          "Morizon",
+          "https://www.morizon.pl/do-wynajecia/mieszkania/katowice/"
+        ],
+        [
+          "Gratka",
+          "https://gratka.pl/nieruchomosci/mieszkania/katowice/wynajem"
+        ],
+        [
+          "Gethome",
+          "https://gethome.pl/mieszkania/do-wynajecia/katowice/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "bialystok",
+    "cc": "PL",
+    "flag": "🇵🇱",
+    "lat": 53.1325,
+    "lng": 23.1688,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 260,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Otodom",
+      "OLX",
+      "Adresowo"
+    ],
+    "en": "Bialystok",
+    "native": "Białystok",
+    "names": {
+      "es": "Białystok",
+      "en": "Bialystok",
+      "pl": "Bialystok",
+      "fr": "Bialystok",
+      "de": "Bialystok",
+      "it": "Bialystok",
+      "pt": "Białystok",
+      "nl": "Bialystok"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Bialystok--Poland",
+      "pepe": "",
+      "spotahome": "bialystok",
+      "uniplaces": "bialystok",
+      "flatio": "bialystok",
+      "erasmusu": "bialystok",
+      "localLinks": [
+        [
+          "Otodom",
+          "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/podlaskie/bialystok"
+        ],
+        [
+          "OLX",
+          "https://www.olx.pl/nieruchomosci/mieszkania/wynajem/bialystok/"
+        ],
+        [
+          "Adresowo",
+          "https://adresowo.pl/mieszkania/bialystok/"
+        ],
+        [
+          "Morizon",
+          "https://www.morizon.pl/do-wynajecia/mieszkania/bialystok/"
+        ],
+        [
+          "Gratka",
+          "https://gratka.pl/nieruchomosci/mieszkania/bialystok/wynajem"
+        ],
+        [
+          "Gethome",
+          "https://gethome.pl/mieszkania/do-wynajecia/bialystok/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "szczecin",
+    "cc": "PL",
+    "flag": "🇵🇱",
+    "lat": 53.4285,
+    "lng": 14.5528,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 295,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Otodom",
+      "OLX",
+      "Adresowo"
+    ],
+    "en": "Szczecin",
+    "native": "Szczecin",
+    "names": {
+      "es": "Szczecin",
+      "en": "Szczecin",
+      "pl": "Szczecin",
+      "fr": "Szczecin",
+      "de": "Szczecin",
+      "it": "Szczecin",
+      "pt": "Szczecin",
+      "nl": "Szczecin"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Szczecin--Poland",
+      "pepe": "",
+      "spotahome": "szczecin",
+      "uniplaces": "szczecin",
+      "flatio": "szczecin",
+      "erasmusu": "szczecin",
+      "localLinks": [
+        [
+          "Otodom",
+          "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/zachodniopomorskie/szczecin"
+        ],
+        [
+          "OLX",
+          "https://www.olx.pl/nieruchomosci/mieszkania/wynajem/szczecin/"
+        ],
+        [
+          "Adresowo",
+          "https://adresowo.pl/mieszkania/szczecin/"
+        ],
+        [
+          "Morizon",
+          "https://www.morizon.pl/do-wynajecia/mieszkania/szczecin/"
+        ],
+        [
+          "Gratka",
+          "https://gratka.pl/nieruchomosci/mieszkania/szczecin/wynajem"
+        ],
+        [
+          "Gethome",
+          "https://gethome.pl/mieszkania/do-wynajecia/szczecin/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "bydgoszcz",
+    "cc": "PL",
+    "flag": "🇵🇱",
+    "lat": 53.1235,
+    "lng": 18.0084,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 270,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Otodom",
+      "OLX",
+      "Adresowo"
+    ],
+    "en": "Bydgoszcz",
+    "native": "Bydgoszcz",
+    "names": {
+      "es": "Bydgoszcz",
+      "en": "Bydgoszcz",
+      "pl": "Bydgoszcz",
+      "fr": "Bydgoszcz",
+      "de": "Bydgoszcz",
+      "it": "Bydgoszcz",
+      "pt": "Bydgoszcz",
+      "nl": "Bydgoszcz"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Bydgoszcz--Poland",
+      "pepe": "",
+      "spotahome": "bydgoszcz",
+      "uniplaces": "bydgoszcz",
+      "flatio": "bydgoszcz",
+      "erasmusu": "bydgoszcz",
+      "localLinks": [
+        [
+          "Otodom",
+          "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/kujawsko-pomorskie/bydgoszcz"
+        ],
+        [
+          "OLX",
+          "https://www.olx.pl/nieruchomosci/mieszkania/wynajem/bydgoszcz/"
+        ],
+        [
+          "Adresowo",
+          "https://adresowo.pl/mieszkania/bydgoszcz/"
+        ],
+        [
+          "Morizon",
+          "https://www.morizon.pl/do-wynajecia/mieszkania/bydgoszcz/"
+        ],
+        [
+          "Gratka",
+          "https://gratka.pl/nieruchomosci/mieszkania/bydgoszcz/wynajem"
+        ],
+        [
+          "Gethome",
+          "https://gethome.pl/mieszkania/do-wynajecia/bydgoszcz/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "rotterdam",
+    "cc": "NL",
+    "flag": "🇳🇱",
+    "lat": 51.9244,
+    "lng": 4.4777,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 680,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Funda",
+      "Pararius",
+      "Kamernet"
+    ],
+    "en": "Rotterdam",
+    "native": "Rotterdam",
+    "names": {
+      "es": "Róterdam",
+      "en": "Rotterdam",
+      "pl": "Rotterdam",
+      "fr": "Rotterdam",
+      "de": "Rotterdam",
+      "it": "Rotterdam",
+      "pt": "Róterdam",
+      "nl": "Rotterdam"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Rotterdam--Netherlands",
+      "pepe": "",
+      "spotahome": "rotterdam",
+      "uniplaces": "rotterdam",
+      "flatio": "rotterdam",
+      "erasmusu": "rotterdam",
+      "localLinks": [
+        [
+          "Funda",
+          "https://www.funda.nl/en/zoeken/huur?selected_area=[%22rotterdam%22]"
+        ],
+        [
+          "Pararius",
+          "https://www.pararius.com/apartments/rotterdam"
+        ],
+        [
+          "Kamernet",
+          "https://kamernet.nl/en/for-rent/apartments-rotterdam"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "leiden",
+    "cc": "NL",
+    "flag": "🇳🇱",
+    "lat": 52.1601,
+    "lng": 4.497,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 620,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Funda",
+      "Pararius",
+      "Kamernet"
+    ],
+    "en": "Leiden",
+    "native": "Leiden",
+    "names": {
+      "es": "Leiden",
+      "en": "Leiden",
+      "pl": "Leiden",
+      "fr": "Leiden",
+      "de": "Leiden",
+      "it": "Leiden",
+      "pt": "Leiden",
+      "nl": "Leiden"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Leiden--Netherlands",
+      "pepe": "",
+      "spotahome": "leiden",
+      "uniplaces": "leiden",
+      "flatio": "leiden",
+      "erasmusu": "leiden",
+      "localLinks": [
+        [
+          "Funda",
+          "https://www.funda.nl/en/zoeken/huur?selected_area=[%22leiden%22]"
+        ],
+        [
+          "Pararius",
+          "https://www.pararius.com/apartments/leiden"
+        ],
+        [
+          "Kamernet",
+          "https://kamernet.nl/en/for-rent/apartments-leiden"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "delft",
+    "cc": "NL",
+    "flag": "🇳🇱",
+    "lat": 52.0116,
+    "lng": 4.3571,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 610,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Funda",
+      "Pararius",
+      "Kamernet"
+    ],
+    "en": "Delft",
+    "native": "Delft",
+    "names": {
+      "es": "Delft",
+      "en": "Delft",
+      "pl": "Delft",
+      "fr": "Delft",
+      "de": "Delft",
+      "it": "Delft",
+      "pt": "Delft",
+      "nl": "Delft"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Delft--Netherlands",
+      "pepe": "",
+      "spotahome": "delft",
+      "uniplaces": "delft",
+      "flatio": "delft",
+      "erasmusu": "delft",
+      "localLinks": [
+        [
+          "Funda",
+          "https://www.funda.nl/en/zoeken/huur?selected_area=[%22delft%22]"
+        ],
+        [
+          "Pararius",
+          "https://www.pararius.com/apartments/delft"
+        ],
+        [
+          "Kamernet",
+          "https://kamernet.nl/en/for-rent/apartments-delft"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "eindhoven",
+    "cc": "NL",
+    "flag": "🇳🇱",
+    "lat": 51.4416,
+    "lng": 5.4697,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 590,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Funda",
+      "Pararius",
+      "Kamernet"
+    ],
+    "en": "Eindhoven",
+    "native": "Eindhoven",
+    "names": {
+      "es": "Eindhoven",
+      "en": "Eindhoven",
+      "pl": "Eindhoven",
+      "fr": "Eindhoven",
+      "de": "Eindhoven",
+      "it": "Eindhoven",
+      "pt": "Eindhoven",
+      "nl": "Eindhoven"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Eindhoven--Netherlands",
+      "pepe": "",
+      "spotahome": "eindhoven",
+      "uniplaces": "eindhoven",
+      "flatio": "eindhoven",
+      "erasmusu": "eindhoven",
+      "localLinks": [
+        [
+          "Funda",
+          "https://www.funda.nl/en/zoeken/huur?selected_area=[%22eindhoven%22]"
+        ],
+        [
+          "Pararius",
+          "https://www.pararius.com/apartments/eindhoven"
+        ],
+        [
+          "Kamernet",
+          "https://kamernet.nl/en/for-rent/apartments-eindhoven"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "maastricht",
+    "cc": "NL",
+    "flag": "🇳🇱",
+    "lat": 50.8514,
+    "lng": 5.691,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 560,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Funda",
+      "Pararius",
+      "Kamernet"
+    ],
+    "en": "Maastricht",
+    "native": "Maastricht",
+    "names": {
+      "es": "Maastricht",
+      "en": "Maastricht",
+      "pl": "Maastricht",
+      "fr": "Maastricht",
+      "de": "Maastricht",
+      "it": "Maastricht",
+      "pt": "Maastricht",
+      "nl": "Maastricht"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Maastricht--Netherlands",
+      "pepe": "",
+      "spotahome": "maastricht",
+      "uniplaces": "maastricht",
+      "flatio": "maastricht",
+      "erasmusu": "maastricht",
+      "localLinks": [
+        [
+          "Funda",
+          "https://www.funda.nl/en/zoeken/huur?selected_area=[%22maastricht%22]"
+        ],
+        [
+          "Pararius",
+          "https://www.pararius.com/apartments/maastricht"
+        ],
+        [
+          "Kamernet",
+          "https://kamernet.nl/en/for-rent/apartments-maastricht"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "nijmegen",
+    "cc": "NL",
+    "flag": "🇳🇱",
+    "lat": 51.8126,
+    "lng": 5.8372,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 540,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Funda",
+      "Pararius",
+      "Kamernet"
+    ],
+    "en": "Nijmegen",
+    "native": "Nijmegen",
+    "names": {
+      "es": "Nimega",
+      "en": "Nijmegen",
+      "pl": "Nijmegen",
+      "fr": "Nijmegen",
+      "de": "Nijmegen",
+      "it": "Nijmegen",
+      "pt": "Nimega",
+      "nl": "Nijmegen"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Nijmegen--Netherlands",
+      "pepe": "",
+      "spotahome": "nijmegen",
+      "uniplaces": "nijmegen",
+      "flatio": "nijmegen",
+      "erasmusu": "nijmegen",
+      "localLinks": [
+        [
+          "Funda",
+          "https://www.funda.nl/en/zoeken/huur?selected_area=[%22nijmegen%22]"
+        ],
+        [
+          "Pararius",
+          "https://www.pararius.com/apartments/nijmegen"
+        ],
+        [
+          "Kamernet",
+          "https://kamernet.nl/en/for-rent/apartments-nijmegen"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "antwerp",
+    "cc": "BE",
+    "flag": "🇧🇪",
+    "lat": 51.2194,
+    "lng": 4.4025,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 490,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Immoweb"
+    ],
+    "en": "Antwerp",
+    "native": "Antwerpen",
+    "names": {
+      "es": "Amberes",
+      "en": "Antwerp",
+      "pl": "Antwerp",
+      "fr": "Antwerp",
+      "de": "Antwerp",
+      "it": "Antwerp",
+      "pt": "Amberes",
+      "nl": "Antwerp"
+    },
+    "aliases": [
+      "Antwerpen"
+    ],
+    "portalConfig": {
+      "ha": "Antwerp--Belgium",
+      "pepe": "",
+      "spotahome": "antwerp",
+      "uniplaces": "antwerp",
+      "flatio": "antwerp",
+      "erasmusu": "antwerp",
+      "localLinks": [
+        [
+          "Immoweb",
+          "https://www.immoweb.be/en/search/apartment/for-rent/antwerp/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "liege",
+    "cc": "BE",
+    "flag": "🇧🇪",
+    "lat": 50.6326,
+    "lng": 5.5797,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 430,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Immoweb"
+    ],
+    "en": "Liege",
+    "native": "Liège",
+    "names": {
+      "es": "Lieja",
+      "en": "Liege",
+      "pl": "Liege",
+      "fr": "Liege",
+      "de": "Liege",
+      "it": "Liege",
+      "pt": "Lieja",
+      "nl": "Liege"
+    },
+    "aliases": [
+      "Liege"
+    ],
+    "portalConfig": {
+      "ha": "Liege--Belgium",
+      "pepe": "",
+      "spotahome": "liege",
+      "uniplaces": "liege",
+      "flatio": "liege",
+      "erasmusu": "liege",
+      "localLinks": [
+        [
+          "Immoweb",
+          "https://www.immoweb.be/en/search/apartment/for-rent/liege/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "graz",
+    "cc": "AT",
+    "flag": "🇦🇹",
+    "lat": 47.0707,
+    "lng": 15.4395,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 430,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Willhaben"
+    ],
+    "en": "Graz",
+    "native": "Graz",
+    "names": {
+      "es": "Graz",
+      "en": "Graz",
+      "pl": "Graz",
+      "fr": "Graz",
+      "de": "Graz",
+      "it": "Graz",
+      "pt": "Graz",
+      "nl": "Graz"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Graz--Austria",
+      "pepe": "",
+      "spotahome": "graz",
+      "uniplaces": "graz",
+      "flatio": "graz",
+      "erasmusu": "graz",
+      "localLinks": [
+        [
+          "Willhaben",
+          "https://www.willhaben.at/iad/immobilien/mietwohnungen/steiermark/graz"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "innsbruck",
+    "cc": "AT",
+    "flag": "🇦🇹",
+    "lat": 47.2692,
+    "lng": 11.4041,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 520,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Willhaben"
+    ],
+    "en": "Innsbruck",
+    "native": "Innsbruck",
+    "names": {
+      "es": "Innsbruck",
+      "en": "Innsbruck",
+      "pl": "Innsbruck",
+      "fr": "Innsbruck",
+      "de": "Innsbruck",
+      "it": "Innsbruck",
+      "pt": "Innsbruck",
+      "nl": "Innsbruck"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Innsbruck--Austria",
+      "pepe": "",
+      "spotahome": "innsbruck",
+      "uniplaces": "innsbruck",
+      "flatio": "innsbruck",
+      "erasmusu": "innsbruck",
+      "localLinks": [
+        [
+          "Willhaben",
+          "https://www.willhaben.at/iad/immobilien/mietwohnungen/tirol/innsbruck"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "salzburg",
+    "cc": "AT",
+    "flag": "🇦🇹",
+    "lat": 47.8095,
+    "lng": 13.055,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 500,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Willhaben"
+    ],
+    "en": "Salzburg",
+    "native": "Salzburg",
+    "names": {
+      "es": "Salzburgo",
+      "en": "Salzburg",
+      "pl": "Salzburg",
+      "fr": "Salzburg",
+      "de": "Salzburg",
+      "it": "Salzburg",
+      "pt": "Salzburgo",
+      "nl": "Salzburg"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Salzburg--Austria",
+      "pepe": "",
+      "spotahome": "salzburg",
+      "uniplaces": "salzburg",
+      "flatio": "salzburg",
+      "erasmusu": "salzburg",
+      "localLinks": [
+        [
+          "Willhaben",
+          "https://www.willhaben.at/iad/immobilien/mietwohnungen/salzburg/salzburg-stadt"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "olomouc",
+    "cc": "CZ",
+    "flag": "🇨🇿",
+    "lat": 49.5938,
+    "lng": 17.2509,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 290,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Sreality",
+      "Bezrealitky"
+    ],
+    "en": "Olomouc",
+    "native": "Olomouc",
+    "names": {
+      "es": "Olomouc",
+      "en": "Olomouc",
+      "pl": "Olomouc",
+      "fr": "Olomouc",
+      "de": "Olomouc",
+      "it": "Olomouc",
+      "pt": "Olomouc",
+      "nl": "Olomouc"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Olomouc--Czech-Republic",
+      "pepe": "",
+      "spotahome": "olomouc",
+      "uniplaces": "olomouc",
+      "flatio": "olomouc",
+      "erasmusu": "olomouc",
+      "localLinks": [
+        [
+          "Sreality",
+          "https://www.sreality.cz/en/search/for-rent/apartments/olomouc"
+        ],
+        [
+          "Bezrealitky",
+          "https://www.bezrealitky.com/search?offerType=PRONAJEM&estateType=BYT&location=osm_value&q=Olomouc"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "plzen",
+    "cc": "CZ",
+    "flag": "🇨🇿",
+    "lat": 49.7384,
+    "lng": 13.3736,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 300,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Sreality",
+      "Bezrealitky"
+    ],
+    "en": "Plzen",
+    "native": "Plzeň",
+    "names": {
+      "es": "Pilsen",
+      "en": "Plzen",
+      "pl": "Plzen",
+      "fr": "Plzen",
+      "de": "Plzen",
+      "it": "Plzen",
+      "pt": "Pilsen",
+      "nl": "Plzen"
+    },
+    "aliases": [
+      "Pilsen"
+    ],
+    "portalConfig": {
+      "ha": "Plzen--Czech-Republic",
+      "pepe": "",
+      "spotahome": "plzen",
+      "uniplaces": "plzen",
+      "flatio": "plzen",
+      "erasmusu": "plzen",
+      "localLinks": [
+        [
+          "Sreality",
+          "https://www.sreality.cz/en/search/for-rent/apartments/plzen"
+        ],
+        [
+          "Bezrealitky",
+          "https://www.bezrealitky.com/search?offerType=PRONAJEM&estateType=BYT&location=osm_value&q=Plzen"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "debrecen",
+    "cc": "HU",
+    "flag": "🇭🇺",
+    "lat": 47.5316,
+    "lng": 21.6273,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 280,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Alberlet.hu",
+      "Ingatlan.com"
+    ],
+    "en": "Debrecen",
+    "native": "Debrecen",
+    "names": {
+      "es": "Debrecen",
+      "en": "Debrecen",
+      "pl": "Debrecen",
+      "fr": "Debrecen",
+      "de": "Debrecen",
+      "it": "Debrecen",
+      "pt": "Debrecen",
+      "nl": "Debrecen"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Debrecen--Hungary",
+      "pepe": "",
+      "spotahome": "debrecen",
+      "uniplaces": "debrecen",
+      "flatio": "debrecen",
+      "erasmusu": "debrecen",
+      "localLinks": [
+        [
+          "Ingatlan.com",
+          "https://ingatlan.com/lista/kiado+lakas+debrecen"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "szeged",
+    "cc": "HU",
+    "flag": "🇭🇺",
+    "lat": 46.253,
+    "lng": 20.1414,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 270,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Alberlet.hu",
+      "Ingatlan.com"
+    ],
+    "en": "Szeged",
+    "native": "Szeged",
+    "names": {
+      "es": "Szeged",
+      "en": "Szeged",
+      "pl": "Szeged",
+      "fr": "Szeged",
+      "de": "Szeged",
+      "it": "Szeged",
+      "pt": "Szeged",
+      "nl": "Szeged"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Szeged--Hungary",
+      "pepe": "",
+      "spotahome": "szeged",
+      "uniplaces": "szeged",
+      "flatio": "szeged",
+      "erasmusu": "szeged",
+      "localLinks": [
+        [
+          "Ingatlan.com",
+          "https://ingatlan.com/lista/kiado+lakas+szeged"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pecs",
+    "cc": "HU",
+    "flag": "🇭🇺",
+    "lat": 46.0727,
+    "lng": 18.2323,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 265,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Alberlet.hu",
+      "Ingatlan.com"
+    ],
+    "en": "Pecs",
+    "native": "Pécs",
+    "names": {
+      "es": "Pécs",
+      "en": "Pecs",
+      "pl": "Pecs",
+      "fr": "Pecs",
+      "de": "Pecs",
+      "it": "Pecs",
+      "pt": "Pécs",
+      "nl": "Pecs"
+    },
+    "aliases": [
+      "Pecs"
+    ],
+    "portalConfig": {
+      "ha": "Pecs--Hungary",
+      "pepe": "",
+      "spotahome": "pecs",
+      "uniplaces": "pecs",
+      "flatio": "pecs",
+      "erasmusu": "pecs",
+      "localLinks": [
+        [
+          "Ingatlan.com",
+          "https://ingatlan.com/lista/kiado+lakas+pecs"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "iasi",
+    "cc": "RO",
+    "flag": "🇷🇴",
+    "lat": 47.1585,
+    "lng": 27.6014,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 260,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Imobiliare.ro"
+    ],
+    "en": "Iasi",
+    "native": "Iași",
+    "names": {
+      "es": "Iași",
+      "en": "Iasi",
+      "pl": "Iasi",
+      "fr": "Iasi",
+      "de": "Iasi",
+      "it": "Iasi",
+      "pt": "Iași",
+      "nl": "Iasi"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Iasi--Romania",
+      "pepe": "",
+      "spotahome": "iasi",
+      "uniplaces": "iasi",
+      "flatio": "iasi",
+      "erasmusu": "iasi",
+      "localLinks": [
+        [
+          "Imobiliare.ro",
+          "https://www.imobiliare.ro/inchirieri-apartamente/iasi"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "timisoara",
+    "cc": "RO",
+    "flag": "🇷🇴",
+    "lat": 45.7489,
+    "lng": 21.2087,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 270,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Imobiliare.ro"
+    ],
+    "en": "Timisoara",
+    "native": "Timișoara",
+    "names": {
+      "es": "Timișoara",
+      "en": "Timisoara",
+      "pl": "Timisoara",
+      "fr": "Timisoara",
+      "de": "Timisoara",
+      "it": "Timisoara",
+      "pt": "Timișoara",
+      "nl": "Timisoara"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Timisoara--Romania",
+      "pepe": "",
+      "spotahome": "timisoara",
+      "uniplaces": "timisoara",
+      "flatio": "timisoara",
+      "erasmusu": "timisoara",
+      "localLinks": [
+        [
+          "Imobiliare.ro",
+          "https://www.imobiliare.ro/inchirieri-apartamente/timisoara"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "brasov",
+    "cc": "RO",
+    "flag": "🇷🇴",
+    "lat": 45.6427,
+    "lng": 25.5887,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 280,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Imobiliare.ro"
+    ],
+    "en": "Brasov",
+    "native": "Brașov",
+    "names": {
+      "es": "Brașov",
+      "en": "Brasov",
+      "pl": "Brasov",
+      "fr": "Brasov",
+      "de": "Brasov",
+      "it": "Brasov",
+      "pt": "Brașov",
+      "nl": "Brasov"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Brasov--Romania",
+      "pepe": "",
+      "spotahome": "brasov",
+      "uniplaces": "brasov",
+      "flatio": "brasov",
+      "erasmusu": "brasov",
+      "localLinks": [
+        [
+          "Imobiliare.ro",
+          "https://www.imobiliare.ro/inchirieri-apartamente/brasov"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "rijeka",
+    "cc": "HR",
+    "flag": "🇭🇷",
+    "lat": 45.3271,
+    "lng": 14.4422,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 310,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Njuskalo"
+    ],
+    "en": "Rijeka",
+    "native": "Rijeka",
+    "names": {
+      "es": "Rijeka",
+      "en": "Rijeka",
+      "pl": "Rijeka",
+      "fr": "Rijeka",
+      "de": "Rijeka",
+      "it": "Rijeka",
+      "pt": "Rijeka",
+      "nl": "Rijeka"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Rijeka--Croatia",
+      "pepe": "",
+      "spotahome": "rijeka",
+      "uniplaces": "rijeka",
+      "flatio": "rijeka",
+      "erasmusu": "rijeka",
+      "localLinks": [
+        [
+          "Njuskalo",
+          "https://www.njuskalo.hr/iznajmljivanje-stanova/rijeka"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "zadar",
+    "cc": "HR",
+    "flag": "🇭🇷",
+    "lat": 44.1194,
+    "lng": 15.2314,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 320,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Njuskalo"
+    ],
+    "en": "Zadar",
+    "native": "Zadar",
+    "names": {
+      "es": "Zadar",
+      "en": "Zadar",
+      "pl": "Zadar",
+      "fr": "Zadar",
+      "de": "Zadar",
+      "it": "Zadar",
+      "pt": "Zadar",
+      "nl": "Zadar"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Zadar--Croatia",
+      "pepe": "",
+      "spotahome": "zadar",
+      "uniplaces": "zadar",
+      "flatio": "zadar",
+      "erasmusu": "zadar",
+      "localLinks": [
+        [
+          "Njuskalo",
+          "https://www.njuskalo.hr/iznajmljivanje-stanova/zadar"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "kosice",
+    "cc": "SK",
+    "flag": "🇸🇰",
+    "lat": 48.7164,
+    "lng": 21.2611,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 320,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Nehnutelnosti.sk"
+    ],
+    "en": "Kosice",
+    "native": "Košice",
+    "names": {
+      "es": "Košice",
+      "en": "Kosice",
+      "pl": "Kosice",
+      "fr": "Kosice",
+      "de": "Kosice",
+      "it": "Kosice",
+      "pt": "Košice",
+      "nl": "Kosice"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Kosice--Slovakia",
+      "pepe": "",
+      "spotahome": "kosice",
+      "uniplaces": "kosice",
+      "flatio": "kosice",
+      "erasmusu": "kosice",
+      "localLinks": [
+        [
+          "Nehnutelnosti.sk",
+          "https://www.nehnutelnosti.sk/kosice/byty/prenajom/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "maribor",
+    "cc": "SI",
+    "flag": "🇸🇮",
+    "lat": 46.5547,
+    "lng": 15.6459,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 310,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Nepremicnine.net"
+    ],
+    "en": "Maribor",
+    "native": "Maribor",
+    "names": {
+      "es": "Maribor",
+      "en": "Maribor",
+      "pl": "Maribor",
+      "fr": "Maribor",
+      "de": "Maribor",
+      "it": "Maribor",
+      "pt": "Maribor",
+      "nl": "Maribor"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Maribor--Slovenia",
+      "pepe": "",
+      "spotahome": "maribor",
+      "uniplaces": "maribor",
+      "flatio": "maribor",
+      "erasmusu": "maribor",
+      "localLinks": [
+        [
+          "Nepremicnine.net",
+          "https://www.nepremicnine.net/oglasi-oddaja/podravska/maribor/stanovanje/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "plovdiv",
+    "cc": "BG",
+    "flag": "🇧🇬",
+    "lat": 42.1354,
+    "lng": 24.7453,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 240,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Imot.bg"
+    ],
+    "en": "Plovdiv",
+    "native": "Пловдив (Plovdiv)",
+    "names": {
+      "es": "Plovdiv",
+      "en": "Plovdiv",
+      "pl": "Plovdiv",
+      "fr": "Plovdiv",
+      "de": "Plovdiv",
+      "it": "Plovdiv",
+      "pt": "Plovdiv",
+      "nl": "Plovdiv"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Plovdiv--Bulgaria",
+      "pepe": "",
+      "spotahome": "plovdiv",
+      "uniplaces": "plovdiv",
+      "flatio": "plovdiv",
+      "erasmusu": "plovdiv",
+      "localLinks": [
+        [
+          "Imot.bg",
+          "https://www.imot.bg/pcgi/imot.cgi?act=3&slink=plovdiv"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "varna",
+    "cc": "BG",
+    "flag": "🇧🇬",
+    "lat": 43.2141,
+    "lng": 27.9147,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 250,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Imot.bg"
+    ],
+    "en": "Varna",
+    "native": "Варна (Varna)",
+    "names": {
+      "es": "Varna",
+      "en": "Varna",
+      "pl": "Varna",
+      "fr": "Varna",
+      "de": "Varna",
+      "it": "Varna",
+      "pt": "Varna",
+      "nl": "Varna"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Varna--Bulgaria",
+      "pepe": "",
+      "spotahome": "varna",
+      "uniplaces": "varna",
+      "flatio": "varna",
+      "erasmusu": "varna",
+      "localLinks": [
+        [
+          "Imot.bg",
+          "https://www.imot.bg/pcgi/imot.cgi?act=3&slink=varna"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "limassol",
+    "cc": "CY",
+    "flag": "🇨🇾",
+    "lat": 34.7071,
+    "lng": 33.0226,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 480,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Bazaraki"
+    ],
+    "en": "Limassol",
+    "native": "Λεμεσός (Lemesos)",
+    "names": {
+      "es": "Limasol",
+      "en": "Limassol",
+      "pl": "Limassol",
+      "fr": "Limassol",
+      "de": "Limassol",
+      "it": "Limassol",
+      "pt": "Limasol",
+      "nl": "Limassol"
+    },
+    "aliases": [
+      "Lemesos"
+    ],
+    "portalConfig": {
+      "ha": "Limassol--Cyprus",
+      "pepe": "",
+      "spotahome": "limassol",
+      "uniplaces": "limassol",
+      "flatio": "limassol",
+      "erasmusu": "limassol",
+      "localLinks": [
+        [
+          "Bazaraki",
+          "https://www.bazaraki.com/real-estate-to-rent/apartments-flats/limassol-district-limassol/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "msida",
+    "cc": "MT",
+    "flag": "🇲🇹",
+    "lat": 35.8978,
+    "lng": 14.4894,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 560,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "PropertyMarket.com.mt"
+    ],
+    "en": "Msida / Sliema",
+    "native": "Msida",
+    "names": {
+      "es": "Msida / Sliema (Malta)",
+      "en": "Msida / Sliema",
+      "pl": "Msida / Sliema",
+      "fr": "Msida / Sliema",
+      "de": "Msida / Sliema",
+      "it": "Msida / Sliema",
+      "pt": "Msida / Sliema (Malta)",
+      "nl": "Msida / Sliema"
+    },
+    "aliases": [
+      "Malta",
+      "Sliema",
+      "St Julians"
+    ],
+    "portalConfig": {
+      "ha": "Msida--Malta",
+      "pepe": "",
+      "spotahome": "msida",
+      "uniplaces": "msida",
+      "flatio": "msida",
+      "erasmusu": "msida",
+      "localLinks": [
+        [
+          "MaltaProperty",
+          "https://www.propertymarket.com.mt/to-let/msida/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lund",
+    "cc": "SE",
+    "flag": "🇸🇪",
+    "lat": 55.7047,
+    "lng": 13.191,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 490,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Blocket Bostad"
+    ],
+    "en": "Lund",
+    "native": "Lund",
+    "names": {
+      "es": "Lund",
+      "en": "Lund",
+      "pl": "Lund",
+      "fr": "Lund",
+      "de": "Lund",
+      "it": "Lund",
+      "pt": "Lund",
+      "nl": "Lund"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Lund--Sweden",
+      "pepe": "",
+      "spotahome": "lund",
+      "uniplaces": "lund",
+      "flatio": "lund",
+      "erasmusu": "lund",
+      "localLinks": [
+        [
+          "Blocket Bostad",
+          "https://bostad.blocket.se/p2/sv/find-home/?homeTypes=apartment&searchAreas=Lund"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "uppsala",
+    "cc": "SE",
+    "flag": "🇸🇪",
+    "lat": 59.8586,
+    "lng": 17.6389,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 510,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Blocket Bostad"
+    ],
+    "en": "Uppsala",
+    "native": "Uppsala",
+    "names": {
+      "es": "Uppsala",
+      "en": "Uppsala",
+      "pl": "Uppsala",
+      "fr": "Uppsala",
+      "de": "Uppsala",
+      "it": "Uppsala",
+      "pt": "Uppsala",
+      "nl": "Uppsala"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Uppsala--Sweden",
+      "pepe": "",
+      "spotahome": "uppsala",
+      "uniplaces": "uppsala",
+      "flatio": "uppsala",
+      "erasmusu": "uppsala",
+      "localLinks": [
+        [
+          "Blocket Bostad",
+          "https://bostad.blocket.se/p2/sv/find-home/?homeTypes=apartment&searchAreas=Uppsala"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "gothenburg",
+    "cc": "SE",
+    "flag": "🇸🇪",
+    "lat": 57.7089,
+    "lng": 11.9746,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 540,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Blocket Bostad"
+    ],
+    "en": "Gothenburg",
+    "native": "Göteborg",
+    "names": {
+      "es": "Gotemburgo",
+      "en": "Gothenburg",
+      "pl": "Gothenburg",
+      "fr": "Gothenburg",
+      "de": "Gothenburg",
+      "it": "Gothenburg",
+      "pt": "Gotemburgo",
+      "nl": "Gothenburg"
+    },
+    "aliases": [
+      "Goteborg"
+    ],
+    "portalConfig": {
+      "ha": "Gothenburg--Sweden",
+      "pepe": "",
+      "spotahome": "gothenburg",
+      "uniplaces": "gothenburg",
+      "flatio": "gothenburg",
+      "erasmusu": "gothenburg",
+      "localLinks": [
+        [
+          "Blocket Bostad",
+          "https://bostad.blocket.se/p2/sv/find-home/?homeTypes=apartment&searchAreas=G%C3%B6teborg"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "bergen",
+    "cc": "NO",
+    "flag": "🇳🇴",
+    "lat": 60.3913,
+    "lng": 5.3221,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 650,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Finn.no"
+    ],
+    "en": "Bergen",
+    "native": "Bergen",
+    "names": {
+      "es": "Bergen",
+      "en": "Bergen",
+      "pl": "Bergen",
+      "fr": "Bergen",
+      "de": "Bergen",
+      "it": "Bergen",
+      "pt": "Bergen",
+      "nl": "Bergen"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Bergen--Norway",
+      "pepe": "",
+      "spotahome": "bergen",
+      "uniplaces": "bergen",
+      "flatio": "bergen",
+      "erasmusu": "bergen",
+      "localLinks": [
+        [
+          "Finn.no",
+          "https://www.finn.no/realestate/lettings/search.html?location=0.20220"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "trondheim",
+    "cc": "NO",
+    "flag": "🇳🇴",
+    "lat": 63.4305,
+    "lng": 10.3951,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 620,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Finn.no"
+    ],
+    "en": "Trondheim",
+    "native": "Trondheim",
+    "names": {
+      "es": "Trondheim",
+      "en": "Trondheim",
+      "pl": "Trondheim",
+      "fr": "Trondheim",
+      "de": "Trondheim",
+      "it": "Trondheim",
+      "pt": "Trondheim",
+      "nl": "Trondheim"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Trondheim--Norway",
+      "pepe": "",
+      "spotahome": "trondheim",
+      "uniplaces": "trondheim",
+      "flatio": "trondheim",
+      "erasmusu": "trondheim",
+      "localLinks": [
+        [
+          "Finn.no",
+          "https://www.finn.no/realestate/lettings/search.html?location=0.20318"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "aarhus",
+    "cc": "DK",
+    "flag": "🇩🇰",
+    "lat": 56.1629,
+    "lng": 10.2039,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 560,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "BoligPortal"
+    ],
+    "en": "Aarhus",
+    "native": "Aarhus",
+    "names": {
+      "es": "Aarhus",
+      "en": "Aarhus",
+      "pl": "Aarhus",
+      "fr": "Aarhus",
+      "de": "Aarhus",
+      "it": "Aarhus",
+      "pt": "Aarhus",
+      "nl": "Aarhus"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Aarhus--Denmark",
+      "pepe": "",
+      "spotahome": "aarhus",
+      "uniplaces": "aarhus",
+      "flatio": "aarhus",
+      "erasmusu": "aarhus",
+      "localLinks": [
+        [
+          "BoligPortal",
+          "https://www.boligportal.dk/en/apartments/aarhus/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "turku",
+    "cc": "FI",
+    "flag": "🇫🇮",
+    "lat": 60.4518,
+    "lng": 22.2666,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 480,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Oikotie"
+    ],
+    "en": "Turku",
+    "native": "Turku / Åbo",
+    "names": {
+      "es": "Turku",
+      "en": "Turku",
+      "pl": "Turku",
+      "fr": "Turku",
+      "de": "Turku",
+      "it": "Turku",
+      "pt": "Turku",
+      "nl": "Turku"
+    },
+    "aliases": [
+      "Abo"
+    ],
+    "portalConfig": {
+      "ha": "Turku--Finland",
+      "pepe": "",
+      "spotahome": "turku",
+      "uniplaces": "turku",
+      "flatio": "turku",
+      "erasmusu": "turku",
+      "localLinks": [
+        [
+          "Oikotie",
+          "https://asunnot.oikotie.fi/vuokra-asunnot?locations=%5B%5B853,6,%22Turku%22%5D%5D"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "tampere",
+    "cc": "FI",
+    "flag": "🇫🇮",
+    "lat": 61.4978,
+    "lng": 23.761,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 500,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Oikotie"
+    ],
+    "en": "Tampere",
+    "native": "Tampere",
+    "names": {
+      "es": "Tampere",
+      "en": "Tampere",
+      "pl": "Tampere",
+      "fr": "Tampere",
+      "de": "Tampere",
+      "it": "Tampere",
+      "pt": "Tampere",
+      "nl": "Tampere"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Tampere--Finland",
+      "pepe": "",
+      "spotahome": "tampere",
+      "uniplaces": "tampere",
+      "flatio": "tampere",
+      "erasmusu": "tampere",
+      "localLinks": [
+        [
+          "Oikotie",
+          "https://asunnot.oikotie.fi/vuokra-asunnot?locations=%5B%5B837,6,%22Tampere%22%5D%5D"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "cork",
+    "cc": "IE",
+    "flag": "🇮🇪",
+    "lat": 51.8985,
+    "lng": -8.4756,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 680,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Daft.ie"
+    ],
+    "en": "Cork",
+    "native": "Cork",
+    "names": {
+      "es": "Cork",
+      "en": "Cork",
+      "pl": "Cork",
+      "fr": "Cork",
+      "de": "Cork",
+      "it": "Cork",
+      "pt": "Cork",
+      "nl": "Cork"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Cork--Ireland",
+      "pepe": "",
+      "spotahome": "cork",
+      "uniplaces": "cork",
+      "flatio": "cork",
+      "erasmusu": "cork",
+      "localLinks": [
+        [
+          "Daft.ie",
+          "https://www.daft.ie/property-for-rent/cork-city"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "galway",
+    "cc": "IE",
+    "flag": "🇮🇪",
+    "lat": 53.2707,
+    "lng": -9.0568,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 660,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Daft.ie"
+    ],
+    "en": "Galway",
+    "native": "Galway",
+    "names": {
+      "es": "Galway",
+      "en": "Galway",
+      "pl": "Galway",
+      "fr": "Galway",
+      "de": "Galway",
+      "it": "Galway",
+      "pt": "Galway",
+      "nl": "Galway"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Galway--Ireland",
+      "pepe": "",
+      "spotahome": "galway",
+      "uniplaces": "galway",
+      "flatio": "galway",
+      "erasmusu": "galway",
+      "localLinks": [
+        [
+          "Daft.ie",
+          "https://www.daft.ie/property-for-rent/galway-city"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "glasgow",
+    "cc": "GB",
+    "flag": "🇬🇧",
+    "lat": 55.8642,
+    "lng": -4.2518,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 590,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Rightmove",
+      "SpareRoom"
+    ],
+    "en": "Glasgow",
+    "native": "Glasgow",
+    "names": {
+      "es": "Glasgow",
+      "en": "Glasgow",
+      "pl": "Glasgow",
+      "fr": "Glasgow",
+      "de": "Glasgow",
+      "it": "Glasgow",
+      "pt": "Glasgow",
+      "nl": "Glasgow"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Glasgow--United-Kingdom",
+      "pepe": "",
+      "spotahome": "glasgow",
+      "uniplaces": "glasgow",
+      "flatio": "glasgow",
+      "erasmusu": "glasgow",
+      "localLinks": [
+        [
+          "Rightmove",
+          "https://www.rightmove.co.uk/property-to-rent/Glasgow.html"
+        ],
+        [
+          "SpareRoom",
+          "https://www.spareroom.co.uk/flatshare/Glasgow"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "bristol",
+    "cc": "GB",
+    "flag": "🇬🇧",
+    "lat": 51.4545,
+    "lng": -2.5879,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 690,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Rightmove",
+      "SpareRoom"
+    ],
+    "en": "Bristol",
+    "native": "Bristol",
+    "names": {
+      "es": "Bristol",
+      "en": "Bristol",
+      "pl": "Bristol",
+      "fr": "Bristol",
+      "de": "Bristol",
+      "it": "Bristol",
+      "pt": "Bristol",
+      "nl": "Bristol"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Bristol--United-Kingdom",
+      "pepe": "",
+      "spotahome": "bristol",
+      "uniplaces": "bristol",
+      "flatio": "bristol",
+      "erasmusu": "bristol",
+      "localLinks": [
+        [
+          "Rightmove",
+          "https://www.rightmove.co.uk/property-to-rent/Bristol.html"
+        ],
+        [
+          "SpareRoom",
+          "https://www.spareroom.co.uk/flatshare/Bristol"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "oxford",
+    "cc": "GB",
+    "flag": "🇬🇧",
+    "lat": 51.752,
+    "lng": -1.2577,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 790,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Rightmove",
+      "SpareRoom"
+    ],
+    "en": "Oxford",
+    "native": "Oxford",
+    "names": {
+      "es": "Oxford",
+      "en": "Oxford",
+      "pl": "Oxford",
+      "fr": "Oxford",
+      "de": "Oxford",
+      "it": "Oxford",
+      "pt": "Oxford",
+      "nl": "Oxford"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Oxford--United-Kingdom",
+      "pepe": "",
+      "spotahome": "oxford",
+      "uniplaces": "oxford",
+      "flatio": "oxford",
+      "erasmusu": "oxford",
+      "localLinks": [
+        [
+          "Rightmove",
+          "https://www.rightmove.co.uk/property-to-rent/Oxford.html"
+        ],
+        [
+          "SpareRoom",
+          "https://www.spareroom.co.uk/flatshare/Oxford"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "cambridge",
+    "cc": "GB",
+    "flag": "🇬🇧",
+    "lat": 52.2053,
+    "lng": 0.1218,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 780,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Rightmove",
+      "SpareRoom"
+    ],
+    "en": "Cambridge",
+    "native": "Cambridge",
+    "names": {
+      "es": "Cambridge",
+      "en": "Cambridge",
+      "pl": "Cambridge",
+      "fr": "Cambridge",
+      "de": "Cambridge",
+      "it": "Cambridge",
+      "pt": "Cambridge",
+      "nl": "Cambridge"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Cambridge--United-Kingdom",
+      "pepe": "",
+      "spotahome": "cambridge",
+      "uniplaces": "cambridge",
+      "flatio": "cambridge",
+      "erasmusu": "cambridge",
+      "localLinks": [
+        [
+          "Rightmove",
+          "https://www.rightmove.co.uk/property-to-rent/Cambridge.html"
+        ],
+        [
+          "SpareRoom",
+          "https://www.spareroom.co.uk/flatshare/Cambridge"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lausanne",
+    "cc": "CH",
+    "flag": "🇨🇭",
+    "lat": 46.5197,
+    "lng": 6.6323,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 890,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Flatfox"
+    ],
+    "en": "Lausanne",
+    "native": "Lausanne",
+    "names": {
+      "es": "Lausana",
+      "en": "Lausanne",
+      "pl": "Lausanne",
+      "fr": "Lausanne",
+      "de": "Lausanne",
+      "it": "Lausanne",
+      "pt": "Lausana",
+      "nl": "Lausanne"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Lausanne--Switzerland",
+      "pepe": "",
+      "spotahome": "lausanne",
+      "uniplaces": "lausanne",
+      "flatio": "lausanne",
+      "erasmusu": "lausanne",
+      "localLinks": [
+        [
+          "Flatfox",
+          "https://flatfox.ch/en/search/?query=Lausanne&offer_type=RENT"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "bern",
+    "cc": "CH",
+    "flag": "🇨🇭",
+    "lat": 46.948,
+    "lng": 7.4474,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 830,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Flatfox"
+    ],
+    "en": "Bern",
+    "native": "Bern",
+    "names": {
+      "es": "Berna",
+      "en": "Bern",
+      "pl": "Bern",
+      "fr": "Bern",
+      "de": "Bern",
+      "it": "Bern",
+      "pt": "Berna",
+      "nl": "Bern"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Bern--Switzerland",
+      "pepe": "",
+      "spotahome": "bern",
+      "uniplaces": "bern",
+      "flatio": "bern",
+      "erasmusu": "bern",
+      "localLinks": [
+        [
+          "Flatfox",
+          "https://flatfox.ch/en/search/?query=Bern&offer_type=RENT"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "tartu",
+    "cc": "EE",
+    "flag": "🇪🇪",
+    "lat": 58.378,
+    "lng": 26.729,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 290,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "KV.ee"
+    ],
+    "en": "Tartu",
+    "native": "Tartu",
+    "names": {
+      "es": "Tartu",
+      "en": "Tartu",
+      "pl": "Tartu",
+      "fr": "Tartu",
+      "de": "Tartu",
+      "it": "Tartu",
+      "pt": "Tartu",
+      "nl": "Tartu"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Tartu--Estonia",
+      "pepe": "",
+      "spotahome": "tartu",
+      "uniplaces": "tartu",
+      "flatio": "tartu",
+      "erasmusu": "tartu",
+      "localLinks": [
+        [
+          "KV.ee",
+          "https://www.kv.ee/?act=search.simple&deal_type=2&county=12&parish=1063"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "kaunas",
+    "cc": "LT",
+    "flag": "🇱🇹",
+    "lat": 54.8985,
+    "lng": 23.9036,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 280,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Aruodas.lt"
+    ],
+    "en": "Kaunas",
+    "native": "Kaunas",
+    "names": {
+      "es": "Kaunas",
+      "en": "Kaunas",
+      "pl": "Kaunas",
+      "fr": "Kaunas",
+      "de": "Kaunas",
+      "it": "Kaunas",
+      "pt": "Kaunas",
+      "nl": "Kaunas"
+    },
+    "aliases": [],
+    "portalConfig": {
+      "ha": "Kaunas--Lithuania",
+      "pepe": "",
+      "spotahome": "kaunas",
+      "uniplaces": "kaunas",
+      "flatio": "kaunas",
+      "erasmusu": "kaunas",
+      "localLinks": [
+        [
+          "Aruodas.lt",
+          "https://en.aruodas.lt/butu-nuoma/kaune/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "istanbul",
+    "cc": "TR",
+    "flag": "🇹🇷",
+    "lat": 41.0082,
+    "lng": 28.9784,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 340,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Sahibinden",
+      "Hepsiemlak"
+    ],
+    "en": "Istanbul",
+    "native": "İstanbul",
+    "names": {
+      "es": "Estambul",
+      "en": "Istanbul",
+      "pl": "Istanbul",
+      "fr": "Istanbul",
+      "de": "Istanbul",
+      "it": "Istanbul",
+      "pt": "Estambul",
+      "nl": "Istanbul"
+    },
+    "aliases": [
+      "Estambul",
+      "Turquia",
+      "Turkey"
+    ],
+    "portalConfig": {
+      "ha": "Istanbul--Turkey",
+      "pepe": "",
+      "spotahome": "istanbul",
+      "uniplaces": "istanbul",
+      "flatio": "istanbul",
+      "erasmusu": "istanbul",
+      "localLinks": [
+        [
+          "Sahibinden",
+          "https://www.sahibinden.com/kiralik-daire/istanbul"
+        ],
+        [
+          "Hepsiemlak",
+          "https://www.hepsiemlak.com/istanbul-kiralik"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "ankara",
+    "cc": "TR",
+    "flag": "🇹🇷",
+    "lat": 39.9334,
+    "lng": 32.8597,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 250,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Sahibinden",
+      "Hepsiemlak"
+    ],
+    "en": "Ankara",
+    "native": "Ankara",
+    "names": {
+      "es": "Ankara",
+      "en": "Ankara",
+      "pl": "Ankara",
+      "fr": "Ankara",
+      "de": "Ankara",
+      "it": "Ankara",
+      "pt": "Ankara",
+      "nl": "Ankara"
+    },
+    "aliases": [
+      "Turquia",
+      "Turkey"
+    ],
+    "portalConfig": {
+      "ha": "Ankara--Turkey",
+      "pepe": "",
+      "spotahome": "ankara",
+      "uniplaces": "ankara",
+      "flatio": "ankara",
+      "erasmusu": "ankara",
+      "localLinks": [
+        [
+          "Sahibinden",
+          "https://www.sahibinden.com/kiralik-daire/ankara"
+        ],
+        [
+          "Hepsiemlak",
+          "https://www.hepsiemlak.com/ankara-kiralik"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "izmir",
+    "cc": "TR",
+    "flag": "🇹🇷",
+    "lat": 38.4237,
+    "lng": 27.1428,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 280,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Sahibinden",
+      "Hepsiemlak"
+    ],
+    "en": "Izmir",
+    "native": "İzmir",
+    "names": {
+      "es": "Esmirna",
+      "en": "Izmir",
+      "pl": "Izmir",
+      "fr": "Izmir",
+      "de": "Izmir",
+      "it": "Izmir",
+      "pt": "Esmirna",
+      "nl": "Izmir"
+    },
+    "aliases": [
+      "Esmirna",
+      "Turquia",
+      "Turkey"
+    ],
+    "portalConfig": {
+      "ha": "Izmir--Turkey",
+      "pepe": "",
+      "spotahome": "izmir",
+      "uniplaces": "izmir",
+      "flatio": "izmir",
+      "erasmusu": "izmir",
+      "localLinks": [
+        [
+          "Sahibinden",
+          "https://www.sahibinden.com/kiralik-daire/izmir"
+        ],
+        [
+          "Hepsiemlak",
+          "https://www.hepsiemlak.com/izmir-kiralik"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "novi-sad",
+    "cc": "RS",
+    "flag": "🇷🇸",
+    "lat": 45.2671,
+    "lng": 19.8335,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 280,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "HaloOglasi"
+    ],
+    "en": "Novi Sad",
+    "native": "Нови Сад (Novi Sad)",
+    "names": {
+      "es": "Novi Sad",
+      "en": "Novi Sad",
+      "pl": "Novi Sad",
+      "fr": "Novi Sad",
+      "de": "Novi Sad",
+      "it": "Novi Sad",
+      "pt": "Novi Sad",
+      "nl": "Novi Sad"
+    },
+    "aliases": [
+      "Serbia"
+    ],
+    "portalConfig": {
+      "ha": "Novi-Sad--Serbia",
+      "pepe": "",
+      "spotahome": "novi-sad",
+      "uniplaces": "novi-sad",
+      "flatio": "novi-sad",
+      "erasmusu": "novi-sad",
+      "localLinks": [
+        [
+          "HaloOglasi",
+          "https://www.halooglasi.com/nekretnine/izdavanje-stanova/novi-sad"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "skopje",
+    "cc": "MK",
+    "flag": "🇲🇰",
+    "lat": 41.9981,
+    "lng": 21.4254,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 240,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "Pazar3"
+    ],
+    "en": "Skopje",
+    "native": "Скопје (Skopje)",
+    "names": {
+      "es": "Skopie",
+      "en": "Skopje",
+      "pl": "Skopje",
+      "fr": "Skopje",
+      "de": "Skopje",
+      "it": "Skopje",
+      "pt": "Skopie",
+      "nl": "Skopje"
+    },
+    "aliases": [
+      "Macedonia"
+    ],
+    "portalConfig": {
+      "ha": "Skopje--North-Macedonia",
+      "pepe": "",
+      "spotahome": "skopje",
+      "uniplaces": "skopje",
+      "flatio": "skopje",
+      "erasmusu": "skopje",
+      "localLinks": [
+        [
+          "Pazar3",
+          "https://www.pazar3.mk/ads/real-estate/apartments/rent/skopje"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "tirana",
+    "cc": "AL",
+    "flag": "🇦🇱",
+    "lat": 41.3275,
+    "lng": 19.8187,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 270,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "MerrJep"
+    ],
+    "en": "Tirana",
+    "native": "Tiranë",
+    "names": {
+      "es": "Tirana",
+      "en": "Tirana",
+      "pl": "Tirana",
+      "fr": "Tirana",
+      "de": "Tirana",
+      "it": "Tirana",
+      "pt": "Tirana",
+      "nl": "Tirana"
+    },
+    "aliases": [
+      "Albania"
+    ],
+    "portalConfig": {
+      "ha": "Tirana--Albania",
+      "pepe": "",
+      "spotahome": "tirana",
+      "uniplaces": "tirana",
+      "flatio": "tirana",
+      "erasmusu": "tirana",
+      "localLinks": [
+        [
+          "MerrJep",
+          "https://www.merrjep.al/njoftime/pasuri-te-paluajtshme/banesa-me-qira/tirane/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "sarajevo",
+    "cc": "BA",
+    "flag": "🇧🇦",
+    "lat": 43.8563,
+    "lng": 18.4131,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 260,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "OLX.ba"
+    ],
+    "en": "Sarajevo",
+    "native": "Sarajevo",
+    "names": {
+      "es": "Sarajevo",
+      "en": "Sarajevo",
+      "pl": "Sarajevo",
+      "fr": "Sarajevo",
+      "de": "Sarajevo",
+      "it": "Sarajevo",
+      "pt": "Sarajevo",
+      "nl": "Sarajevo"
+    },
+    "aliases": [
+      "Bosnia"
+    ],
+    "portalConfig": {
+      "ha": "Sarajevo--Bosnia-Herzegovina",
+      "pepe": "",
+      "spotahome": "sarajevo",
+      "uniplaces": "sarajevo",
+      "flatio": "sarajevo",
+      "erasmusu": "sarajevo",
+      "localLinks": [
+        [
+          "OLX.ba",
+          "https://olx.ba/pretraga?category_id=23&canton=9"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "podgorica",
+    "cc": "ME",
+    "flag": "🇲🇪",
+    "lat": 42.4304,
+    "lng": 19.2594,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 290,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "RealEstate.me"
+    ],
+    "en": "Podgorica",
+    "native": "Podgorica",
+    "names": {
+      "es": "Podgorica",
+      "en": "Podgorica",
+      "pl": "Podgorica",
+      "fr": "Podgorica",
+      "de": "Podgorica",
+      "it": "Podgorica",
+      "pt": "Podgorica",
+      "nl": "Podgorica"
+    },
+    "aliases": [
+      "Montenegro"
+    ],
+    "portalConfig": {
+      "ha": "Podgorica--Montenegro",
+      "pepe": "",
+      "spotahome": "podgorica",
+      "uniplaces": "podgorica",
+      "flatio": "podgorica",
+      "erasmusu": "podgorica",
+      "localLinks": [
+        [
+          "RealEstate.me",
+          "https://www.realitica.com/stanovi-podgorica-izdavanje/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "kyiv",
+    "cc": "UA",
+    "flag": "🇺🇦",
+    "lat": 50.4501,
+    "lng": 30.5234,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 260,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "OLX UA"
+    ],
+    "en": "Kyiv",
+    "native": "Київ (Kyiv)",
+    "names": {
+      "es": "Kiev",
+      "en": "Kyiv",
+      "pl": "Kyiv",
+      "fr": "Kyiv",
+      "de": "Kyiv",
+      "it": "Kyiv",
+      "pt": "Kiev",
+      "nl": "Kyiv"
+    },
+    "aliases": [
+      "Kiev",
+      "Ucrania",
+      "Ukraine"
+    ],
+    "portalConfig": {
+      "ha": "Kyiv--Ukraine",
+      "pepe": "",
+      "spotahome": "kyiv",
+      "uniplaces": "kyiv",
+      "flatio": "kyiv",
+      "erasmusu": "kyiv",
+      "localLinks": [
+        [
+          "OLX UA",
+          "https://www.olx.ua/uk/nedvizhimost/kvartiry/dolgosrochnaya-arenda-kvartir/kiev/"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lviv",
+    "cc": "UA",
+    "flag": "🇺🇦",
+    "lat": 49.8397,
+    "lng": 24.0297,
+    "active": true,
+    "flatCount": 0,
+    "avgPriceEur": 250,
+    "portals": [
+      "HousingAnywhere",
+      "Spotahome",
+      "Uniplaces",
+      "Flatio",
+      "Erasmusu",
+      "OLX UA"
+    ],
+    "en": "Lviv",
+    "native": "Львів (Lviv)",
+    "names": {
+      "es": "Leópolis",
+      "en": "Lviv",
+      "pl": "Lviv",
+      "fr": "Lviv",
+      "de": "Lviv",
+      "it": "Lviv",
+      "pt": "Leópolis",
+      "nl": "Lviv"
+    },
+    "aliases": [
+      "Lvov",
+      "Ucrania",
+      "Ukraine"
+    ],
+    "portalConfig": {
+      "ha": "Lviv--Ukraine",
+      "pepe": "",
+      "spotahome": "lviv",
+      "uniplaces": "lviv",
+      "flatio": "lviv",
+      "erasmusu": "lviv",
+      "localLinks": [
+        [
+          "OLX UA",
+          "https://www.olx.ua/uk/nedvizhimost/kvartiry/dolgosrochnaya-arenda-kvartir/lvov/"
         ]
       ]
     }
