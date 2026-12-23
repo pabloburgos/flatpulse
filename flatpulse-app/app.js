@@ -636,15 +636,6 @@
       btn.setAttribute('title', lblTxt);
     });
 
-    if ($('heroSub')) {
-      $('heroSub').textContent = tFallback(
-        'heroSub',
-        state.lang === 'en'
-          ? 'Compare local and mid-term rental portals across 80 cities in 32 countries.'
-          : 'Compara portales locales y de media estancia en 80 ciudades de 32 países.'
-      );
-    }
-
     if ($('heroSearchBtn')) {
       const sTxt = t('searchBtn');
       $('heroSearchBtn').setAttribute('aria-label', sTxt);
@@ -688,11 +679,6 @@
     applyTheme();
     updateTopbarButtons();
     updateSearchSummaries();
-    document.querySelectorAll('[data-quick-city]').forEach((btn) => {
-      const c = CITIES.find((x) => x.id === btn.getAttribute('data-quick-city'));
-      const sp = btn.querySelector('span:last-child');
-      if (c && sp) sp.textContent = getCityDisplayName(c);
-    });
     renderCityPopover();
     renderDatePopover();
     renderGuestsPopover();
@@ -807,20 +793,24 @@
 
   function renderCityPopover() {
     const qNorm = normText(state.cityQuery);
-    const matched = CITIES.filter((c) => cityMatchesQuery(c, qNorm)).slice(0, 16);
+    let matched;
+    if (!qNorm) {
+      const featured = ['warsaw', 'madrid', 'barcelona', 'milan', 'lisbon', 'berlin', 'paris', 'prague', 'amsterdam'];
+      matched = featured.map((id) => CITIES.find((c) => c.id === id)).filter(Boolean);
+      if (matched.length < 9) matched = CITIES.slice(0, 9);
+    } else {
+      matched = CITIES.filter((c) => cityMatchesQuery(c, qNorm)).slice(0, 12);
+    }
 
     $('cityResultsList').innerHTML = matched.length ? matched.map((c) => `
-      <button type="button" class="city-row ${c.id === state.cityId ? 'selected' : ''}" data-city-id="${c.id}">
+      <button type="button" class="city-row ${c.id === state.cityId ? 'selected' : ''}" data-city-id="${c.id}" title="${escapeHtml(c.native)}">
         <span class="city-row-left">
           ${svgFlag(c.cc)}
-          <span class="city-names">
-            <div class="city-primary">${getCityDisplayName(c)} <span style="color:var(--text-muted);font-weight:500;">(${c.native})</span></div>
-            <div class="city-sub">${c.en}</div>
-          </span>
+          <span class="city-primary">${escapeHtml(getCityDisplayName(c))}</span>
         </span>
-        <span class="city-cc-tag">${c.cc}</span>
+        <span class="city-cc-tag">${escapeHtml(c.cc)}</span>
       </button>
-    `).join('') : `<div style="padding:14px;color:var(--text-muted);font-size:0.84rem;grid-column:1/-1;">${t('noResults')}</div>`;
+    `).join('') : `<div style="padding:10px;color:var(--text-muted);font-size:0.82rem;grid-column:1/-1;">${t('noResults')}</div>`;
   }
 
   function renderPopularCities() {
@@ -2573,29 +2563,6 @@
   }
 
   function initLandingExtras() {
-    const qcRow = $('quickCitiesRow');
-    if (qcRow) {
-      const popularIds = ['warsaw', 'madrid', 'barcelona', 'milan', 'lisbon', 'berlin'];
-      const picked = popularIds.map((id) => CITIES.find((c) => c.id === id)).filter(Boolean);
-      qcRow.innerHTML = picked.map((c) => (
-        `<button type="button" class="quick-city-pill" data-quick-city="${escapeHtml(c.id)}">${svgFlag(c.cc)}<span>${escapeHtml(getCityDisplayName(c))}</span></button>`
-      )).join('');
-      qcRow.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-quick-city]');
-        if (!btn) return;
-        const nextCityId = btn.getAttribute('data-quick-city');
-        if (nextCityId !== state.cityId) {
-          state.partnerLinks = [];
-          state.filterPlatforms.clear();
-        }
-        state.cityId = nextCityId;
-        state.cityQuery = '';
-        updateSearchSummaries();
-        renderCityPopover();
-        enterExplorer(true, true);
-      });
-    }
-
     const marquee = $('portalMarqueeTrack');
     if (marquee) {
       const portals = [
@@ -2607,27 +2574,6 @@
       marquee.innerHTML = items.map((name) => (
         `<span class="portal-marquee-item" title="${escapeHtml(name)}">${getPortalLogoSVG(name)}</span>`
       )).join('');
-    }
-
-    const landing = $('landingView');
-    if (landing && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
-      let rafPending = false;
-      let lastX = 50;
-      let lastY = 38;
-      landing.addEventListener('pointermove', (e) => {
-        if (state.reducedMotion) return;
-        const rect = landing.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        lastX = ((e.clientX - rect.left) / rect.width) * 100;
-        lastY = ((e.clientY - rect.top) / rect.height) * 100;
-        if (rafPending) return;
-        rafPending = true;
-        requestAnimationFrame(() => {
-          landing.style.setProperty('--mx', `${lastX.toFixed(1)}%`);
-          landing.style.setProperty('--my', `${lastY.toFixed(1)}%`);
-          rafPending = false;
-        });
-      }, { passive: true });
     }
   }
 
