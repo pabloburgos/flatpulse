@@ -7,10 +7,13 @@
   "5": "server.py",
   "6": ".do_GET",
   "7": "verify_app.py",
-  "8": "json",
+  "8": "get_partner_keys_status",
   "9": "README.md",
   "10": "services",
   "11": "logos.js",
   "12": "transit.js",
-  "13": "_get_conn"
+  "13": "search_europe_city",
+  "14": "query_listings",
+  "15": "map-style.js",
+  "16": "close_thread_conn"
 }

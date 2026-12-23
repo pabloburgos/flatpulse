@@ -264,13 +264,10 @@
   };
 
   let map = null;
-  let mapTilesLayer = null;
-  let mapLabelsLayer = null;
+  let mapHoverPopup = null;
+  let mapActivePopup = null;
+  let mapResizeObserver = null;
   let markers = {};
-  let transitCanvasRenderer = null;
-  let transitLineLayerGroup = null;
-  let transitStopLayerGroup = null;
-  let walkRadiusLayerGroup = null;
   let transitDataByMode = { metro: null, rail: null, tram: null, bus: null };
   let transitLoadingModes = new Set();
   let transitAbortByMode = {};
@@ -280,8 +277,10 @@
   let busViewportTimer = null;
   let lastMapCityId = null;
   let lastMapTheme = null;
+  let lastMapLang = null;
+  let isMap3D = false;
   let listingMiniMap = null;
-  let listingMiniLayers = null;
+  let listingMiniMarker = null;
   let globeRafId = null;
   let globePoints = null;
   let globeBeacons = null;
@@ -395,20 +394,7 @@
     if ($('setMapDarkBtn')) $('setMapDarkBtn').classList.toggle('active', state.mapTheme === 'dark');
     if ($('setMapLightBtn')) $('setMapLightBtn').classList.toggle('active', state.mapTheme === 'light');
 
-    if (map && lastMapTheme !== effMap && typeof applyEsriThemeTiles === 'function') {
-      if (mapTilesLayer) map.removeLayer(mapTilesLayer);
-      if (mapLabelsLayer) map.removeLayer(mapLabelsLayer);
-      const layers = applyEsriThemeTiles(map, effMap === 'dark');
-      mapTilesLayer = layers.baseLayer;
-      mapLabelsLayer = layers.refLayer;
-      lastMapTheme = effMap;
-      if (typeof renderTransitOnMap === 'function') renderTransitOnMap();
-    }
-    if (listingMiniMap && listingMiniLayers && typeof applyEsriThemeTiles === 'function') {
-      if (listingMiniLayers.baseLayer) listingMiniMap.removeLayer(listingMiniLayers.baseLayer);
-      if (listingMiniLayers.refLayer) listingMiniMap.removeLayer(listingMiniLayers.refLayer);
-      listingMiniLayers = applyEsriThemeTiles(listingMiniMap, effMap === 'dark');
-    }
+    if (typeof refreshMapStyleIfNeeded === 'function') refreshMapStyleIfNeeded();
   }
 
   function svgFlag(cc) {
@@ -1055,7 +1041,7 @@
         if (d > (state.walkRadiusOrigin.radius || 800)) return false;
       }
       if (!ignoreMapBounds && state.filterByMapBounds && state.mapBounds && state.viewMode !== 'grid' && map && isFinite(a.lat) && isFinite(a.lng)) {
-        if (!state.mapBounds.contains([a.lat, a.lng])) return false;
+        if (!state.mapBounds.contains([a.lng, a.lat])) return false;
       }
       if (q) {
         const hay = normText(`${a.display_title || ''} ${a.name} ${a.address} ${a.district} ${a.metro_station} ${a.platform} ${a.description}`);
@@ -1463,7 +1449,7 @@
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
               appView.classList.remove('view-entering');
-              if (map) setTimeout(() => map.invalidateSize(), 120);
+              if (map) setTimeout(() => map.resize(), 120);
             });
           });
           await new Promise((r) => setTimeout(r, 280));
@@ -1473,7 +1459,7 @@
         stopGlobeAnimation();
         overlay.classList.add('hidden');
         overlay.classList.remove('leaving');
-        if (map) setTimeout(() => map.invalidateSize(), 60);
+        if (map) setTimeout(() => map.resize(), 60);
       } else {
         stopGlobeAnimation();
         overlay.classList.add('hidden');
@@ -1483,17 +1469,53 @@
     }
   }
 
-  // ==================== NATIVE DARK GRAY MAP + MULTI-CITY METRO ====================
-  function applyEsriThemeTiles(targetMap, isDark) {
-    const baseUrl = isDark
-      ? 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
-      : 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}';
-    const refUrl = isDark
-      ? 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
-      : 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}';
-    const baseLayer = L.tileLayer(baseUrl, { attribution: '&copy; Esri', maxZoom: 19 }).addTo(targetMap);
-    const refLayer = L.tileLayer(refUrl, { maxZoom: 19, pane: 'overlayPane' }).addTo(targetMap);
-    return { baseLayer, refLayer };
+  // ==================== CUSTOM FLATEU VECTOR MAP (MAPLIBRE + OPENFREEMAP) ====================
+  function createGeodesicCircleCoords(lat, lng, radiusMeters, steps = 64) {
+    const dLat = radiusMeters / 111320;
+    const dLng = radiusMeters / (111320 * Math.max(0.2, Math.cos(lat * Math.PI / 180)));
+    const ring = [];
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      ring.push([lng + Math.cos(a) * dLng, lat + Math.sin(a) * dLat]);
+    }
+    return ring;
+  }
+
+  function buildFlatEuMapStyle(effTheme, lang) {
+    if (window.FLATEU_MAP_STYLE && typeof window.FLATEU_MAP_STYLE.createStyle === 'function') {
+      return window.FLATEU_MAP_STYLE.createStyle(effTheme, lang || state.lang);
+    }
+    return {
+      version: 8,
+      sources: {},
+      layers: [{ id: 'background', type: 'background', paint: { 'background-color': effTheme === 'light' ? '#F3F4F9' : '#0A0A0E' } }]
+    };
+  }
+
+  function sync3dToggleBtn() {
+    const btn = $('map3dToggleBtn');
+    if (!btn) return;
+    btn.classList.toggle('active', isMap3D);
+    btn.setAttribute('aria-pressed', String(isMap3D));
+  }
+
+  function refreshMapStyleIfNeeded() {
+    const effMap = getEffectiveMapTheme();
+    const curLang = state.lang || 'es';
+    if (map && (lastMapTheme !== effMap || lastMapLang !== curLang)) {
+      lastMapTheme = effMap;
+      lastMapLang = curLang;
+      try {
+        map.setStyle(buildFlatEuMapStyle(effMap, curLang));
+      } catch {}
+    }
+    if (listingMiniMap && (listingMiniMap._fpTheme !== effMap || listingMiniMap._fpLang !== curLang)) {
+      listingMiniMap._fpTheme = effMap;
+      listingMiniMap._fpLang = curLang;
+      try {
+        listingMiniMap.setStyle(buildFlatEuMapStyle(effMap, curLang));
+      } catch {}
+    }
   }
 
   function clearTransitRequests() {
@@ -1583,21 +1605,133 @@
     `;
   }
 
-  function renderTransitOnMap() {
-    if (!map || typeof L === 'undefined') return;
-    if (!transitCanvasRenderer) transitCanvasRenderer = L.canvas({ padding: 0.5 });
-    if (!transitLineLayerGroup) transitLineLayerGroup = L.layerGroup().addTo(map);
-    if (!transitStopLayerGroup) transitStopLayerGroup = L.layerGroup().addTo(map);
-    if (!walkRadiusLayerGroup) walkRadiusLayerGroup = L.layerGroup().addTo(map);
+  function ensureTransitSourcesAndLayers() {
+    if (!map || !map.getStyle()) return;
+    const beforeId = (window.FLATEU_MAP_STYLE && map.getLayer(window.FLATEU_MAP_STYLE.TRANSIT_BEFORE_LAYER_ID))
+      ? window.FLATEU_MAP_STYLE.TRANSIT_BEFORE_LAYER_ID
+      : undefined;
+    const isDark = getEffectiveMapTheme() === 'dark';
+    const emptyFC = { type: 'FeatureCollection', features: [] };
 
-    transitLineLayerGroup.clearLayers();
-    transitStopLayerGroup.clearLayers();
-    walkRadiusLayerGroup.clearLayers();
+    if (!map.getSource('flateu-walk-radius')) {
+      map.addSource('flateu-walk-radius', { type: 'geojson', data: emptyFC });
+    }
+    if (!map.getSource('flateu-transit-lines')) {
+      map.addSource('flateu-transit-lines', { type: 'geojson', data: emptyFC });
+    }
+    if (!map.getSource('flateu-transit-stops')) {
+      map.addSource('flateu-transit-stops', { type: 'geojson', data: emptyFC });
+    }
+
+    const addLayerSafe = (def) => {
+      if (!map.getLayer(def.id)) {
+        map.addLayer(def, beforeId);
+      }
+    };
+
+    addLayerSafe({
+      id: 'flateu-walk-fill',
+      type: 'fill',
+      source: 'flateu-walk-radius',
+      filter: ['==', ['geometry-type'], 'Polygon'],
+      paint: { 'fill-color': '#5E62F0', 'fill-opacity': 0.13 }
+    });
+    addLayerSafe({
+      id: 'flateu-walk-line',
+      type: 'line',
+      source: 'flateu-walk-radius',
+      filter: ['==', ['geometry-type'], 'Polygon'],
+      paint: { 'line-color': '#5E62F0', 'line-width': 1.6, 'line-dasharray': [4, 3] }
+    });
+    addLayerSafe({
+      id: 'flateu-walk-center',
+      type: 'circle',
+      source: 'flateu-walk-radius',
+      filter: ['==', ['geometry-type'], 'Point'],
+      paint: {
+        'circle-radius': 6.5,
+        'circle-color': '#5E62F0',
+        'circle-stroke-color': '#FFFFFF',
+        'circle-stroke-width': 2
+      }
+    });
+    addLayerSafe({
+      id: 'flateu-transit-casing',
+      type: 'line',
+      source: 'flateu-transit-lines',
+      filter: ['all', ['==', ['get', 'mode'], 'metro'], ['!', ['get', 'dimmed']]],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': isDark ? '#06060A' : '#FFFFFF',
+        'line-width': ['+', ['get', 'weight'], 2.4],
+        'line-opacity': 0.65
+      }
+    });
+    addLayerSafe({
+      id: 'flateu-transit-solid',
+      type: 'line',
+      source: 'flateu-transit-lines',
+      filter: ['!', ['get', 'isDashed']],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': ['get', 'weight'],
+        'line-opacity': ['get', 'opacity']
+      }
+    });
+    addLayerSafe({
+      id: 'flateu-transit-rail',
+      type: 'line',
+      source: 'flateu-transit-lines',
+      filter: ['==', ['get', 'mode'], 'rail'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': ['get', 'weight'],
+        'line-opacity': ['get', 'opacity'],
+        'line-dasharray': [3.2, 1.8]
+      }
+    });
+    addLayerSafe({
+      id: 'flateu-transit-tram',
+      type: 'line',
+      source: 'flateu-transit-lines',
+      filter: ['==', ['get', 'mode'], 'tram'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': ['get', 'weight'],
+        'line-opacity': ['get', 'opacity'],
+        'line-dasharray': [2.0, 1.3]
+      }
+    });
+    addLayerSafe({
+      id: 'flateu-stops-circle',
+      type: 'circle',
+      source: 'flateu-transit-stops',
+      paint: {
+        'circle-radius': ['get', 'radius'],
+        'circle-color': ['case', ['get', 'isInterchange'], isDark ? '#FFFFFF' : '#111116', ['get', 'color']],
+        'circle-stroke-color': isDark ? '#0A0A0E' : '#FFFFFF',
+        'circle-stroke-width': ['get', 'strokeWidth'],
+        'circle-opacity': 0.96
+      }
+    });
+  }
+
+  function renderTransitOnMap() {
+    if (!map) return;
+    const lineSrc = map.getSource('flateu-transit-lines');
+    const stopSrc = map.getSource('flateu-transit-stops');
+    const walkSrc = map.getSource('flateu-walk-radius');
+    if (!lineSrc || !stopSrc || !walkSrc) return;
 
     const zoom = map.getZoom();
-    const isDark = getEffectiveMapTheme() === 'dark';
     const hasLineFilter = Boolean(state.activeTransitLineKey);
     const drawOrder = ['bus', 'tram', 'rail', 'metro'];
+    const lineFeatures = [];
+    const selectedLineFeatures = [];
+    const stopFeatures = [];
 
     drawOrder.forEach((mode) => {
       if (!state.transitModes[mode]) return;
@@ -1610,40 +1744,37 @@
         const dimmed = hasLineFilter && !isSelected;
         const baseWeight = mode === 'metro' ? 3.8 : mode === 'rail' ? 3.2 : mode === 'tram' ? 2.8 : 2.1;
         const weight = isSelected ? baseWeight + 1.8 : baseWeight;
-        const opacity = dimmed ? 0.16 : (mode === 'bus' ? 0.72 : 0.90);
-        const dashArray = mode === 'rail' ? '10,6' : (mode === 'tram' ? '6,4' : null);
+        const opacity = dimmed ? 0.16 : (mode === 'bus' ? 0.78 : 0.92);
+        const isDashed = mode === 'rail' || mode === 'tram';
 
         (ln.segments || []).forEach((pts) => {
           if (!pts || pts.length < 2) return;
-          if (mode === 'metro' && !dimmed) {
-            L.polyline(pts, {
-              renderer: transitCanvasRenderer,
-              color: isDark ? '#07070b' : '#ffffff',
-              weight: weight + 2.2,
-              opacity: 0.55,
-              lineCap: 'round',
-              lineJoin: 'round',
-              interactive: false
-            }).addTo(transitLineLayerGroup);
-          }
-          const linePoly = L.polyline(pts, {
-            renderer: transitCanvasRenderer,
-            color: ln.color,
-            weight,
-            opacity,
-            dashArray,
-            lineCap: 'round',
-            lineJoin: 'round'
-          }).addTo(transitLineLayerGroup);
-          linePoly.bindTooltip(`<div class="st-tip-name">${escapeHtml(formatModeLabel(mode))} ${escapeHtml(ln.id)}</div><div style="font-size:0.69rem;color:var(--text-secondary);">${escapeHtml(ln.name)}</div>`, {
-            sticky: true,
-            className: 'transit-stop-tooltip'
-          });
+          const coords = pts.map((p) => [p[1], p[0]]);
+          const feat = {
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: coords },
+            properties: {
+              mode,
+              id: ln.id,
+              name: ln.name || ln.id,
+              color: ln.color || '#5E62F0',
+              weight,
+              opacity,
+              isDashed,
+              dimmed
+            }
+          };
+          if (isSelected) selectedLineFeatures.push(feat);
+          else lineFeatures.push(feat);
         });
       });
 
       if (state.showTransitStops && Array.isArray(data.stops)) {
-        const minZoom = (mode === 'metro' || mode === 'rail') ? 11 : mode === 'tram' ? 12 : 13;
+        const minZoom = (mode === 'metro' || mode === 'rail')
+          ? 10.2
+          : mode === 'tram'
+            ? 11.2
+            : (data.stops.length <= 40 ? 10.5 : 12.2);
         if (zoom >= minZoom) {
           const maxStops = mode === 'bus' ? 450 : 900;
           const drawn = Math.min(data.stops.length, maxStops);
@@ -1657,65 +1788,50 @@
             const isInterchange = lineCount >= 2;
             const mainColor = (st.lines && st.lines[0] && st.lines[0].color) || (window.FLATEU_TRANSIT && window.FLATEU_TRANSIT.MODES[mode].defaultColor) || '#5E62F0';
             const radius = isInterchange
-              ? (zoom >= 13 ? 5.6 : 4.2)
+              ? (zoom >= 12.4 ? 5.6 : 4.2)
               : mode === 'bus'
-                ? (zoom >= 15 ? 3.5 : 2.6)
-                : (zoom >= 13 ? 4.0 : 3.0);
+                ? (zoom >= 14 ? 3.6 : 2.8)
+                : (zoom >= 12.4 ? 4.0 : 3.1);
 
-            const dot = L.circleMarker([st.lat, st.lng], {
-              renderer: transitCanvasRenderer,
-              radius,
-              color: isDark ? '#0B0B10' : '#FFFFFF',
-              weight: isInterchange ? 2.1 : 1.4,
-              fillColor: isInterchange ? (isDark ? '#FFFFFF' : '#111116') : mainColor,
-              fillOpacity: 0.96
-            }).addTo(transitStopLayerGroup);
-
-            const badgesHtml = (st.lines || []).slice(0, 12).map((l) => {
-              const ink = isLightColor(l.color) ? 'dark-ink' : '';
-              return `<span class="st-line-badge ${ink}" style="background:${escapeHtml(l.color)};">${escapeHtml(l.id)}</span>`;
-            }).join('');
-            const tipHtml = `<div class="st-tip-name">${escapeHtml(st.name)}</div>${badgesHtml ? `<div style="display:flex;flex-wrap:wrap;gap:3px;">${badgesHtml}</div>` : ''}`;
-            dot.bindTooltip(tipHtml, { direction: 'top', offset: [0, -6], className: 'transit-stop-tooltip' });
-
-            const safeNameJs = encodeURIComponent(st.name);
-            const popupHtml = `
-              <div>
-                <div class="st-pop-hdr">${escapeHtml(st.name)}</div>
-                <div class="st-pop-sub">${escapeHtml(formatModeLabel(mode))}${isInterchange ? ' · Intercambiador' : ''}</div>
-                ${badgesHtml ? `<div class="st-pop-badges">${badgesHtml}</div>` : ''}
-                <div class="st-pop-actions">
-                  <button type="button" class="st-pop-btn primary" onclick="window.__fpSetWalkRadius(${st.lat}, ${st.lng}, '${safeNameJs}')">Radio 10 min</button>
-                  <button type="button" class="st-pop-btn" onclick="window.__fpFilterStation('${safeNameJs}')">Filtrar</button>
-                </div>
-              </div>
-            `;
-            dot.bindPopup(popupHtml);
+            stopFeatures.push({
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [st.lng, st.lat] },
+              properties: {
+                mode,
+                name: st.name,
+                isInterchange,
+                color: mainColor,
+                radius,
+                strokeWidth: isInterchange ? 2.1 : 1.4,
+                linesJson: JSON.stringify((st.lines || []).slice(0, 12))
+              }
+            });
           }
         }
       }
     });
 
+    const walkFeatures = [];
     if (state.walkRadiusOrigin) {
       const o = state.walkRadiusOrigin;
-      L.circle([o.lat, o.lng], {
-        radius: o.radius || 800,
-        color: '#5E62F0',
-        weight: 1.5,
-        dashArray: '5,4',
-        fillColor: '#5E62F0',
-        fillOpacity: 0.11,
-        interactive: false
-      }).addTo(walkRadiusLayerGroup);
-      L.circleMarker([o.lat, o.lng], {
-        renderer: transitCanvasRenderer,
-        radius: 6.5,
-        color: '#FFFFFF',
-        weight: 2,
-        fillColor: '#5E62F0',
-        fillOpacity: 1
-      }).addTo(walkRadiusLayerGroup).bindTooltip(`Centro · ${escapeHtml(o.name)}`, { className: 'transit-stop-tooltip' });
+      walkFeatures.push({
+        type: 'Feature',
+        geometry: {
+          type: 'Polygon',
+          coordinates: [createGeodesicCircleCoords(o.lat, o.lng, o.radius || 800, 64)]
+        },
+        properties: { name: o.name || 'Parada' }
+      });
+      walkFeatures.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [o.lng, o.lat] },
+        properties: { name: o.name || 'Parada' }
+      });
     }
+
+    lineSrc.setData({ type: 'FeatureCollection', features: lineFeatures.concat(selectedLineFeatures) });
+    stopSrc.setData({ type: 'FeatureCollection', features: stopFeatures });
+    walkSrc.setData({ type: 'FeatureCollection', features: walkFeatures });
   }
 
   function ensureTransitModeLoaded(city, mode, forceRefresh = false) {
@@ -1726,7 +1842,6 @@
       return;
     }
 
-    // Show instant built-in fallback at 0ms while Overpass upgrades the layer
     if (!transitDataByMode[mode]) {
       const fb = window.FLATEU_TRANSIT.getFallbackData(city.id, mode);
       if (fb) transitDataByMode[mode] = fb;
@@ -1780,18 +1895,19 @@
   }
 
   function fitMapToActiveTransitLine(lineKey) {
-    if (!map || !lineKey || typeof L === 'undefined') return;
+    if (!map || !lineKey || typeof maplibregl === 'undefined') return;
     const [mode, ...rest] = lineKey.split(':');
     const lineId = rest.join(':');
     const data = transitDataByMode[mode];
     const line = data && data.lines ? data.lines.find((l) => l.id === lineId) : null;
     if (!line || !line.segments || !line.segments.length) return;
-    const coords = [];
-    line.segments.forEach((seg) => seg.forEach((p) => coords.push(p)));
-    if (coords.length >= 2) {
+    const bounds = new maplibregl.LngLatBounds();
+    let count = 0;
+    line.segments.forEach((seg) => seg.forEach((p) => { bounds.extend([p[1], p[0]]); count++; }));
+    if (count >= 2) {
       isProgrammaticMapMove = true;
-      map.fitBounds(L.latLngBounds(coords), { padding: [36, 36], maxZoom: 14 });
-      setTimeout(() => { isProgrammaticMapMove = false; }, 350);
+      map.fitBounds(bounds, { padding: 44, maxZoom: 13.5, duration: 450 });
+      setTimeout(() => { isProgrammaticMapMove = false; }, 520);
     }
   }
 
@@ -1799,11 +1915,11 @@
     let name = '';
     try { name = decodeURIComponent(encodedName || ''); } catch { name = String(encodedName || ''); }
     state.walkRadiusOrigin = { lat: Number(lat), lng: Number(lng), radius: 800, name: name || 'Parada' };
+    if (mapActivePopup) mapActivePopup.remove();
     if (map) {
-      map.closePopup();
       isProgrammaticMapMove = true;
-      map.setView([Number(lat), Number(lng)], Math.max(map.getZoom(), 14));
-      setTimeout(() => { isProgrammaticMapMove = false; }, 350);
+      map.easeTo({ center: [Number(lng), Number(lat)], zoom: Math.max(map.getZoom(), 13.8), duration: 420 });
+      setTimeout(() => { isProgrammaticMapMove = false; }, 500);
     }
     renderExplorer({ fromMapMove: true });
   };
@@ -1813,32 +1929,143 @@
     try { name = decodeURIComponent(encodedName || ''); } catch { name = String(encodedName || ''); }
     state.streetQuery = name;
     if ($('streetFilterInput')) $('streetFilterInput').value = name;
-    if (map) map.closePopup();
+    if (mapActivePopup) mapActivePopup.remove();
     renderExplorer({ fromMapMove: true });
   };
 
   function initOrUpdateMap(allCityList, opts = {}) {
     const mapEl = $('map');
-    if (!mapEl || typeof L === 'undefined') return;
+    if (!mapEl || typeof maplibregl === 'undefined') return;
     const city = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
     const effMapTheme = getEffectiveMapTheme();
-    const isDark = effMapTheme === 'dark';
 
     if (!map) {
-      map = L.map('map', { zoomControl: false, preferCanvas: true }).setView([city.lat, city.lng], 12);
-      L.control.zoom({ position: 'bottomright' }).addTo(map);
-      const layers = applyEsriThemeTiles(map, isDark);
-      mapTilesLayer = layers.baseLayer;
-      mapLabelsLayer = layers.refLayer;
+      try {
+        map = new maplibregl.Map({
+          container: 'map',
+          style: buildFlatEuMapStyle(effMapTheme, state.lang),
+          center: [city.lng, city.lat],
+          zoom: 11.5,
+          minZoom: 2,
+          maxZoom: 19,
+          attributionControl: false
+        });
+      } catch (err) {
+        console.error('FlatEU map init error:', err);
+        return;
+      }
+
+      map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'FlatEU' }), 'bottom-right');
+      map.addControl(new maplibregl.NavigationControl({ showCompass: false, showZoom: true }), 'bottom-right');
+      const collapseAttrib = () => {
+        const attr = mapEl.querySelector('.maplibregl-ctrl-attrib');
+        if (attr) {
+          attr.classList.remove('maplibregl-compact-show');
+          if (attr.tagName === 'DETAILS') attr.removeAttribute('open');
+        }
+      };
+      setTimeout(collapseAttrib, 0);
+      map.once('load', collapseAttrib);
+
+      mapHoverPopup = new maplibregl.Popup({
+        closeButton: false,
+        closeOnClick: false,
+        className: 'flateu-tip-popup',
+        offset: 12
+      });
+      mapActivePopup = new maplibregl.Popup({
+        closeButton: true,
+        closeOnClick: true,
+        className: 'flateu-card-popup',
+        offset: 12,
+        maxWidth: '260px'
+      });
+
       lastMapTheme = effMapTheme;
+      lastMapLang = state.lang;
       lastMapCityId = city.id;
       state.mapBounds = map.getBounds();
       state.mapZoom = map.getZoom();
 
-      map.on('moveend zoomend', () => {
+      map.on('style.load', () => {
+        ensureTransitSourcesAndLayers();
+        renderTransitOnMap();
+      });
+
+      let hoveringStop = false;
+      map.on('mousemove', 'flateu-stops-circle', (e) => {
+        if (!e.features || !e.features.length) return;
+        hoveringStop = true;
+        map.getCanvas().style.cursor = 'pointer';
+        const feat = e.features[0];
+        const props = feat.properties || {};
+        let lines = [];
+        try { lines = JSON.parse(props.linesJson || '[]'); } catch {}
+        const badgesHtml = lines.map((l) => {
+          const ink = isLightColor(l.color) ? 'dark-ink' : '';
+          return `<span class="st-line-badge ${ink}" style="background:${escapeHtml(l.color)};">${escapeHtml(l.id)}</span>`;
+        }).join('');
+        const html = `<div class="st-tip-name">${escapeHtml(props.name || '')}</div>${badgesHtml ? `<div style="display:flex;flex-wrap:wrap;gap:3px;">${badgesHtml}</div>` : ''}`;
+        mapHoverPopup.setLngLat(feat.geometry.coordinates).setHTML(html).addTo(map);
+      });
+      map.on('mouseleave', 'flateu-stops-circle', () => {
+        hoveringStop = false;
+        map.getCanvas().style.cursor = '';
+        mapHoverPopup.remove();
+      });
+      map.on('click', 'flateu-stops-circle', (e) => {
+        if (!e.features || !e.features.length) return;
+        const feat = e.features[0];
+        const props = feat.properties || {};
+        const coords = feat.geometry.coordinates;
+        const lng = coords[0];
+        const lat = coords[1];
+        let lines = [];
+        try { lines = JSON.parse(props.linesJson || '[]'); } catch {}
+        const isInterchange = props.isInterchange === true || props.isInterchange === 'true';
+        const badgesHtml = lines.map((l) => {
+          const ink = isLightColor(l.color) ? 'dark-ink' : '';
+          return `<span class="st-line-badge ${ink}" style="background:${escapeHtml(l.color)};">${escapeHtml(l.id)}</span>`;
+        }).join('');
+        const safeNameJs = encodeURIComponent(props.name || '');
+        const popupHtml = `
+          <div>
+            <div class="st-pop-hdr">${escapeHtml(props.name || '')}</div>
+            <div class="st-pop-sub">${escapeHtml(formatModeLabel(props.mode || 'metro'))}${isInterchange ? ' · Intercambiador' : ''}</div>
+            ${badgesHtml ? `<div class="st-pop-badges">${badgesHtml}</div>` : ''}
+            <div class="st-pop-actions">
+              <button type="button" class="st-pop-btn primary" onclick="window.__fpSetWalkRadius(${lat}, ${lng}, '${safeNameJs}')">Radio 10 min</button>
+              <button type="button" class="st-pop-btn" onclick="window.__fpFilterStation('${safeNameJs}')">Filtrar</button>
+            </div>
+          </div>
+        `;
+        mapHoverPopup.remove();
+        mapActivePopup.setLngLat(coords).setHTML(popupHtml).addTo(map);
+      });
+
+      const lineLayers = ['flateu-transit-solid', 'flateu-transit-rail', 'flateu-transit-tram'];
+      lineLayers.forEach((layerId) => {
+        map.on('mousemove', layerId, (e) => {
+          if (hoveringStop || !e.features || !e.features.length) return;
+          const props = e.features[0].properties || {};
+          if (props.dimmed === true || props.dimmed === 'true') return;
+          const html = `<div class="st-tip-name">${escapeHtml(formatModeLabel(props.mode || 'metro'))} ${escapeHtml(props.id || '')}</div><div style="font-size:0.69rem;color:var(--text-secondary);">${escapeHtml(props.name || '')}</div>`;
+          mapHoverPopup.setLngLat(e.lngLat).setHTML(html).addTo(map);
+        });
+        map.on('mouseleave', layerId, () => {
+          if (!hoveringStop) mapHoverPopup.remove();
+        });
+      });
+
+      const onMapViewportChange = () => {
         if (!map) return;
         state.mapBounds = map.getBounds();
         state.mapZoom = map.getZoom();
+        isMap3D = map.getPitch() > 10;
+        sync3dToggleBtn();
+        if (state.filterByMapBounds && $('mapBoundsLabel') && !$('mapBoundsToggleBtn').classList.contains('narrowed')) {
+          $('mapBoundsLabel').textContent = `Filtrar zona · Z${Math.round(state.mapZoom || 12)}`;
+        }
         renderTransitOnMap();
 
         if (state.transitModes.bus && !$('appView').classList.contains('hidden')) {
@@ -1855,24 +2082,29 @@
             renderExplorer({ fromMapMove: true });
           }, 180);
         }
-      });
+      };
+      map.on('moveend', onMapViewportChange);
+      map.on('zoomend', onMapViewportChange);
+
+      if (typeof ResizeObserver !== 'undefined') {
+        if (mapResizeObserver) mapResizeObserver.disconnect();
+        mapResizeObserver = new ResizeObserver(() => {
+          if (map) map.resize();
+        });
+        mapResizeObserver.observe(mapEl);
+      }
     }
 
-    if (lastMapTheme !== effMapTheme) {
-      if (mapTilesLayer) map.removeLayer(mapTilesLayer);
-      if (mapLabelsLayer) map.removeLayer(mapLabelsLayer);
-      const layers = applyEsriThemeTiles(map, isDark);
-      mapTilesLayer = layers.baseLayer;
-      mapLabelsLayer = layers.refLayer;
-      lastMapTheme = effMapTheme;
-    }
+    refreshMapStyleIfNeeded();
 
     if (lastMapCityId !== city.id && !opts.fromMapMove) {
       state.mapBounds = null;
       state.walkRadiusOrigin = null;
       state.activeTransitLineKey = null;
+      isMap3D = false;
+      sync3dToggleBtn();
       isProgrammaticMapMove = true;
-      map.setView([city.lat, city.lng], 12);
+      map.jumpTo({ center: [city.lng, city.lat], zoom: 11.5, pitch: 0, bearing: 0 });
       lastMapCityId = city.id;
       state.mapBounds = map.getBounds();
       state.mapZoom = map.getZoom();
@@ -1881,32 +2113,39 @@
 
     syncTransitLayers(city);
 
-    Object.values(markers).forEach((m) => map.removeLayer(m));
+    Object.values(markers).forEach((m) => m.remove());
     markers = {};
 
     (allCityList || []).forEach((a) => {
       const effPln = effectiveMonthlyPln(a);
       const title = a.display_title || a.name;
-      const icon = L.divIcon({
-        className: '',
-        html: `<div class="price-pin" id="pin-${a.id}">${fmtMoneyFromPln(effPln)}</div>`,
-        iconSize: [74, 28],
-        iconAnchor: [37, 14]
-      });
-      const marker = L.marker([a.lat, a.lng], { icon }).addTo(map);
-      marker.bindPopup(`
+      const el = document.createElement('div');
+      el.className = 'price-pin';
+      el.id = `pin-${a.id}`;
+      el.textContent = fmtMoneyFromPln(effPln);
+      el.addEventListener('mouseenter', () => { const c = $('card-' + a.id); if (c) c.classList.add('hovered'); });
+      el.addEventListener('mouseleave', () => { const c = $('card-' + a.id); if (c) c.classList.remove('hovered'); });
+
+      const popup = new maplibregl.Popup({
+        className: 'flateu-card-popup',
+        offset: 16,
+        maxWidth: '250px'
+      }).setHTML(`
         <div>
-          <img class="map-pop-img" src="${a.cover}" alt="${title}">
-          <div style="font-weight:700;font-size:0.84rem;margin-bottom:4px;">${title}</div>
+          <img class="map-pop-img" src="${escapeHtml(a.cover || '')}" alt="${escapeHtml(title)}">
+          <div style="font-weight:700;font-size:0.84rem;margin-bottom:4px;">${escapeHtml(title)}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <span class="num" style="color:var(--emerald);font-weight:800;">${fmtMoneyFromPln(effPln)}</span>
-            <span class="num" style="font-size:0.74rem;color:var(--text-secondary);">${fmtArea(a.area_m2)} · ${a.platform_key}</span>
+            <span class="num" style="font-size:0.74rem;color:var(--text-secondary);">${fmtArea(a.area_m2)} · ${escapeHtml(a.platform_key || '')}</span>
           </div>
           <button type="button" class="pill-btn primary-solid" style="width:100%;justify-content:center;" onclick="window.__fpOpenListing(${a.id})">${t('viewDetails')}</button>
         </div>
       `);
-      marker.on('mouseover', () => { const c = $('card-' + a.id); if (c) c.classList.add('hovered'); });
-      marker.on('mouseout', () => { const c = $('card-' + a.id); if (c) c.classList.remove('hovered'); });
+
+      const marker = new maplibregl.Marker({ element: el })
+        .setLngLat([a.lng, a.lat])
+        .setPopup(popup)
+        .addTo(map);
       markers[a.id] = marker;
     });
   }
@@ -2131,12 +2370,14 @@
         if ($('zoomOutCityBtn')) {
           $('zoomOutCityBtn').onclick = () => {
             state.walkRadiusOrigin = null;
+            isMap3D = false;
+            sync3dToggleBtn();
             if (map) {
               isProgrammaticMapMove = true;
-              map.setView([city.lat, city.lng], 12);
+              map.easeTo({ center: [city.lng, city.lat], zoom: 11.5, pitch: 0, bearing: 0, duration: 350 });
               state.mapBounds = map.getBounds();
               state.mapZoom = map.getZoom();
-              setTimeout(() => { isProgrammaticMapMove = false; }, 350);
+              setTimeout(() => { isProgrammaticMapMove = false; }, 420);
             }
             renderExplorer();
           };
@@ -2156,7 +2397,7 @@
 
     updateCompareDock();
     initOrUpdateMap(baseList, opts);
-    if (map && !opts.fromMapMove) setTimeout(() => map.invalidateSize(), 60);
+    if (map && !opts.fromMapMove) setTimeout(() => map.resize(), 60);
   }
 
   function resetFilters() {
@@ -2323,17 +2564,31 @@
     `;
 
     setTimeout(() => {
-      if (listingMiniMap) { listingMiniMap.remove(); listingMiniMap = null; listingMiniLayers = null; }
+      if (listingMiniMap) {
+        if (listingMiniMarker) { listingMiniMarker.remove(); listingMiniMarker = null; }
+        listingMiniMap.remove();
+        listingMiniMap = null;
+      }
       const el = $('listingMiniMap');
-      if (el && typeof L !== 'undefined') {
-        listingMiniMap = L.map(el, { zoomControl: true, scrollWheelZoom: false }).setView([apt.lat, apt.lng], 15);
-        listingMiniLayers = applyEsriThemeTiles(listingMiniMap, getEffectiveMapTheme() === 'dark');
-        const pinIcon = L.divIcon({
-          className: '',
-          html: `<div class="price-pin active">${fmtMoneyFromPln(effPln)}</div>`,
-          iconSize: [74, 28], iconAnchor: [37, 14]
+      if (el && typeof maplibregl !== 'undefined') {
+        const effTheme = getEffectiveMapTheme();
+        listingMiniMap = new maplibregl.Map({
+          container: el,
+          style: buildFlatEuMapStyle(effTheme, state.lang),
+          center: [apt.lng, apt.lat],
+          zoom: 14.5,
+          scrollZoom: false,
+          attributionControl: false
         });
-        L.marker([apt.lat, apt.lng], { icon: pinIcon }).addTo(listingMiniMap);
+        listingMiniMap._fpTheme = effTheme;
+        listingMiniMap._fpLang = state.lang;
+        listingMiniMap.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+        const pinEl = document.createElement('div');
+        pinEl.className = 'price-pin active';
+        pinEl.textContent = fmtMoneyFromPln(effPln);
+        listingMiniMarker = new maplibregl.Marker({ element: pinEl })
+          .setLngLat([apt.lng, apt.lat])
+          .addTo(listingMiniMap);
       }
     }, 30);
 
@@ -2930,6 +3185,21 @@
         e.stopPropagation();
         state.walkRadiusOrigin = null;
         renderExplorer({ fromMapMove: true });
+      };
+    }
+    if ($('map3dToggleBtn')) {
+      $('map3dToggleBtn').onclick = (e) => {
+        e.stopPropagation();
+        isMap3D = !isMap3D;
+        sync3dToggleBtn();
+        if (!map) return;
+        isProgrammaticMapMove = true;
+        if (isMap3D) {
+          map.easeTo({ pitch: 48, bearing: -16, zoom: Math.max(map.getZoom(), 14.2), duration: 500 });
+        } else {
+          map.easeTo({ pitch: 0, bearing: 0, duration: 420 });
+        }
+        setTimeout(() => { isProgrammaticMapMove = false; }, 560);
       };
     }
 

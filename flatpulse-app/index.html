@@ -15,9 +15,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css"/>
   <link rel="stylesheet" href="./styles.css">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
 </head>
 <body>
   <a href="#mainContent" class="skip-link" id="skipLink">Saltar al contenido principal</a>
@@ -334,6 +334,7 @@
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
             <span id="mapBoundsLabel">Filtrar por zona</span>
           </button>
+          <button type="button" class="map-3d-pill" id="map3dToggleBtn" aria-pressed="false" title="Alternar edificios 3D">3D</button>
           <button type="button" class="walk-radius-chip hidden" id="walkRadiusChip" title="Quitar radio de 10 min a pie"></button>
         </div>
 
@@ -723,6 +724,7 @@
 
   <script src="./data/bundle.js"></script>
   <script src="./logos.js"></script>
+  <script src="./map-style.js"></script>
   <script src="./transit.js"></script>
   <script src="./app.js"></script>
 </body>
