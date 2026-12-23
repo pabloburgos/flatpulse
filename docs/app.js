@@ -264,7 +264,8 @@
     curr: savedPrefs.curr || 'EUR',
     perPerson: savedPrefs.perPerson !== undefined ? savedPrefs.perPerson : true,
     areaUnit: savedPrefs.areaUnit || 'm2',
-    mapTheme: savedPrefs.mapTheme || 'dark',
+    theme: savedPrefs.theme === 'light' ? 'light' : 'dark',
+    mapTheme: savedPrefs.mapTheme || 'auto',
     reducedMotion: Boolean(savedPrefs.reducedMotion),
     customApiBase: String(savedPrefs.customApiBase || '').trim().replace(/\/+$/, ''),
     cityId: 'warsaw',
@@ -312,11 +313,16 @@
   let lastMapCityId = null;
   let lastMapTheme = null;
   let listingMiniMap = null;
+  let listingMiniLayers = null;
   let globeRafId = null;
   let globePoints = null;
   let globeBeacons = null;
   let globeStartTs = 0;
   let transitionToken = 0;
+  let activeSettingsTab = 'appearance';
+
+  const SUN_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+  const MOON_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 
   const $ = (id) => document.getElementById(id);
   const t = (key) => (LOCALES[state.lang] && LOCALES[state.lang][key]) || (LOCALES.es && LOCALES.es[key]) || key;
@@ -324,6 +330,61 @@
     const val = (LOCALES[state.lang] && LOCALES[state.lang][key]) || (LOCALES.es && LOCALES.es[key]);
     return val || fallback;
   };
+
+  function getEffectiveMapTheme() {
+    if (state.mapTheme === 'dark' || state.mapTheme === 'light') return state.mapTheme;
+    return state.theme === 'light' ? 'light' : 'dark';
+  }
+
+  function setDigitText(el, val) {
+    if (!el) return;
+    const next = String(val);
+    if (el.textContent === next) return;
+    el.textContent = next;
+    if (!state.reducedMotion) {
+      el.classList.remove('digit-swap');
+      void el.offsetWidth;
+      el.classList.add('digit-swap');
+    }
+  }
+
+  function applyTheme() {
+    const isLight = state.theme === 'light';
+    document.documentElement.dataset.theme = isLight ? 'light' : 'dark';
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', isLight ? '#F6F7FB' : '#05050A');
+
+    ['landThemeBtn', 'appThemeBtn', 'listThemeBtn'].forEach((id) => {
+      const btn = $(id);
+      if (!btn) return;
+      btn.innerHTML = isLight ? MOON_SVG : SUN_SVG;
+      const lbl = isLight ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro';
+      btn.setAttribute('aria-label', lbl);
+      btn.setAttribute('title', isLight ? 'Modo oscuro' : 'Modo claro');
+    });
+
+    if ($('themeDarkCard')) $('themeDarkCard').classList.toggle('active', !isLight);
+    if ($('themeLightCard')) $('themeLightCard').classList.toggle('active', isLight);
+
+    const effMap = getEffectiveMapTheme();
+    if ($('setMapAutoBtn')) $('setMapAutoBtn').classList.toggle('active', state.mapTheme === 'auto');
+    if ($('setMapDarkBtn')) $('setMapDarkBtn').classList.toggle('active', state.mapTheme === 'dark');
+    if ($('setMapLightBtn')) $('setMapLightBtn').classList.toggle('active', state.mapTheme === 'light');
+
+    if (map && lastMapTheme !== effMap && typeof applyEsriThemeTiles === 'function') {
+      if (mapTilesLayer) map.removeLayer(mapTilesLayer);
+      if (mapLabelsLayer) map.removeLayer(mapLabelsLayer);
+      const layers = applyEsriThemeTiles(map, effMap === 'dark');
+      mapTilesLayer = layers.baseLayer;
+      mapLabelsLayer = layers.refLayer;
+      lastMapTheme = effMap;
+    }
+    if (listingMiniMap && listingMiniLayers && typeof applyEsriThemeTiles === 'function') {
+      if (listingMiniLayers.baseLayer) listingMiniMap.removeLayer(listingMiniLayers.baseLayer);
+      if (listingMiniLayers.refLayer) listingMiniMap.removeLayer(listingMiniLayers.refLayer);
+      listingMiniLayers = applyEsriThemeTiles(listingMiniMap, effMap === 'dark');
+    }
+  }
 
   function svgFlag(cc) {
     return `<span class="svg-flag" aria-hidden="true">${SVG_FLAGS[cc] || SVG_FLAGS.PL}</span>`;
@@ -339,8 +400,8 @@
     try {
       localStorage.setItem('flateu_prefs', JSON.stringify({
         lang: state.lang, curr: state.curr, perPerson: state.perPerson,
-        areaUnit: state.areaUnit, mapTheme: state.mapTheme, reducedMotion: state.reducedMotion,
-        customApiBase: state.customApiBase
+        areaUnit: state.areaUnit, theme: state.theme, mapTheme: state.mapTheme,
+        reducedMotion: state.reducedMotion, customApiBase: state.customApiBase
       }));
       localStorage.setItem('flateu_favs', JSON.stringify([...state.favs]));
     } catch {}
@@ -553,16 +614,42 @@
       fNoCommTxt: 'noCommission', fNearMetroTxt: 'nearMetro', drawerResetFiltersBtn: 'resetFilters',
       optSortAsc: 'sortPriceAsc', optSortDesc: 'sortPriceDesc',
       optSortVal: 'sortBestValue', optSortArea: 'sortLargest', optSortMetro: 'sortNearestMetro',
-      vSplitBtn: 'viewSplit', vGridBtn: 'viewGrid', vMapBtn: 'viewMap',
       resultsCountLbl: 'resultsCount', liveScrapeTxt: 'liveRefresh',
       compareSelLbl: 'compare', openCompareBtn: 'compareSelected',
-      settingsHeading: 'settings', setLangLbl: 'language', setCurrLbl: 'currency',
+      setLangLbl: 'language', setCurrLbl: 'currency',
       exchangeInfoLbl: 'exchangeInfo', setPriceModeLbl: 'priceDisplay',
       setPerPersonBtn: 'perPerson', setEntireFlatBtn: 'entireFlat', setAreaUnitLbl: 'areaUnit',
       setMapThemeLbl: 'mapTheme', setMapDarkBtn: 'mapDark', setMapLightBtn: 'mapLight',
       setReducedMotionLbl: 'reducedMotion'
     };
     Object.entries(keyMap).forEach(([elId, key]) => { if ($(elId)) $(elId).textContent = t(key); });
+
+    const viewMap = { vSplitBtn: 'viewSplit', vGridBtn: 'viewGrid', vMapBtn: 'viewMap' };
+    Object.entries(viewMap).forEach(([elId, key]) => {
+      const btn = $(elId);
+      if (!btn) return;
+      const lblTxt = t(key);
+      const span = btn.querySelector('.seg-lbl');
+      if (span) span.textContent = lblTxt;
+      else btn.textContent = lblTxt;
+      btn.setAttribute('aria-label', lblTxt);
+      btn.setAttribute('title', lblTxt);
+    });
+
+    if ($('heroSub')) {
+      $('heroSub').textContent = tFallback(
+        'heroSub',
+        state.lang === 'en'
+          ? 'Compare local and mid-term rental portals across 80 cities in 32 countries.'
+          : 'Compara portales locales y de media estancia en 80 ciudades de 32 países.'
+      );
+    }
+
+    if ($('heroSearchBtn')) {
+      const sTxt = t('searchBtn');
+      $('heroSearchBtn').setAttribute('aria-label', sTxt);
+      $('heroSearchBtn').setAttribute('title', sTxt);
+    }
 
     const disclaimerText = tFallback(
       'comparatorDisclaimer',
@@ -594,11 +681,18 @@
     $('setEntireFlatBtn').classList.toggle('active', !state.perPerson);
     $('setM2Btn').classList.toggle('active', state.areaUnit === 'm2');
     $('setFt2Btn').classList.toggle('active', state.areaUnit === 'ft2');
+    if ($('setMapAutoBtn')) $('setMapAutoBtn').classList.toggle('active', state.mapTheme === 'auto');
     $('setMapDarkBtn').classList.toggle('active', state.mapTheme === 'dark');
     $('setMapLightBtn').classList.toggle('active', state.mapTheme === 'light');
 
+    applyTheme();
     updateTopbarButtons();
     updateSearchSummaries();
+    document.querySelectorAll('[data-quick-city]').forEach((btn) => {
+      const c = CITIES.find((x) => x.id === btn.getAttribute('data-quick-city'));
+      const sp = btn.querySelector('span:last-child');
+      if (c && sp) sp.textContent = getCityDisplayName(c);
+    });
     renderCityPopover();
     renderDatePopover();
     renderGuestsPopover();
@@ -687,6 +781,10 @@
     $('cspDatesBtn').textContent = `${rangeTxt} · ${flexLabel}`;
     $('cspGuestsBtn').textContent = `${t(typeKey)} · ${state.people}p`;
     $('cspBudgetBtn').textContent = bTxt;
+
+    if ($('mobileSearchTrigger')) {
+      $('mobileSearchTrigger').innerHTML = `${svgFlag(city ? city.cc : 'PL')}<span class="mst-city">${escapeHtml(getCityDisplayName(city))}</span><span class="mst-meta num">${escapeHtml(rangeTxt)}</span>`;
+    }
   }
 
   // ==================== POPOVERS ====================
@@ -797,7 +895,7 @@
         <span>${tp.label}</span>
       </button>
     `).join('');
-    $('peopleStepperVal').textContent = String(state.people);
+    setDigitText($('peopleStepperVal'), state.people);
     $('splitToggleCheck').checked = state.perPerson;
     renderRoomsGroupHTML('guestsRoomsGroup');
     if ($('gNoCommBtn')) $('gNoCommBtn').classList.toggle('active', state.filterNoComm);
@@ -973,17 +1071,19 @@
     const cosY = Math.cos(rotY);
     const sinY = Math.sin(rotY);
 
+    const isLight = state.theme === 'light';
+
     // Subtle atmosphere rim
     const rimGrad = ctx.createRadialGradient(cx, cy, radius * 0.72, cx, cy, radius * 1.12);
     rimGrad.addColorStop(0, 'rgba(94, 98, 240, 0.0)');
-    rimGrad.addColorStop(0.76, 'rgba(143, 146, 255, 0.11)');
+    rimGrad.addColorStop(0.76, isLight ? 'rgba(94, 98, 240, 0.14)' : 'rgba(143, 146, 255, 0.11)');
     rimGrad.addColorStop(1, 'rgba(94, 98, 240, 0.0)');
     ctx.fillStyle = rimGrad;
     ctx.beginPath();
     ctx.arc(cx, cy, radius * 1.12, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(143, 146, 255, 0.16)';
+    ctx.strokeStyle = isLight ? 'rgba(79, 70, 229, 0.22)' : 'rgba(143, 146, 255, 0.16)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -1015,9 +1115,14 @@
       const d = projected[i];
       const depth = (d.z + 1) * 0.5; // 0 back -> 1 front
       const shimmer = 0.5 + 0.5 * Math.sin(elapsedSec * 2.2 + d.phase);
-      const alpha = 0.09 + Math.pow(depth, 1.55) * (0.64 + shimmer * 0.28);
+      const alpha = isLight
+        ? 0.14 + Math.pow(depth, 1.45) * (0.62 + shimmer * 0.22)
+        : 0.09 + Math.pow(depth, 1.55) * (0.64 + shimmer * 0.28);
       const size = (0.95 + Math.pow(depth, 1.35) * 1.65) * (0.92 + shimmer * 0.18);
-      ctx.fillStyle = `rgba(${d.rgb[0]},${d.rgb[1]},${d.rgb[2]},${alpha.toFixed(3)})`;
+      const dotRgb = isLight
+        ? (d.rgb[0] === 94 ? [79, 70, 229] : (d.rgb[0] === 116 ? [94, 98, 240] : [99, 102, 241]))
+        : d.rgb;
+      ctx.fillStyle = `rgba(${dotRgb[0]},${dotRgb[1]},${dotRgb[2]},${alpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(d.sx, d.sy, size, 0, Math.PI * 2);
       ctx.fill();
@@ -1031,13 +1136,17 @@
       const depth = Math.max(0, (pr.z + 0.15) / 1.15);
       const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 3.1 + b.phase);
       const ringR = 4 + pulse * 8.5;
-      ctx.strokeStyle = `rgba(143, 146, 255, ${(depth * (0.62 - pulse * 0.36)).toFixed(3)})`;
+      ctx.strokeStyle = isLight
+        ? `rgba(79, 70, 229, ${(depth * (0.68 - pulse * 0.36)).toFixed(3)})`
+        : `rgba(143, 146, 255, ${(depth * (0.62 - pulse * 0.36)).toFixed(3)})`;
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.arc(pr.sx, pr.sy, ringR, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = `rgba(238, 242, 255, ${(0.5 + depth * 0.5).toFixed(3)})`;
+      ctx.fillStyle = isLight
+        ? `rgba(49, 46, 129, ${(0.6 + depth * 0.4).toFixed(3)})`
+        : `rgba(238, 242, 255, ${(0.5 + depth * 0.5).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(pr.sx, pr.sy, 2.2 + depth * 1.1, 0, Math.PI * 2);
       ctx.fill();
@@ -1339,7 +1448,8 @@
     const mapEl = $('map');
     if (!mapEl || typeof L === 'undefined') return;
     const city = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
-    const isDark = state.mapTheme === 'dark';
+    const effMapTheme = getEffectiveMapTheme();
+    const isDark = effMapTheme === 'dark';
 
     if (!map) {
       map = L.map('map', { zoomControl: false }).setView([city.lat, city.lng], 12);
@@ -1347,17 +1457,17 @@
       const layers = applyEsriThemeTiles(map, isDark);
       mapTilesLayer = layers.baseLayer;
       mapLabelsLayer = layers.refLayer;
-      lastMapTheme = state.mapTheme;
+      lastMapTheme = effMapTheme;
       lastMapCityId = city.id;
     }
 
-    if (lastMapTheme !== state.mapTheme) {
+    if (lastMapTheme !== effMapTheme) {
       if (mapTilesLayer) map.removeLayer(mapTilesLayer);
       if (mapLabelsLayer) map.removeLayer(mapLabelsLayer);
       const layers = applyEsriThemeTiles(map, isDark);
       mapTilesLayer = layers.baseLayer;
       mapLabelsLayer = layers.refLayer;
-      lastMapTheme = state.mapTheme;
+      lastMapTheme = effMapTheme;
     }
 
     if (lastMapCityId !== city.id) {
@@ -1449,7 +1559,7 @@
     const partnerStrip = $('partnerLinksStrip');
 
     if (showPortalList) {
-      $('resultsCountVal').textContent = String(state.partnerLinks.length);
+      setDigitText($('resultsCountVal'), state.partnerLinks.length);
       if ($('resultsCountLbl')) $('resultsCountLbl').textContent = 'portales';
       if (partnerStrip) {
         partnerStrip.classList.add('hidden');
@@ -1490,6 +1600,8 @@
       if ($('openServerSettingsBtn')) {
         $('openServerSettingsBtn').onclick = () => {
           if ($('appSettingsBtn')) $('appSettingsBtn').click();
+          const srvTab = document.querySelector('[data-settings-tab="server"]');
+          if (srvTab) srvTab.click();
         };
       }
       if ($('copyPortalLinksBtn')) {
@@ -1518,7 +1630,7 @@
         };
       }
     } else {
-      $('resultsCountVal').textContent = String(list.length);
+      setDigitText($('resultsCountVal'), list.length);
       if ($('resultsCountLbl')) $('resultsCountLbl').textContent = t('resultsCount');
 
       if (partnerStrip) {
@@ -1734,11 +1846,11 @@
     `;
 
     setTimeout(() => {
-      if (listingMiniMap) { listingMiniMap.remove(); listingMiniMap = null; }
+      if (listingMiniMap) { listingMiniMap.remove(); listingMiniMap = null; listingMiniLayers = null; }
       const el = $('listingMiniMap');
       if (el && typeof L !== 'undefined') {
         listingMiniMap = L.map(el, { zoomControl: true, scrollWheelZoom: false }).setView([apt.lat, apt.lng], 15);
-        applyEsriThemeTiles(listingMiniMap, state.mapTheme === 'dark');
+        listingMiniLayers = applyEsriThemeTiles(listingMiniMap, getEffectiveMapTheme() === 'dark');
         const pinIcon = L.divIcon({
           className: '',
           html: `<div class="price-pin active">${fmtMoneyFromPln(effPln)}</div>`,
@@ -2008,6 +2120,19 @@
     $('cspDatesBtn').onclick = () => { backToLanding(); setOpenPopover('date'); };
     $('cspGuestsBtn').onclick = () => { backToLanding(); setOpenPopover('guests'); };
     $('cspBudgetBtn').onclick = () => { backToLanding(); setOpenPopover('budget'); };
+    if ($('mobileSearchTrigger')) {
+      $('mobileSearchTrigger').onclick = () => { backToLanding(); setOpenPopover('city'); $('citySearchInput').focus(); };
+    }
+
+    ['landThemeBtn', 'appThemeBtn', 'listThemeBtn'].forEach((id) => {
+      if ($(id)) {
+        $(id).onclick = () => {
+          state.theme = state.theme === 'light' ? 'dark' : 'light';
+          persistPrefs();
+          applyTheme();
+        };
+      }
+    });
 
     ['landLangBtn', 'appLangBtn', 'listLangBtn'].forEach((id) => {
       $(id).onclick = (e) => { e.stopPropagation(); showLangMenu($(id)); };
@@ -2309,8 +2434,57 @@
       };
     }
 
+    const SETTINGS_TITLES = {
+      appearance: 'Apariencia',
+      region: 'Idioma y región',
+      search: 'Preferencias',
+      server: 'Servidor en vivo',
+      apis: 'APIs oficiales',
+      about: 'Acerca de'
+    };
+
+    const setSettingsTab = (tabId) => {
+      activeSettingsTab = SETTINGS_TITLES[tabId] ? tabId : 'appearance';
+      const searchEl = $('settingsSearchInput');
+      if (searchEl && searchEl.value) searchEl.value = '';
+      document.querySelectorAll('.settings-nav-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-settings-tab') === activeSettingsTab);
+      });
+      document.querySelectorAll('.settings-section-pane').forEach((pane) => {
+        pane.classList.remove('search-visible');
+        pane.classList.toggle('active', pane.getAttribute('data-settings-pane') === activeSettingsTab);
+        pane.querySelectorAll('.settings-card').forEach((card) => card.classList.remove('hidden'));
+      });
+      if ($('settingsHeading')) $('settingsHeading').textContent = SETTINGS_TITLES[activeSettingsTab];
+    };
+
+    document.querySelectorAll('[data-settings-tab]').forEach((btn) => {
+      btn.onclick = () => setSettingsTab(btn.getAttribute('data-settings-tab'));
+    });
+
+    if ($('settingsSearchInput')) {
+      $('settingsSearchInput').oninput = (e) => {
+        const q = normText(e.target.value);
+        if (!q) { setSettingsTab(activeSettingsTab); return; }
+        document.querySelectorAll('.settings-nav-btn').forEach((btn) => btn.classList.remove('active'));
+        document.querySelectorAll('.settings-section-pane').forEach((pane) => {
+          pane.classList.remove('active');
+          let anyMatch = false;
+          pane.querySelectorAll('.settings-card').forEach((card) => {
+            const hay = normText(`${card.getAttribute('data-search-terms') || ''} ${card.textContent || ''}`);
+            const matched = hay.includes(q);
+            card.classList.toggle('hidden', !matched);
+            if (matched) anyMatch = true;
+          });
+          pane.classList.toggle('search-visible', anyMatch);
+        });
+        if ($('settingsHeading')) $('settingsHeading').textContent = 'Resultados de búsqueda';
+      };
+    }
+
     ['landSettingsBtn', 'appSettingsBtn', 'listSettingsBtn'].forEach((id) => {
       $(id).onclick = () => {
+        setSettingsTab(activeSettingsTab);
         $('settingsDrawer').classList.remove('hidden');
         refreshPartnerKeysStatus();
       };
@@ -2354,12 +2528,22 @@
     $('lightboxModal').onclick = (e) => { if (e.target === $('lightboxModal')) $('lightboxModal').classList.add('hidden'); };
     $('compareModal').onclick = (e) => { if (e.target === $('compareModal')) $('compareModal').classList.add('hidden'); };
 
+    if ($('themeDarkCard')) {
+      $('themeDarkCard').onclick = () => { state.theme = 'dark'; persistPrefs(); applyTheme(); };
+    }
+    if ($('themeLightCard')) {
+      $('themeLightCard').onclick = () => { state.theme = 'light'; persistPrefs(); applyTheme(); };
+    }
+
     $('setLangSelect').onchange = (e) => { state.lang = e.target.value; persistPrefs(); applyTranslations(); };
     $('setCurrSelect').onchange = (e) => { state.curr = e.target.value; persistPrefs(); applyTranslations(); };
     $('setPerPersonBtn').onclick = () => { state.perPerson = true; persistPrefs(); applyTranslations(); };
     $('setEntireFlatBtn').onclick = () => { state.perPerson = false; persistPrefs(); applyTranslations(); };
     $('setM2Btn').onclick = () => { state.areaUnit = 'm2'; persistPrefs(); applyTranslations(); };
     $('setFt2Btn').onclick = () => { state.areaUnit = 'ft2'; persistPrefs(); applyTranslations(); };
+    if ($('setMapAutoBtn')) {
+      $('setMapAutoBtn').onclick = () => { state.mapTheme = 'auto'; persistPrefs(); applyTranslations(); };
+    }
     $('setMapDarkBtn').onclick = () => { state.mapTheme = 'dark'; persistPrefs(); applyTranslations(); };
     $('setMapLightBtn').onclick = () => { state.mapTheme = 'light'; persistPrefs(); applyTranslations(); };
     $('setReducedMotionCheck').onchange = (e) => { state.reducedMotion = e.target.checked; persistPrefs(); applyTranslations(); };
@@ -2388,7 +2572,68 @@
     });
   }
 
+  function initLandingExtras() {
+    const qcRow = $('quickCitiesRow');
+    if (qcRow) {
+      const popularIds = ['warsaw', 'madrid', 'barcelona', 'milan', 'lisbon', 'berlin'];
+      const picked = popularIds.map((id) => CITIES.find((c) => c.id === id)).filter(Boolean);
+      qcRow.innerHTML = picked.map((c) => (
+        `<button type="button" class="quick-city-pill" data-quick-city="${escapeHtml(c.id)}">${svgFlag(c.cc)}<span>${escapeHtml(getCityDisplayName(c))}</span></button>`
+      )).join('');
+      qcRow.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-quick-city]');
+        if (!btn) return;
+        const nextCityId = btn.getAttribute('data-quick-city');
+        if (nextCityId !== state.cityId) {
+          state.partnerLinks = [];
+          state.filterPlatforms.clear();
+        }
+        state.cityId = nextCityId;
+        state.cityQuery = '';
+        updateSearchSummaries();
+        renderCityPopover();
+        enterExplorer(true, true);
+      });
+    }
+
+    const marquee = $('portalMarqueeTrack');
+    if (marquee) {
+      const portals = [
+        'Idealista', 'Otodom', 'HousingAnywhere', 'Spotahome',
+        'Immobiliare.it', 'WG-Gesucht', 'Leboncoin', 'Uniplaces',
+        'Flatio', 'Sreality', 'Pararius', 'Willhaben'
+      ];
+      const items = [...portals, ...portals];
+      marquee.innerHTML = items.map((name) => (
+        `<span class="portal-marquee-item" title="${escapeHtml(name)}">${getPortalLogoSVG(name)}</span>`
+      )).join('');
+    }
+
+    const landing = $('landingView');
+    if (landing && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+      let rafPending = false;
+      let lastX = 50;
+      let lastY = 38;
+      landing.addEventListener('pointermove', (e) => {
+        if (state.reducedMotion) return;
+        const rect = landing.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        lastX = ((e.clientX - rect.left) / rect.width) * 100;
+        lastY = ((e.clientY - rect.top) / rect.height) * 100;
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(() => {
+          landing.style.setProperty('--mx', `${lastX.toFixed(1)}%`);
+          landing.style.setProperty('--my', `${lastY.toFixed(1)}%`);
+          rafPending = false;
+        });
+      }, { passive: true });
+    }
+  }
+
   populateSettingsLangSelect();
+  initLandingExtras();
   bindEvents();
+  applyTheme();
   applyTranslations();
 })();

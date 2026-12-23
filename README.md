@@ -31,7 +31,15 @@ Kit completo de logotipos **vectorizados en SVG** listos para web, favicon, READ
 
 Disponible directamente en **https://pabloburgos.github.io/flatpulse/** (compilada desde `docs/`). En modo estático genera enlaces directos prefiltrados por ciudad, presupuesto y habitaciones hacia los portales europeos y locales de cada ciudad, con mapa interactivo y líneas de metro.
 
-### 2. Servidor local con búsqueda en tiempo real (sin `pip install`)
+### 2. Servidor en vivo en la nube (gratis, sin límite mensual de búsquedas)
+
+GitHub Pages solo sirve archivos estáticos. Para activar búsquedas en tiempo real y traducción dual desde la web pública, despliega `server.py` (sin dependencias `pip`, usa solo librería estándar de Python 3.12) y pega su URL en **Ajustes → Servidor en vivo**:
+
+- **Oracle Cloud Always Free** (recomendado 24/7, sin límite mensual de peticiones): despliega el `Dockerfile` incluido en una VM Always Free (requiere tarjeta solo para verificación).
+- **Hugging Face Spaces (Docker)**: tier gratuito sin tarjeta usando el `Dockerfile`.
+- **Render Free**: despliegue rápido con un clic usando `render.yaml` (`healthCheckPath: /api/health`; se suspende tras 15 min sin tráfico y despierta en ~30–50 s).
+
+### 3. Servidor local con búsqueda en tiempo real (sin `pip install`)
 
 Solo necesitas **Python 3.10+**:
 
@@ -53,15 +61,16 @@ Esto regenera `flatpulse-app/data/cities.json`, `flatpulse-app/locales/*.json`, 
 
 ## APIs oficiales opcionales (Idealista, etc.)
 
-Idealista protege sus páginas públicas con DataDome (`HTTP 403`). En modo local puedes activar su API oficial desde **Ajustes → APIs oficiales (opcional)** usando tus claves gratuitas de `developers.idealista.com`. Las claves se guardan únicamente en local en `flatpulse-app/data/partner_keys.json` (incluido en `.gitignore`).
+Idealista protege sus páginas públicas con DataDome (`HTTP 403`). Cuando conectas un servidor local o en la nube puedes activar su API oficial desde **Ajustes → APIs oficiales** usando tus claves gratuitas de `developers.idealista.com`. Las claves se guardan únicamente en el servidor en `flatpulse-app/data/partner_keys.json` (incluido en `.gitignore`).
 
 ## Estructura principal
 
 - `docs/` — Publicación estática de FlatEU para GitHub Pages (`.nojekyll`, HTML, CSS, JS, datos y SVGs).
+- `Dockerfile`, `render.yaml` — Configuración lista para desplegar `server.py` en la nube.
 - `flatpulse-app/assets/brand/` — Kit vectorizado de marca FlatEU (isotipo, lockups claro/oscuro/mono, favicon, OpenGraph).
-- `flatpulse-app/index.html`, `styles.css`, `app.js` — Interfaz web minimalista OLED Dark (Landing, Explorador con mapa y metro, Ficha de anuncio con descripción traducida + original).
+- `flatpulse-app/index.html`, `styles.css`, `app.js` — Interfaz minimalista sin bordes con modo **Oscuro/Claro**, ventana de ajustes centrada estilo pMusic, mapa y globo 3D adaptativos y vista móvil compacta con iconos.
 - `flatpulse-app/logos.js` — 53 logotipos SVG monocromo transparentes de portales europeos y locales.
-- `flatpulse-app/server.py` — Servidor local HTTP/API (`/api/search`, `/api/listing_detail`, `/api/translate`, `/api/config`, `/api/health`).
+- `flatpulse-app/server.py` — Servidor HTTP/API (`/api/search`, `/api/listing_detail`, `/api/translate`, `/api/config`, `/api/health`).
 - `flatpulse-app/europe_providers.py` — Conectores paneuropeos (HousingAnywhere, Pepe Housing, Flatio, Spotahome, Uniplaces, Pisos.com, Fotocasa, Flatfox, hook API Idealista), caché TTL de 2 niveles, rate limiter y circuit breaker.
 - `flatpulse-app/national_providers.py` — 15 conectores nacionales (Bien'ici, Imovirtual, Casa Sapo, Willhaben, Rightmove, Immoweb, Bezrealitky, Immowelt, Kleinanzeigen, Tecnocasa, Alberlet.hu, etc.).
 - `flatpulse-app/cache_db.py` — Caché indexada SQLite WAL + Stale-While-Revalidate + caché de detalles + almacén local de claves.
