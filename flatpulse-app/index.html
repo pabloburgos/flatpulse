@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FlatEU</title>
-  <meta name="description" content="FlatEU — Comparador paneuropeo de pisos para Erasmus en 194 ciudades y 38 países.">
+  <meta name="description" content="FlatEU — Comparador paneuropeo de pisos para Erasmus en 545 ciudades y 48 países.">
   <meta name="theme-color" content="#000000">
   <meta property="og:title" content="FlatEU — Comparador paneuropeo de pisos para Erasmus">
-  <meta property="og:description" content="Compara pisos en 194 ciudades de 38 países europeos desde portales locales y de media estancia.">
+  <meta property="og:description" content="Compara pisos en 545 ciudades de 48 países europeos desde portales locales y de media estancia.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="./assets/brand/og-card.svg">
   <meta name="twitter:card" content="summary_large_image">
@@ -298,22 +298,22 @@
         <div class="map-overlay-ctrls" role="toolbar" aria-label="Capas de transporte">
           <button type="button" class="transit-pill active" id="trMetroBtn" data-transit-mode="metro" aria-pressed="true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="16" rx="3"/><path d="M4 11h16"/><path d="M8 19l-2 3"/><path d="M16 19l2 3"/><circle cx="8.5" cy="15" r="1"/><circle cx="15.5" cy="15" r="1"/></svg>
-            <span>Metro</span>
+            <span class="tr-mode-lbl">Metro</span>
             <span class="tr-count num" id="trMetroCount"></span>
           </button>
           <button type="button" class="transit-pill" id="trRailBtn" data-transit-mode="rail" aria-pressed="false">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="16" rx="4"/><path d="M5 10h14"/><path d="M9 18l-2 4"/><path d="M15 18l2 4"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/></svg>
-            <span>Cercanías</span>
+            <span class="tr-mode-lbl">Cercanías</span>
             <span class="tr-count num" id="trRailCount"></span>
           </button>
           <button type="button" class="transit-pill" id="trTramBtn" data-transit-mode="tram" aria-pressed="false">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v3"/><path d="M8 2h8"/><rect x="5" y="5" width="14" height="13" rx="3"/><path d="M5 11h14"/><path d="M9 18l-2 3"/><path d="M15 18l2 3"/></svg>
-            <span>Tranvía</span>
+            <span class="tr-mode-lbl">Tranvía</span>
             <span class="tr-count num" id="trTramCount"></span>
           </button>
           <button type="button" class="transit-pill" id="trBusBtn" data-transit-mode="bus" aria-pressed="false">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 11h18"/><path d="M7 18v2"/><path d="M17 18v2"/><circle cx="7.5" cy="14.5" r="1"/><circle cx="16.5" cy="14.5" r="1"/></svg>
-            <span>Bus</span>
+            <span class="tr-mode-lbl">Bus</span>
             <span class="tr-count num" id="trBusCount"></span>
           </button>
           <button type="button" class="transit-pill active" id="trStopsBtn" aria-pressed="true" title="Mostrar u ocultar paradas">
@@ -702,8 +702,8 @@
                 </div>
               </div>
               <div class="about-metrics num">
-                <div><strong>194</strong><span>ciudades</span></div>
-                <div><strong>38</strong><span>países</span></div>
+                <div><strong>545+</strong><span>ciudades</span></div>
+                <div><strong>48</strong><span>países</span></div>
                 <div><strong>58</strong><span>portales</span></div>
               </div>
             </div>
@@ -726,6 +726,7 @@
   <script src="./logos.js"></script>
   <script src="./map-style.js"></script>
   <script src="./transit.js"></script>
+  <script src="./vehicles3d.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

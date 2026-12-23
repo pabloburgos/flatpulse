@@ -1476,13 +1476,99 @@ CITIES = [
     ,{"id": "lviv", "cc": "UA", "flag": "🇺🇦", "lat": 49.8397, "lng": 24.0297, "active": True, "flatCount": 0, "avgPriceEur": 250, "portals": ["HousingAnywhere", "Spotahome", "Uniplaces", "Flatio", "Erasmusu", "OLX UA"], "en": "Lviv", "native": "Львів (Lviv)", "names": {"es": "Leópolis", "en": "Lviv", "pl": "Lviv", "fr": "Lviv", "de": "Lviv", "it": "Lviv", "pt": "Leópolis", "nl": "Lviv"}, "aliases": ["Lvov", "Ucrania", "Ukraine"]}
 ]
 
-# Attach real multi-portal deep-link configuration from europe_providers.py (static GitHub Pages support)
+# Attach all additional pan-European cities & real portal deep-links from europe_providers.py
+_FLAGS = {
+    "ES": "🇪🇸", "IT": "🇮🇹", "FR": "🇫🇷", "DE": "🇩🇪", "GB": "🇬🇧", "PT": "🇵🇹", "PL": "🇵🇱",
+    "NL": "🇳🇱", "BE": "🇧🇪", "AT": "🇦🇹", "CH": "🇨🇭", "CZ": "🇨🇿", "SK": "🇸🇰", "HU": "🇭🇺",
+    "RO": "🇷🇴", "BG": "🇧🇬", "GR": "🇬🇷", "HR": "🇭🇷", "SI": "🇸🇮", "SE": "🇸🇪", "NO": "🇳🇴",
+    "DK": "🇩🇰", "FI": "🇫🇮", "IS": "🇮🇸", "EE": "🇪🇪", "LV": "🇱🇻", "LT": "🇱🇹", "IE": "🇮🇪",
+    "RS": "🇷🇸", "BA": "🇧🇦", "MK": "🇲🇰", "AL": "🇦🇱", "ME": "🇲🇪", "XK": "🇽🇰", "MD": "🇲🇩",
+    "UA": "🇺🇦", "GE": "🇬🇪", "AM": "🇦🇲", "TR": "🇹🇷", "CY": "🇨🇾", "AD": "🇦🇩", "MC": "🇲🇨",
+    "SM": "🇸🇲", "LI": "🇱🇮", "GI": "🇬🇮", "FO": "🇫🇴", "LU": "🇱🇺", "MT": "🇲🇹",
+}
+_AVG_PRICE_BY_CC = {
+    "CH": 860, "NO": 640, "LU": 950, "IE": 670, "GB": 620, "NL": 590, "DK": 560, "IS": 700,
+    "SE": 510, "FI": 490, "AT": 470, "DE": 460, "FR": 440, "BE": 460, "MC": 1400, "LI": 900,
+    "AD": 540, "GI": 780, "FO": 590, "MT": 520, "CY": 430, "IT": 390, "ES": 320, "SM": 410,
+    "PT": 330, "SI": 330, "HR": 330, "CZ": 310, "SK": 300, "PL": 285, "EE": 310, "LV": 280,
+    "LT": 290, "HU": 275, "GR": 290, "RO": 270, "BG": 250, "RS": 280, "BA": 250, "ME": 290,
+    "MK": 235, "AL": 255, "XK": 240, "MD": 240, "UA": 250, "GE": 290, "AM": 300, "TR": 270,
+}
+_SPECIAL_NAMES_ES = {
+    "a-coruna": "A Coruña", "leon": "León", "gijon": "Gijón", "logrono": "Logroño",
+    "castellon": "Castellón de la Plana", "avila": "Ávila", "caceres": "Cáceres", "jaen": "Jaén",
+    "almeria": "Almería", "alcala-de-henares": "Alcalá de Henares", "leganes": "Leganés",
+    "the-hague": "La Haya", "bruges": "Brujas", "lucerne": "Lucerna", "gottingen": "Gotinga",
+    "wurzburg": "Wurzburgo", "augsburg": "Augsburgo", "lubeck": "Lübeck", "osnabruck": "Osnabrück",
+    "saarbrucken": "Sarrebruck", "regensburg": "Ratisbona", "mainz": "Maguncia", "clermont-ferrand": "Clermont-Ferrand",
+    "orleans": "Orléans", "besancon": "Besançon", "saint-etienne": "Saint-Étienne", "chambery": "Chambéry",
+    "nimes": "Nîmes", "reggio-calabria": "Regio de Calabria", "laquila": "L'Aquila", "setubal": "Setúbal",
+    "guimaraes": "Guimarães", "covilha": "Covilhã", "braganca": "Bragança", "santarem": "Santarém",
+    "portimao": "Portimão", "rzeszow": "Rzeszów", "zielona-gora": "Zielona Góra", "czestochowa": "Częstochowa",
+    "bielsko-biala": "Bielsko-Biała", "slupsk": "Słupsk", "ceske-budejovice": "České Budějovice",
+    "hradec-kralove": "Hradec Králové", "zlin": "Zlín", "zilina": "Žilina", "banska-bystrica": "Banská Bystrica",
+    "presov": "Prešov", "gyor": "Győr", "veszprem": "Veszprém", "godollo": "Gödöllő",
+    "constanta": "Constanza", "galati": "Galați", "ploiesti": "Ploiești", "targu-mures": "Târgu Mureș",
+    "malmo": "Malmö", "linkoping": "Linköping", "umea": "Umeå", "orebro": "Örebro", "vaxjo": "Växjö",
+    "jonkoping": "Jönköping", "lulea": "Luleå", "tromso": "Tromsø", "bodo": "Bodø", "as-norway": "Ås",
+    "jyvaskyla": "Jyväskylä", "parnu": "Pärnu", "liepaja": "Liepāja", "klaipeda": "Klaipėda",
+    "siauliai": "Šiauliai", "panevezys": "Panevėžys", "nis": "Niš", "ohrid": "Ohrid", "stip": "Štip",
+    "durres": "Durrës", "shkoder": "Shkodër", "vlore": "Vlorë", "niksic": "Nikšić", "chisinau": "Chisináu",
+    "eskisehir": "Eskişehir", "canakkale": "Çanakkale", "torshavn": "Tórshavn", "louvain-la-neuve": "Lovaina la Nueva",
+    "neuchatel": "Neuchâtel", "st-polten": "Sankt Pölten", "paphos": "Pafos", "larnaca": "Lárnaca",
+    "famagusta": "Famagusta", "tbilisi": "Tiflis", "yerevan": "Ereván", "kharkiv": "Járkov", "odesa": "Odesa",
+}
+_SPECIAL_ALIASES = {
+    "burgos": ["Castilla y León", "UBU", "Universidad de Burgos", "España", "Spain"],
+    "the-hague": ["Den Haag", "'s-Gravenhage", "Netherlands", "Holanda"],
+    "bruges": ["Brugge", "Belgium", "Bélgica"],
+    "lucerne": ["Luzern", "Switzerland", "Suiza"],
+    "a-coruna": ["La Coruña", "Coruña", "Galicia"],
+    "vitoria": ["Vitoria", "Gasteiz", "País Vasco", "Euskadi"],
+    "castellon": ["Castelló", "Castellón", "Comunidad Valenciana"],
+    "las-palmas": ["Gran Canaria", "Canarias", "ULPGC"],
+    "alcala-de-henares": ["Alcalá", "UAH", "Madrid"],
+    "st-gallen": ["Sankt Gallen"],
+    "st-andrews": ["Saint Andrews", "Scotland"],
+}
+
 try:
     import sys as _sys
     _app_dir = os.path.dirname(os.path.abspath(__file__))
     if _app_dir not in _sys.path:
         _sys.path.insert(0, _app_dir)
     from europe_providers import EUROPE_CITY_SLUGS as _EU_CITY_SLUGS
+
+    _existing_ids = {c["id"] for c in CITIES}
+    for _cid, _info in _EU_CITY_SLUGS.items():
+        if _cid in _existing_ids:
+            continue
+        _cc = _info.get("cc", "EU")
+        _en_name = _info.get("name", _cid.replace("-", " ").title())
+        _es_name = _SPECIAL_NAMES_ES.get(_cid, _en_name)
+        _local_names = [n for n, _ in _info.get("local_links", [])]
+        _portals = list(dict.fromkeys(EU_CORE + _local_names))
+        _aliases = list(dict.fromkeys([_info.get("country", "").replace("-", " ")] + _SPECIAL_ALIASES.get(_cid, [])))
+        CITIES.append({
+            "id": _cid,
+            "cc": _cc,
+            "flag": _FLAGS.get(_cc, "🇪🇺"),
+            "lat": _info["lat"],
+            "lng": _info["lng"],
+            "active": True,
+            "flatCount": 0,
+            "avgPriceEur": _AVG_PRICE_BY_CC.get(_cc, 350),
+            "portals": _portals,
+            "en": _en_name,
+            "native": _es_name if _cc == "ES" else _en_name,
+            "names": {
+                "es": _es_name, "en": _en_name, "pl": _en_name, "fr": _en_name,
+                "de": _en_name, "it": _en_name, "pt": _es_name if _cc in ("ES", "PT") else _en_name, "nl": _en_name,
+            },
+            "aliases": [a for a in _aliases if a],
+        })
+        _existing_ids.add(_cid)
+
     for _city in CITIES:
         _info = _EU_CITY_SLUGS.get(_city["id"])
         if _info:

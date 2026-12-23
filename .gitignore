@@ -6,6 +6,7 @@ flatpulse-app/data/search_cache.json
 flatpulse-app/data/translation_cache.json
 flatpulse-app/data/partner_keys.json
 flatpulse-app/data/warsaw_flats.json
+flatpulse-app/data/transit_cache/
 flatpulse_deploy.zip
 .env
 .vscode/

@@ -247,6 +247,9 @@
     viewMode: 'split',
     streetQuery: '',
     activeTransitLineKey: null,
+    selectedTransitLines: new Set(),
+    itineraryLineKey: null,
+    transitLineSearch: '',
     walkRadiusOrigin: null,
     mapBounds: null,
     mapZoom: 12,
@@ -274,7 +277,10 @@
   let lastTransitCityId = null;
   let isProgrammaticMapMove = false;
   let mapMoveTimer = null;
-  let busViewportTimer = null;
+  let cityGeoTimer = null;
+  let cityGeoAbort = null;
+  let liveCityResults = [];
+  let lastCityGeoQuery = '';
   let lastMapCityId = null;
   let lastMapTheme = null;
   let lastMapLang = null;
@@ -847,26 +853,86 @@
   }
 
   function renderCityPopover() {
-    const qNorm = normText(state.cityQuery);
+    const rawQ = String(state.cityQuery || '').trim();
+    const qNorm = normText(rawQ);
     let matched;
     if (!qNorm) {
-      const defaults = ['warsaw', 'madrid', 'barcelona', 'milan', 'lisbon', 'berlin', 'paris', 'prague', 'amsterdam'];
+      const defaults = ['warsaw', 'madrid', 'barcelona', 'burgos', 'milan', 'lisbon', 'berlin', 'paris', 'prague'];
       const orderedIds = Array.from(new Set([...(state.recentCities || []), ...defaults]));
       matched = orderedIds.map((id) => CITIES.find((c) => c.id === id)).filter(Boolean).slice(0, 9);
       if (matched.length < 9) matched = CITIES.slice(0, 9);
+      liveCityResults = [];
+      lastCityGeoQuery = '';
     } else {
       matched = CITIES.filter((c) => cityMatchesQuery(c, qNorm)).slice(0, 12);
     }
 
-    $('cityResultsList').innerHTML = matched.length ? matched.map((c) => `
-      <button type="button" class="city-row ${c.id === state.cityId ? 'selected' : ''}" data-city-id="${c.id}" title="${escapeHtml(c.native)}">
+    const existingIds = new Set(matched.map((c) => c.id));
+    const extras = qNorm && liveCityResults.length
+      ? liveCityResults.filter((c) => !existingIds.has(c.id))
+      : [];
+
+    const combined = matched.concat(extras);
+    $('cityResultsList').innerHTML = combined.length ? combined.map((c) => `
+      <button type="button" class="city-row ${c.id === state.cityId ? 'selected' : ''}" data-city-id="${escapeHtml(c.id)}" ${c._liveGeo ? 'data-live-geo="1"' : ''} title="${escapeHtml(c.native || c.en)}">
         <span class="city-row-left">
           ${svgFlag(c.cc)}
           <span class="city-primary">${escapeHtml(getCityDisplayName(c))}</span>
+          ${c._liveGeo ? '<span class="city-live-badge">OSM</span>' : ''}
         </span>
         <span class="city-cc-tag">${escapeHtml(c.cc)}</span>
       </button>
     `).join('') : `<div style="padding:10px;color:var(--text-muted);font-size:0.82rem;grid-column:1/-1;">${t('noResults')}</div>`;
+
+    // Live Europe-wide geocoder fallback (Photon / OpenStreetMap) for any town/city
+    if (qNorm.length >= 3 && matched.length < 5 && lastCityGeoQuery !== qNorm) {
+      clearTimeout(cityGeoTimer);
+      cityGeoTimer = setTimeout(() => {
+        if (cityGeoAbort) { try { cityGeoAbort.abort(); } catch {} }
+        cityGeoAbort = new AbortController();
+        lastCityGeoQuery = qNorm;
+        const lang = ['de', 'en', 'fr'].includes(state.lang) ? state.lang : 'en';
+        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(rawQ)}&bbox=-25,34,45,72&limit=6&lang=${lang}`;
+        fetch(url, { signal: cityGeoAbort.signal })
+          .then((r) => r.ok ? r.json() : null)
+          .then((data) => {
+            if (normText(state.cityQuery) !== qNorm || !data || !Array.isArray(data.features)) return;
+            const seen = new Set(CITIES.map((x) => x.id));
+            const out = [];
+            data.features.forEach((f) => {
+              const p = f.properties || {};
+              const coords = (f.geometry && f.geometry.coordinates) || [];
+              if (coords.length < 2) return;
+              const type = String(p.osm_value || p.type || '').toLowerCase();
+              if (!['city', 'town', 'village', 'municipality', 'borough', 'administrative'].includes(type)) return;
+              const name = String(p.name || '').trim();
+              const cc = String(p.countrycode || 'EU').toUpperCase();
+              if (!name || cc.length !== 2) return;
+              const slug = `${name}-${cc}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+              if (seen.has(slug)) return;
+              seen.add(slug);
+              out.push({
+                id: slug,
+                cc,
+                lat: Math.round(coords[1] * 10000) / 10000,
+                lng: Math.round(coords[0] * 10000) / 10000,
+                active: true,
+                flatCount: 0,
+                avgPriceEur: 340,
+                portals: CORE_EU_PLATFORMS,
+                en: name,
+                native: name,
+                names: { es: name, en: name, pl: name, fr: name, de: name, it: name, pt: name, nl: name },
+                aliases: [p.state || '', p.country || ''].filter(Boolean),
+                _liveGeo: true
+              });
+            });
+            liveCityResults = out;
+            if (out.length) renderCityPopover();
+          })
+          .catch(() => {});
+      }, 280);
+    }
   }
 
   function renderPopularCities() {
@@ -1394,6 +1460,12 @@
             check_out: checkOutIso,
             flex_days: String(flexDays)
           });
+          if (city._liveGeo) {
+            qs.set('lat', String(city.lat));
+            qs.set('lng', String(city.lng));
+            qs.set('cc', String(city.cc || 'EU'));
+            qs.set('name', String(city.en || city.native || city.id));
+          }
           const res = await fetch(`${getApiBase()}/api/search?${qs.toString()}`, { signal: ctrl.signal });
           if (res.ok) apiResult = await res.json();
         } catch {
@@ -1526,12 +1598,53 @@
     transitLoadingModes.clear();
   }
 
+  function getActiveCityTransitProfile() {
+    const city = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
+    if (window.FLATEU_TRANSIT && typeof window.FLATEU_TRANSIT.getCityTransitProfile === 'function') {
+      return window.FLATEU_TRANSIT.getCityTransitProfile(city);
+    }
+    return {
+      modes: ['metro', 'rail', 'tram', 'bus'],
+      labels: { metro: 'Metro', rail: 'Cercanías', tram: 'Tranvía', bus: 'Bus' },
+      defaultMode: 'metro'
+    };
+  }
+
   function formatModeLabel(mode) {
+    const profile = getActiveCityTransitProfile();
+    if (profile && profile.labels && profile.labels[mode]) {
+      const lbl = profile.labels[mode];
+      return typeof lbl === 'string' ? lbl : (lbl.label || mode);
+    }
     const meta = (window.FLATEU_TRANSIT && window.FLATEU_TRANSIT.MODES && window.FLATEU_TRANSIT.MODES[mode]) || {};
     return meta.label || mode;
   }
 
+  function hasTransitLineFilter() {
+    return (state.selectedTransitLines && state.selectedTransitLines.size > 0) || Boolean(state.activeTransitLineKey);
+  }
+
+  function isTransitLineSelected(key) {
+    if (state.selectedTransitLines && state.selectedTransitLines.size > 0) {
+      return state.selectedTransitLines.has(key);
+    }
+    return state.activeTransitLineKey === key;
+  }
+
+  function getStopConnectionsMap(mode) {
+    const mapByKey = new Map();
+    const data = transitDataByMode[mode];
+    if (!data || !Array.isArray(data.stops)) return mapByKey;
+    data.stops.forEach((st) => {
+      const k = normText(st.name);
+      if (k) mapByKey.set(k, st.lines || []);
+    });
+    return mapByKey;
+  }
+
   function renderTransitControls() {
+    const profile = getActiveCityTransitProfile();
+    const availableModes = new Set(profile.modes || ['bus']);
     const modes = ['metro', 'rail', 'tram', 'bus'];
     const btnMap = { metro: 'trMetroBtn', rail: 'trRailBtn', tram: 'trTramBtn', bus: 'trBusBtn' };
     const cntMap = { metro: 'trMetroCount', rail: 'trRailCount', tram: 'trTramCount', bus: 'trBusCount' };
@@ -1540,15 +1653,19 @@
     modes.forEach((mode) => {
       const btn = $(btnMap[mode]);
       const cnt = $(cntMap[mode]);
-      const active = Boolean(state.transitModes[mode]);
+      const available = availableModes.has(mode);
+      const active = available && Boolean(state.transitModes[mode]);
       const loading = transitLoadingModes.has(mode);
       const data = transitDataByMode[mode];
       const lineCount = data && Array.isArray(data.lines) ? data.lines.length : 0;
       if (active) totalActiveLines += lineCount;
       if (btn) {
+        btn.classList.toggle('hidden', !available);
         btn.classList.toggle('active', active);
         btn.classList.toggle('loading', active && loading);
         btn.setAttribute('aria-pressed', String(active));
+        const lblEl = btn.querySelector('.tr-mode-lbl');
+        if (lblEl) lblEl.textContent = formatModeLabel(mode);
       }
       if (cnt) {
         cnt.textContent = (active && !loading && lineCount > 0) ? String(lineCount) : '';
@@ -1562,7 +1679,7 @@
     if ($('trLinesBtn')) {
       $('trLinesBtn').classList.toggle('hidden', totalActiveLines === 0);
       const popOpen = $('transitLinesPopover') && !$('transitLinesPopover').classList.contains('hidden');
-      $('trLinesBtn').classList.toggle('active', Boolean(popOpen || state.activeTransitLineKey));
+      $('trLinesBtn').classList.toggle('active', Boolean(popOpen || hasTransitLineFilter() || state.itineraryLineKey));
       $('trLinesBtn').setAttribute('aria-expanded', String(Boolean(popOpen)));
     }
     renderTransitLinesPopover();
@@ -1571,38 +1688,111 @@
   function renderTransitLinesPopover() {
     const pop = $('transitLinesPopover');
     if (!pop) return;
-    const activeModes = ['metro', 'rail', 'tram', 'bus'].filter((m) => state.transitModes[m] && transitDataByMode[m] && transitDataByMode[m].lines && transitDataByMode[m].lines.length > 0);
+    const profile = getActiveCityTransitProfile();
+    const activeModes = (profile.modes || ['metro', 'rail', 'tram', 'bus']).filter((m) => state.transitModes[m] && transitDataByMode[m] && transitDataByMode[m].lines && transitDataByMode[m].lines.length > 0);
     if (!activeModes.length) {
       pop.innerHTML = '';
       pop.classList.add('hidden');
       return;
     }
 
+    // Itinerary Viewer mode for a specific line
+    if (state.itineraryLineKey) {
+      const [iMode, ...iRest] = state.itineraryLineKey.split(':');
+      const iId = iRest.join(':');
+      const iData = transitDataByMode[iMode];
+      const line = iData && Array.isArray(iData.lines) ? iData.lines.find((l) => l.id === iId) : null;
+      if (line) {
+        const stopsList = (Array.isArray(line.itinerary) && line.itinerary.length >= 2) ? line.itinerary : (line.stops || []);
+        const connMap = getStopConnectionsMap(iMode);
+        const inkCls = isLightColor(line.color) ? 'dark-ink' : '';
+        const isIsolated = state.selectedTransitLines.size === 1 && state.selectedTransitLines.has(state.itineraryLineKey);
+        const distTxt = line.distanceKm > 0 ? ` · ${line.distanceKm.toFixed(1)} km` : '';
+        const stopsHtml = stopsList.length ? stopsList.map((st, idx) => {
+          const isEnd = idx === 0 || idx === stopsList.length - 1;
+          const allConns = (connMap.get(normText(st.name)) || []).filter((c) => c.id !== line.id).slice(0, 5);
+          const badges = allConns.map((c) => {
+            const cInk = isLightColor(c.color) ? 'dark-ink' : '';
+            return `<span class="st-line-badge ${cInk}" style="background:${escapeHtml(c.color)};">${escapeHtml(c.id)}</span>`;
+          }).join('');
+          const encName = encodeURIComponent(st.name || '');
+          return `
+            <button type="button" class="itin-stop-row ${isEnd ? 'endpoint' : ''}" data-itin-stop-lat="${st.lat}" data-itin-stop-lng="${st.lng}" data-itin-stop-name="${escapeHtml(encName)}" style="--itin-color:${escapeHtml(line.color)};">
+              <span class="itin-stop-rail" style="background:${escapeHtml(line.color)};"></span>
+              <span class="itin-stop-dot"></span>
+              <span class="itin-stop-body">
+                <span class="itin-stop-name">${escapeHtml(st.name)}</span>
+                ${badges ? `<span class="itin-stop-badges">${badges}</span>` : ''}
+              </span>
+            </button>
+          `;
+        }).join('') : `<div class="transit-line-hint" style="padding:8px 2px;">No hay paradas detalladas disponibles para esta línea en OpenStreetMap.</div>`;
+
+        pop.innerHTML = `
+          <div class="itin-hdr">
+            <button type="button" class="itin-back-btn" data-itin-back="1">← Todas las líneas</button>
+            <span class="transit-pop-title" style="margin-left:auto;">${escapeHtml(formatModeLabel(iMode))}</span>
+          </div>
+          <div class="itin-line-hero">
+            <span class="itin-badge ${inkCls}" style="background:${escapeHtml(line.color)};">${escapeHtml(line.id)}</span>
+            <div class="itin-line-info">
+              <div class="itin-line-name">${escapeHtml(line.name || line.id)}</div>
+              <div class="itin-line-meta num">${stopsList.length} paradas${distTxt}</div>
+            </div>
+          </div>
+          <div class="itin-btns-row">
+            <button type="button" class="transit-reset-btn primary" data-itin-fit="${escapeHtml(state.itineraryLineKey)}">Ver ruta completa</button>
+            <button type="button" class="transit-reset-btn" data-itin-isolate="${escapeHtml(state.itineraryLineKey)}">${isIsolated ? 'Mostrar todas' : 'Solo esta línea'}</button>
+          </div>
+          <div class="itin-timeline">${stopsHtml}</div>
+        `;
+        return;
+      }
+      state.itineraryLineKey = null;
+    }
+
+    const q = normText(state.transitLineSearch || '');
+    const filtering = hasTransitLineFilter();
     const groupsHtml = activeModes.map((mode) => {
       const data = transitDataByMode[mode];
-      const chips = data.lines.map((ln) => {
+      const matched = data.lines.filter((ln) => {
+        if (!q) return true;
+        return normText(`${ln.id} ${ln.name || ''}`).includes(q);
+      });
+      if (!matched.length) return '';
+      const chips = matched.map((ln) => {
         const key = `${mode}:${ln.id}`;
-        const selected = state.activeTransitLineKey === key;
-        const dimmed = Boolean(state.activeTransitLineKey) && !selected;
+        const selected = filtering && isTransitLineSelected(key);
+        const dimmed = filtering && !selected;
         const inkCls = isLightColor(ln.color) ? 'dark-ink' : '';
         return `<button type="button" class="transit-line-chip ${inkCls} ${selected ? 'selected' : ''} ${dimmed ? 'dimmed' : ''}" data-transit-line="${escapeHtml(key)}" style="background:${escapeHtml(ln.color)};" title="${escapeHtml(ln.name)}">${escapeHtml(ln.id)}</button>`;
       }).join('');
       const srcTag = data.source === 'osm' ? ' · OSM' : '';
       return `
         <div class="transit-line-group">
-          <div class="transit-line-group-lbl">${escapeHtml(formatModeLabel(mode))} (${data.lines.length}${srcTag})</div>
+          <div class="transit-line-group-lbl">${escapeHtml(formatModeLabel(mode))} (${matched.length}${srcTag})</div>
           <div class="transit-line-chips">${chips}</div>
         </div>
       `;
-    }).join('');
+    }).filter(Boolean).join('');
 
+    const selCount = state.selectedTransitLines.size;
     pop.innerHTML = `
       <div class="transit-pop-hdr">
-        <span class="transit-pop-title">Líneas activas</span>
-        <button type="button" class="transit-reset-btn" data-transit-reset="1">Todas</button>
+        <span class="transit-pop-title">${selCount > 0 ? `${selCount} seleccionada${selCount > 1 ? 's' : ''}` : 'Líneas activas'}</span>
+        <div class="transit-pop-actions">
+          ${selCount > 0 ? `<button type="button" class="transit-reset-btn" data-transit-reset="1">Ver todas</button>` : ''}
+        </div>
       </div>
-      ${groupsHtml}
+      <input type="text" class="transit-line-search" id="transitLineSearchInput" placeholder="Buscar línea o destino…" value="${escapeHtml(state.transitLineSearch || '')}" autocomplete="off">
+      <div class="transit-line-hint">Pulsa una línea para abrir su itinerario y paradas o aislarla en el mapa.</div>
+      ${groupsHtml || `<div class="transit-line-hint">Sin líneas para "${escapeHtml(state.transitLineSearch)}".</div>`}
     `;
+
+    const sInput = $('transitLineSearchInput');
+    if (sInput && document.activeElement !== sInput && state.transitLineSearch) {
+      // keep focus natural when typing
+    }
   }
 
   function ensureTransitSourcesAndLayers() {
@@ -1659,7 +1849,7 @@
       id: 'flateu-transit-casing',
       type: 'line',
       source: 'flateu-transit-lines',
-      filter: ['all', ['==', ['get', 'mode'], 'metro'], ['!', ['get', 'dimmed']]],
+      filter: ['all', ['match', ['get', 'mode'], ['metro', 'rail'], true, false], ['!', ['get', 'dimmed']]],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': isDark ? '#06060A' : '#FFFFFF',
@@ -1706,6 +1896,31 @@
       }
     });
     addLayerSafe({
+      id: 'flateu-transit-line-labels',
+      type: 'symbol',
+      source: 'flateu-transit-lines',
+      minzoom: 9.5,
+      filter: [
+        'all',
+        ['!', ['get', 'dimmed']],
+        ['>=', ['zoom'], ['get', 'labelMinZoom']]
+      ],
+      layout: {
+        'symbol-placement': 'line',
+        'symbol-spacing': 210,
+        'text-field': ['get', 'id'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': ['case', ['get', 'isSelected'], 12, 10.5],
+        'text-keep-upright': true,
+        'text-rotation-alignment': 'map'
+      },
+      paint: {
+        'text-color': '#FFFFFF',
+        'text-halo-color': ['get', 'color'],
+        'text-halo-width': 2.2
+      }
+    });
+    addLayerSafe({
       id: 'flateu-stops-circle',
       type: 'circle',
       source: 'flateu-transit-stops',
@@ -1717,6 +1932,30 @@
         'circle-opacity': 0.96
       }
     });
+    addLayerSafe({
+      id: 'flateu-stop-labels',
+      type: 'symbol',
+      source: 'flateu-transit-stops',
+      minzoom: 11.8,
+      filter: ['>=', ['zoom'], ['get', 'labelMinZoom']],
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': 10.5,
+        'text-offset': [0, 1.05],
+        'text-anchor': 'top',
+        'text-optional': true
+      },
+      paint: {
+        'text-color': isDark ? '#E5E7EB' : '#111827',
+        'text-halo-color': isDark ? '#0A0A0E' : '#FFFFFF',
+        'text-halo-width': 1.6
+      }
+    });
+
+    if (window.FLATEU_VEHICLES_3D) {
+      window.FLATEU_VEHICLES_3D.attach(map);
+    }
   }
 
   function renderTransitOnMap() {
@@ -1727,25 +1966,41 @@
     if (!lineSrc || !stopSrc || !walkSrc) return;
 
     const zoom = map.getZoom();
-    const hasLineFilter = Boolean(state.activeTransitLineKey);
+    const profile = getActiveCityTransitProfile();
+    const availableModes = new Set(profile.modes || ['bus']);
+    const hasLineFilter = hasTransitLineFilter();
     const drawOrder = ['bus', 'tram', 'rail', 'metro'];
     const lineFeatures = [];
     const selectedLineFeatures = [];
     const stopFeatures = [];
+    const vehicleLines = [];
 
     drawOrder.forEach((mode) => {
-      if (!state.transitModes[mode]) return;
+      if (!availableModes.has(mode) || !state.transitModes[mode]) return;
       const data = transitDataByMode[mode];
       if (!data || !Array.isArray(data.lines)) return;
 
       data.lines.forEach((ln) => {
         const key = `${mode}:${ln.id}`;
-        const isSelected = hasLineFilter && state.activeTransitLineKey === key;
+        const isSelected = hasLineFilter && isTransitLineSelected(key);
         const dimmed = hasLineFilter && !isSelected;
-        const baseWeight = mode === 'metro' ? 3.8 : mode === 'rail' ? 3.2 : mode === 'tram' ? 2.8 : 2.1;
-        const weight = isSelected ? baseWeight + 1.8 : baseWeight;
-        const opacity = dimmed ? 0.16 : (mode === 'bus' ? 0.78 : 0.92);
+        const baseWeight = mode === 'metro' ? 3.8 : mode === 'rail' ? 3.2 : mode === 'tram' ? 2.9 : 2.6;
+        const weight = isSelected ? baseWeight + 2.0 : baseWeight;
+        const opacity = dimmed ? 0.14 : (mode === 'bus' ? 0.86 : 0.94);
         const isDashed = mode === 'rail' || mode === 'tram';
+        const labelMinZoom = isSelected ? 9.5 : (mode === 'metro' || mode === 'rail' ? 11.4 : mode === 'tram' ? 12.2 : 12.8);
+
+        if (!dimmed && Array.isArray(ln.segments) && ln.segments.length) {
+          vehicleLines.push({
+            mode,
+            id: ln.id,
+            color: ln.color || '#5E62F0',
+            segments: ln.segments,
+            stops: ln.stops || [],
+            itinerary: ln.itinerary || [],
+            isolated: isSelected
+          });
+        }
 
         (ln.segments || []).forEach((pts) => {
           if (!pts || pts.length < 2) return;
@@ -1761,7 +2016,9 @@
               weight,
               opacity,
               isDashed,
-              dimmed
+              dimmed,
+              isSelected,
+              labelMinZoom
             }
           };
           if (isSelected) selectedLineFeatures.push(feat);
@@ -1770,18 +2027,20 @@
       });
 
       if (state.showTransitStops && Array.isArray(data.stops)) {
-        const minZoom = (mode === 'metro' || mode === 'rail')
-          ? 10.2
-          : mode === 'tram'
-            ? 11.2
-            : (data.stops.length <= 40 ? 10.5 : 12.2);
+        const minZoom = hasLineFilter
+          ? 9.5
+          : (mode === 'metro' || mode === 'rail')
+            ? 10.2
+            : mode === 'tram'
+              ? 11.0
+              : (data.stops.length <= 60 ? 10.4 : 11.4);
         if (zoom >= minZoom) {
-          const maxStops = mode === 'bus' ? 450 : 900;
+          const maxStops = mode === 'bus' ? 1500 : 1200;
           const drawn = Math.min(data.stops.length, maxStops);
           for (let i = 0; i < drawn; i++) {
             const st = data.stops[i];
             if (hasLineFilter) {
-              const matchesLine = (st.lines || []).some((l) => `${mode}:${l.id}` === state.activeTransitLineKey);
+              const matchesLine = (st.lines || []).some((l) => isTransitLineSelected(`${mode}:${l.id}`));
               if (!matchesLine) continue;
             }
             const lineCount = (st.lines || []).length;
@@ -1790,8 +2049,9 @@
             const radius = isInterchange
               ? (zoom >= 12.4 ? 5.6 : 4.2)
               : mode === 'bus'
-                ? (zoom >= 14 ? 3.6 : 2.8)
-                : (zoom >= 12.4 ? 4.0 : 3.1);
+                ? (zoom >= 14 ? 3.8 : 2.9)
+                : (zoom >= 12.4 ? 4.1 : 3.2);
+            const stopLabelMinZoom = hasLineFilter ? 11.8 : (mode === 'bus' ? 14.5 : 13.6);
 
             stopFeatures.push({
               type: 'Feature',
@@ -1803,6 +2063,7 @@
                 color: mainColor,
                 radius,
                 strokeWidth: isInterchange ? 2.1 : 1.4,
+                labelMinZoom: stopLabelMinZoom,
                 linesJson: JSON.stringify((st.lines || []).slice(0, 12))
               }
             });
@@ -1832,11 +2093,16 @@
     lineSrc.setData({ type: 'FeatureCollection', features: lineFeatures.concat(selectedLineFeatures) });
     stopSrc.setData({ type: 'FeatureCollection', features: stopFeatures });
     walkSrc.setData({ type: 'FeatureCollection', features: walkFeatures });
+
+    if (window.FLATEU_VEHICLES_3D) {
+      window.FLATEU_VEHICLES_3D.syncRoutes(vehicleLines, { reducedMotion: state.reducedMotion });
+      window.FLATEU_VEHICLES_3D.setEnabled(isMap3D);
+    }
   }
 
   function ensureTransitModeLoaded(city, mode, forceRefresh = false) {
     if (!window.FLATEU_TRANSIT || !city || !state.transitModes[mode]) return;
-    if (!forceRefresh && transitDataByMode[mode] && transitDataByMode[mode].source === 'osm' && mode !== 'bus') {
+    if (!forceRefresh && transitDataByMode[mode] && transitDataByMode[mode].source === 'osm') {
       renderTransitControls();
       renderTransitOnMap();
       return;
@@ -1857,10 +2123,11 @@
     renderTransitControls();
     renderTransitOnMap();
 
-    window.FLATEU_TRANSIT.fetchTransitLayer(city, mode, map ? map.getBounds() : null, ctrl.signal)
+    const apiBase = hasLiveBackend() ? getApiBase() : '';
+    window.FLATEU_TRANSIT.fetchTransitLayer(city, mode, apiBase, ctrl.signal)
       .then((res) => {
         if (lastTransitCityId !== reqCityId) return;
-        if (res && (res.lines.length > 0 || res.stops.length > 0 || !transitDataByMode[mode])) {
+        if (res && ((res.lines && res.lines.length > 0) || (res.stops && res.stops.length > 0) || !transitDataByMode[mode])) {
           transitDataByMode[mode] = res;
         }
       })
@@ -1877,14 +2144,26 @@
 
   function syncTransitLayers(city) {
     if (!city) return;
+    const profile = getActiveCityTransitProfile();
+    const available = new Set(profile.modes || ['bus']);
+
     if (lastTransitCityId !== city.id) {
       clearTransitRequests();
       transitDataByMode = { metro: null, rail: null, tram: null, bus: null };
       state.activeTransitLineKey = null;
+      state.selectedTransitLines.clear();
+      state.itineraryLineKey = null;
+      state.transitLineSearch = '';
       lastTransitCityId = city.id;
+
+      // Auto-activate city's primary mode (e.g., bus in Burgos!) if no available mode is active
+      const hasAnyActiveAvailable = (profile.modes || []).some((m) => state.transitModes[m]);
+      if (!hasAnyActiveAvailable && profile.defaultMode) {
+        state.transitModes[profile.defaultMode] = true;
+      }
     }
     ['metro', 'rail', 'tram', 'bus'].forEach((mode) => {
-      if (state.transitModes[mode]) {
+      if (available.has(mode) && state.transitModes[mode]) {
         if (!transitDataByMode[mode] && !transitLoadingModes.has(mode)) {
           ensureTransitModeLoaded(city, mode);
         }
@@ -1892,6 +2171,20 @@
     });
     renderTransitControls();
     renderTransitOnMap();
+  }
+
+  function openLineItinerary(lineKey, isolate = false) {
+    if (!lineKey) return;
+    state.itineraryLineKey = lineKey;
+    if (isolate) {
+      state.selectedTransitLines = new Set([lineKey]);
+      state.activeTransitLineKey = lineKey;
+    }
+    const pop = $('transitLinesPopover');
+    if (pop) pop.classList.remove('hidden');
+    renderTransitControls();
+    renderTransitOnMap();
+    fitMapToActiveTransitLine(lineKey);
   }
 
   function fitMapToActiveTransitLine(lineKey) {
@@ -2049,11 +2342,22 @@
           if (hoveringStop || !e.features || !e.features.length) return;
           const props = e.features[0].properties || {};
           if (props.dimmed === true || props.dimmed === 'true') return;
-          const html = `<div class="st-tip-name">${escapeHtml(formatModeLabel(props.mode || 'metro'))} ${escapeHtml(props.id || '')}</div><div style="font-size:0.69rem;color:var(--text-secondary);">${escapeHtml(props.name || '')}</div>`;
+          map.getCanvas().style.cursor = 'pointer';
+          const html = `<div class="st-tip-name">${escapeHtml(formatModeLabel(props.mode || 'metro'))} ${escapeHtml(props.id || '')}</div><div style="font-size:0.69rem;color:var(--text-secondary);">${escapeHtml(props.name || '')}</div><div style="font-size:0.65rem;color:var(--brand-indigo-light);margin-top:2px;">Click para ver itinerario</div>`;
           mapHoverPopup.setLngLat(e.lngLat).setHTML(html).addTo(map);
         });
         map.on('mouseleave', layerId, () => {
-          if (!hoveringStop) mapHoverPopup.remove();
+          if (!hoveringStop) {
+            map.getCanvas().style.cursor = '';
+            mapHoverPopup.remove();
+          }
+        });
+        map.on('click', layerId, (e) => {
+          if (hoveringStop || !e.features || !e.features.length) return;
+          const props = e.features[0].properties || {};
+          if (props.dimmed === true || props.dimmed === 'true') return;
+          const key = `${props.mode || 'metro'}:${props.id || ''}`;
+          openLineItinerary(key, false);
         });
       });
 
@@ -2063,18 +2367,11 @@
         state.mapZoom = map.getZoom();
         isMap3D = map.getPitch() > 10;
         sync3dToggleBtn();
+        if (window.FLATEU_VEHICLES_3D) window.FLATEU_VEHICLES_3D.setEnabled(isMap3D);
         if (state.filterByMapBounds && $('mapBoundsLabel') && !$('mapBoundsToggleBtn').classList.contains('narrowed')) {
           $('mapBoundsLabel').textContent = `Filtrar zona · Z${Math.round(state.mapZoom || 12)}`;
         }
         renderTransitOnMap();
-
-        if (state.transitModes.bus && !$('appView').classList.contains('hidden')) {
-          clearTimeout(busViewportTimer);
-          busViewportTimer = setTimeout(() => {
-            const curCity = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
-            if (curCity && state.transitModes.bus) ensureTransitModeLoaded(curCity, 'bus', true);
-          }, 480);
-        }
 
         if (!isProgrammaticMapMove && state.filterByMapBounds && !$('appView').classList.contains('hidden')) {
           clearTimeout(mapMoveTimer);
@@ -2101,8 +2398,11 @@
       state.mapBounds = null;
       state.walkRadiusOrigin = null;
       state.activeTransitLineKey = null;
+      state.selectedTransitLines.clear();
+      state.itineraryLineKey = null;
       isMap3D = false;
       sync3dToggleBtn();
+      if (window.FLATEU_VEHICLES_3D) window.FLATEU_VEHICLES_3D.setEnabled(false);
       isProgrammaticMapMove = true;
       map.jumpTo({ center: [city.lng, city.lat], zoom: 11.5, pitch: 0, bearing: 0 });
       lastMapCityId = city.id;
@@ -2913,12 +3213,21 @@
       const cityBtn = e.target.closest('[data-city-id], [data-pick-city]');
       if (cityBtn) {
         const nextCityId = cityBtn.getAttribute('data-city-id') || cityBtn.getAttribute('data-pick-city');
+        if (cityBtn.hasAttribute('data-live-geo')) {
+          const liveObj = liveCityResults.find((c) => c.id === nextCityId);
+          if (liveObj && !CITIES.some((c) => c.id === nextCityId)) {
+            CITIES.push(liveObj);
+          }
+        }
         if (nextCityId !== state.cityId) {
           state.partnerLinks = [];
           state.filterPlatforms.clear();
           state.walkRadiusOrigin = null;
           state.mapBounds = null;
           state.activeTransitLineKey = null;
+          state.selectedTransitLines.clear();
+          state.itineraryLineKey = null;
+          state.transitLineSearch = '';
         }
         state.cityId = nextCityId;
         state.cityQuery = '';
@@ -3120,8 +3429,16 @@
         if (!mode || !(mode in state.transitModes)) return;
         const nextVal = !state.transitModes[mode];
         state.transitModes[mode] = nextVal;
-        if (!nextVal && state.activeTransitLineKey && state.activeTransitLineKey.startsWith(`${mode}:`)) {
-          state.activeTransitLineKey = null;
+        if (!nextVal) {
+          if (state.activeTransitLineKey && state.activeTransitLineKey.startsWith(`${mode}:`)) {
+            state.activeTransitLineKey = null;
+          }
+          if (state.itineraryLineKey && state.itineraryLineKey.startsWith(`${mode}:`)) {
+            state.itineraryLineKey = null;
+          }
+          Array.from(state.selectedTransitLines).forEach((k) => {
+            if (k.startsWith(`${mode}:`)) state.selectedTransitLines.delete(k);
+          });
         }
         persistPrefs();
         const city = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
@@ -3152,11 +3469,75 @@
       };
     }
     if ($('transitLinesPopover')) {
+      $('transitLinesPopover').addEventListener('input', (e) => {
+        if (e.target && e.target.id === 'transitLineSearchInput') {
+          state.transitLineSearch = e.target.value;
+          const pos = e.target.selectionStart;
+          renderTransitLinesPopover();
+          const newInp = $('transitLineSearchInput');
+          if (newInp) {
+            newInp.focus();
+            try { newInp.setSelectionRange(pos, pos); } catch {}
+          }
+        }
+      });
       $('transitLinesPopover').onclick = (e) => {
         e.stopPropagation();
+        if (e.target.closest('[data-itin-back]')) {
+          state.itineraryLineKey = null;
+          renderTransitControls();
+          return;
+        }
+        const fitBtn = e.target.closest('[data-itin-fit]');
+        if (fitBtn) {
+          fitMapToActiveTransitLine(fitBtn.getAttribute('data-itin-fit'));
+          return;
+        }
+        const isoBtn = e.target.closest('[data-itin-isolate]');
+        if (isoBtn) {
+          const key = isoBtn.getAttribute('data-itin-isolate');
+          if (state.selectedTransitLines.size === 1 && state.selectedTransitLines.has(key)) {
+            state.selectedTransitLines.clear();
+            state.activeTransitLineKey = null;
+          } else {
+            state.selectedTransitLines = new Set([key]);
+            state.activeTransitLineKey = key;
+          }
+          renderTransitControls();
+          renderTransitOnMap();
+          return;
+        }
+        const stopRow = e.target.closest('[data-itin-stop-lat]');
+        if (stopRow) {
+          const lat = Number(stopRow.getAttribute('data-itin-stop-lat'));
+          const lng = Number(stopRow.getAttribute('data-itin-stop-lng'));
+          const encName = stopRow.getAttribute('data-itin-stop-name') || '';
+          let sName = '';
+          try { sName = decodeURIComponent(encName); } catch { sName = encName; }
+          if (map && isFinite(lat) && isFinite(lng)) {
+            isProgrammaticMapMove = true;
+            map.easeTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 15.2), duration: 480 });
+            setTimeout(() => { isProgrammaticMapMove = false; }, 540);
+            if (mapActivePopup) {
+              const safeEnc = encodeURIComponent(sName);
+              mapActivePopup.setLngLat([lng, lat]).setHTML(`
+                <div>
+                  <div class="st-pop-hdr">${escapeHtml(sName)}</div>
+                  <div class="st-pop-actions">
+                    <button type="button" class="st-pop-btn primary" onclick="window.__fpSetWalkRadius(${lat}, ${lng}, '${safeEnc}')">Radio 10 min</button>
+                    <button type="button" class="st-pop-btn" onclick="window.__fpFilterStation('${safeEnc}')">Filtrar</button>
+                  </div>
+                </div>
+              `).addTo(map);
+            }
+          }
+          return;
+        }
         const resetBtn = e.target.closest('[data-transit-reset]');
         if (resetBtn) {
           state.activeTransitLineKey = null;
+          state.selectedTransitLines.clear();
+          state.itineraryLineKey = null;
           renderTransitControls();
           renderTransitOnMap();
           return;
@@ -3164,10 +3545,12 @@
         const chip = e.target.closest('[data-transit-line]');
         if (chip) {
           const key = chip.getAttribute('data-transit-line');
-          state.activeTransitLineKey = state.activeTransitLineKey === key ? null : key;
+          state.selectedTransitLines = new Set([key]);
+          state.activeTransitLineKey = key;
+          state.itineraryLineKey = key;
           renderTransitControls();
           renderTransitOnMap();
-          if (state.activeTransitLineKey) fitMapToActiveTransitLine(state.activeTransitLineKey);
+          fitMapToActiveTransitLine(key);
         }
       };
     }
@@ -3192,6 +3575,7 @@
         e.stopPropagation();
         isMap3D = !isMap3D;
         sync3dToggleBtn();
+        if (window.FLATEU_VEHICLES_3D) window.FLATEU_VEHICLES_3D.setEnabled(isMap3D);
         if (!map) return;
         isProgrammaticMapMove = true;
         if (isMap3D) {
@@ -3411,6 +3795,8 @@
         state.walkRadiusOrigin = null;
         state.mapBounds = null;
         state.activeTransitLineKey = null;
+        state.selectedTransitLines.clear();
+        state.itineraryLineKey = null;
       }
       if (parsed.maxEur !== undefined) state.maxEur = parsed.maxEur;
       if (parsed.people !== undefined) state.people = parsed.people;

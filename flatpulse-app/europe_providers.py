@@ -794,6 +794,473 @@ EUROPE_CITY_SLUGS: Dict[str, Dict[str, Any]] = {
     "lviv": _c("UA", "Ukraine", "Lviv", 49.8397, 24.0297, "Lviv--Ukraine", spota="lviv", uni="lviv", erasm="lviv", local=_ua_links("lvov")),
 }
 
+# Comprehensive pan-European city expansion (all Spanish provinces, university & major cities across 45+ countries)
+_COUNTRY_META: Dict[str, Tuple[str, str]] = {
+    "ES": ("Spain", "es"), "IT": ("Italy", "it"), "FR": ("France", "fr"), "DE": ("Germany", "de"),
+    "GB": ("United-Kingdom", "gb"), "PT": ("Portugal", "pt"), "PL": ("Poland", "pl"), "NL": ("Netherlands", "nl"),
+    "BE": ("Belgium", "be"), "AT": ("Austria", "at"), "CH": ("Switzerland", "ch"), "CZ": ("Czech-Republic", "cz"),
+    "SK": ("Slovakia", "sk"), "HU": ("Hungary", "hu"), "RO": ("Romania", "ro"), "BG": ("Bulgaria", "bg"),
+    "GR": ("Greece", "gr"), "HR": ("Croatia", "hr"), "SI": ("Slovenia", "si"), "SE": ("Sweden", "se"),
+    "NO": ("Norway", "no"), "DK": ("Denmark", "dk"), "FI": ("Finland", "fi"), "IS": ("Iceland", "is"),
+    "EE": ("Estonia", "ee"), "LV": ("Latvia", "lv"), "LT": ("Lithuania", "lt"), "IE": ("Ireland", "ie"),
+    "RS": ("Serbia", "rs"), "BA": ("Bosnia-Herzegovina", "ba"), "MK": ("North-Macedonia", "mk"),
+    "AL": ("Albania", "al"), "ME": ("Montenegro", "me"), "XK": ("Kosovo", "xk"), "MD": ("Moldova", "md"),
+    "UA": ("Ukraine", "ua"), "GE": ("Georgia", "ge"), "AM": ("Armenia", "am"), "TR": ("Turkey", "tr"),
+    "CY": ("Cyprus", "cy"), "AD": ("Andorra", "ad"), "MC": ("Monaco", "mc"), "SM": ("San-Marino", "sm"),
+    "LI": ("Liechtenstein", "li"), "GI": ("Gibraltar", "gi"), "FO": ("Faroe-Islands", "fo"),
+}
+
+_EXTRA_EU_CITIES: List[Tuple[str, str, str, float, float]] = [
+    # Spain (all provincial capitals & university cities)
+    ("burgos", "ES", "Burgos", 42.3439, -3.6969),
+    ("leon", "ES", "Leon", 42.5987, -5.5671),
+    ("oviedo", "ES", "Oviedo", 43.3614, -5.8593),
+    ("gijon", "ES", "Gijon", 43.5322, -5.6611),
+    ("santander", "ES", "Santander", 43.4623, -3.8099),
+    ("logrono", "ES", "Logrono", 42.4627, -2.4450),
+    ("vitoria", "ES", "Vitoria-Gasteiz", 42.8467, -2.6716),
+    ("lleida", "ES", "Lleida", 41.6176, 0.6200),
+    ("girona", "ES", "Girona", 41.9794, 2.8214),
+    ("tarragona", "ES", "Tarragona", 41.1189, 1.2445),
+    ("castellon", "ES", "Castellon de la Plana", 39.9864, -0.0513),
+    ("albacete", "ES", "Albacete", 38.9943, -1.8585),
+    ("toledo", "ES", "Toledo", 39.8628, -4.0273),
+    ("ciudad-real", "ES", "Ciudad Real", 38.9848, -3.9274),
+    ("cuenca", "ES", "Cuenca", 40.0704, -2.1374),
+    ("guadalajara", "ES", "Guadalajara", 40.6332, -3.1669),
+    ("segovia", "ES", "Segovia", 40.9429, -4.1088),
+    ("avila", "ES", "Avila", 40.6567, -4.6812),
+    ("palencia", "ES", "Palencia", 42.0096, -4.5288),
+    ("zamora", "ES", "Zamora", 41.5035, -5.7468),
+    ("soria", "ES", "Soria", 41.7666, -2.4790),
+    ("badajoz", "ES", "Badajoz", 38.8794, -6.9707),
+    ("caceres", "ES", "Caceres", 39.4753, -6.3724),
+    ("huelva", "ES", "Huelva", 37.2614, -6.9447),
+    ("jaen", "ES", "Jaen", 37.7796, -3.7849),
+    ("almeria", "ES", "Almeria", 36.8340, -2.4637),
+    ("elche", "ES", "Elche", 38.2699, -0.7126),
+    ("cartagena", "ES", "Cartagena", 37.6257, -0.9966),
+    ("a-coruna", "ES", "A Coruna", 43.3623, -8.4115),
+    ("ourense", "ES", "Ourense", 42.3358, -7.8639),
+    ("lugo", "ES", "Lugo", 43.0097, -7.5568),
+    ("pontevedra", "ES", "Pontevedra", 42.4310, -8.6444),
+    ("las-palmas", "ES", "Las Palmas de Gran Canaria", 28.1235, -15.4363),
+    ("huesca", "ES", "Huesca", 42.1401, -0.4089),
+    ("teruel", "ES", "Teruel", 40.3457, -1.1065),
+    ("alcala-de-henares", "ES", "Alcala de Henares", 40.4819, -3.3635),
+    ("getafe", "ES", "Getafe", 40.3083, -3.7327),
+    ("leganes", "ES", "Leganes", 40.3272, -3.7635),
+    ("sabadell", "ES", "Sabadell", 41.5433, 2.1094),
+    ("terrassa", "ES", "Terrassa", 41.5632, 2.0089),
+    ("badalona", "ES", "Badalona", 41.4500, 2.2474),
+    ("marbella", "ES", "Marbella", 36.5101, -4.8824),
+    ("jerez", "ES", "Jerez de la Frontera", 36.6850, -6.1261),
+    ("ceuta", "ES", "Ceuta", 35.8894, -5.3213),
+    ("melilla", "ES", "Melilla", 35.2923, -2.9381),
+    # Italy
+    ("parma", "IT", "Parma", 44.8015, 10.3279),
+    ("modena", "IT", "Modena", 44.6471, 10.9252),
+    ("ferrara", "IT", "Ferrara", 44.8381, 11.6198),
+    ("bergamo", "IT", "Bergamo", 45.6983, 9.6773),
+    ("brescia", "IT", "Brescia", 45.5416, 10.2118),
+    ("lecce", "IT", "Lecce", 40.3515, 18.1750),
+    ("salerno", "IT", "Salerno", 40.6824, 14.7681),
+    ("messina", "IT", "Messina", 38.1938, 15.5540),
+    ("reggio-calabria", "IT", "Reggio Calabria", 38.1113, 15.6473),
+    ("ancona", "IT", "Ancona", 43.6158, 13.5189),
+    ("urbino", "IT", "Urbino", 43.7263, 12.6363),
+    ("udine", "IT", "Udine", 46.0711, 13.2346),
+    ("bolzano", "IT", "Bolzano", 46.4983, 11.3548),
+    ("sassari", "IT", "Sassari", 40.7259, 8.5557),
+    ("pavia", "IT", "Pavia", 45.1847, 9.1582),
+    ("como", "IT", "Como", 45.8081, 9.0852),
+    ("lucca", "IT", "Lucca", 43.8429, 10.5027),
+    ("rimini", "IT", "Rimini", 44.0678, 12.5695),
+    ("pescara", "IT", "Pescara", 42.4618, 14.2161),
+    ("foggia", "IT", "Foggia", 41.4622, 15.5446),
+    ("cosenza", "IT", "Cosenza", 39.2983, 16.2537),
+    ("laquila", "IT", "L'Aquila", 42.3498, 13.3995),
+    ("camerino", "IT", "Camerino", 43.1361, 13.0686),
+    ("macerata", "IT", "Macerata", 43.2988, 13.4533),
+    ("viterbo", "IT", "Viterbo", 42.4207, 12.1077),
+    # France
+    ("dijon", "FR", "Dijon", 47.3220, 5.0415),
+    ("clermont-ferrand", "FR", "Clermont-Ferrand", 45.7772, 3.0870),
+    ("reims", "FR", "Reims", 49.2583, 4.0317),
+    ("rouen", "FR", "Rouen", 49.4432, 1.0999),
+    ("caen", "FR", "Caen", 49.1829, -0.3707),
+    ("orleans", "FR", "Orleans", 47.9029, 1.9093),
+    ("metz", "FR", "Metz", 49.1193, 6.1757),
+    ("nancy", "FR", "Nancy", 48.6921, 6.1844),
+    ("besancon", "FR", "Besancon", 47.2378, 6.0241),
+    ("limoges", "FR", "Limoges", 45.8336, 1.2611),
+    ("pau", "FR", "Pau", 43.2951, -0.3708),
+    ("perpignan", "FR", "Perpignan", 42.6887, 2.8948),
+    ("avignon", "FR", "Avignon", 43.9493, 4.8055),
+    ("aix-en-provence", "FR", "Aix-en-Provence", 43.5297, 5.4474),
+    ("toulon", "FR", "Toulon", 43.1242, 5.9280),
+    ("brest", "FR", "Brest", 48.3904, -4.4861),
+    ("le-havre", "FR", "Le Havre", 49.4944, 0.1079),
+    ("amiens", "FR", "Amiens", 49.8941, 2.2958),
+    ("saint-etienne", "FR", "Saint-Etienne", 45.4397, 4.3872),
+    ("mulhouse", "FR", "Mulhouse", 47.7508, 7.3359),
+    ("annecy", "FR", "Annecy", 45.8992, 6.1294),
+    ("chambery", "FR", "Chambery", 45.5646, 5.9178),
+    ("la-rochelle", "FR", "La Rochelle", 46.1603, -1.1511),
+    ("nimes", "FR", "Nimes", 43.8367, 4.3601),
+    ("bayonne", "FR", "Bayonne", 43.4929, -1.4748),
+    # Germany
+    ("bochum", "DE", "Bochum", 51.4818, 7.2162),
+    ("dortmund", "DE", "Dortmund", 51.5136, 7.4653),
+    ("essen", "DE", "Essen", 51.4556, 7.0116),
+    ("duisburg", "DE", "Duisburg", 51.4344, 6.7623),
+    ("kiel", "DE", "Kiel", 54.3233, 10.1228),
+    ("rostock", "DE", "Rostock", 54.0924, 12.0991),
+    ("greifswald", "DE", "Greifswald", 54.0865, 13.3923),
+    ("lubeck", "DE", "Lubeck", 53.8655, 10.6866),
+    ("oldenburg", "DE", "Oldenburg", 53.1435, 8.2146),
+    ("osnabruck", "DE", "Osnabruck", 52.2799, 8.0472),
+    ("gottingen", "DE", "Gottingen", 51.5413, 9.9158),
+    ("braunschweig", "DE", "Braunschweig", 52.2689, 10.5268),
+    ("magdeburg", "DE", "Magdeburg", 52.1205, 11.6276),
+    ("halle", "DE", "Halle", 51.4828, 11.9700),
+    ("jena", "DE", "Jena", 50.9271, 11.5892),
+    ("weimar", "DE", "Weimar", 50.9795, 11.3235),
+    ("erfurt", "DE", "Erfurt", 50.9848, 11.0299),
+    ("potsdam", "DE", "Potsdam", 52.3906, 13.0645),
+    ("wurzburg", "DE", "Wurzburg", 49.7913, 9.9534),
+    ("erlangen", "DE", "Erlangen", 49.5897, 11.0120),
+    ("regensburg", "DE", "Regensburg", 49.0134, 12.1016),
+    ("passau", "DE", "Passau", 48.5667, 13.4319),
+    ("augsburg", "DE", "Augsburg", 48.3705, 10.8978),
+    ("ulm", "DE", "Ulm", 48.4011, 9.9876),
+    ("konstanz", "DE", "Konstanz", 47.6779, 9.1732),
+    ("mannheim", "DE", "Mannheim", 49.4875, 8.4660),
+    ("mainz", "DE", "Mainz", 49.9929, 8.2473),
+    ("wiesbaden", "DE", "Wiesbaden", 50.0782, 8.2398),
+    ("darmstadt", "DE", "Darmstadt", 49.8728, 8.6512),
+    ("marburg", "DE", "Marburg", 50.8022, 8.7668),
+    ("giessen", "DE", "Giessen", 50.5841, 8.6784),
+    ("trier", "DE", "Trier", 49.7499, 6.6371),
+    ("saarbrucken", "DE", "Saarbrucken", 49.2402, 6.9969),
+    ("bielefeld", "DE", "Bielefeld", 52.0302, 8.5325),
+    ("paderborn", "DE", "Paderborn", 51.7189, 8.7575),
+    ("siegen", "DE", "Siegen", 50.8748, 8.0243),
+    ("kassel", "DE", "Kassel", 51.3127, 9.4797),
+    ("chemnitz", "DE", "Chemnitz", 50.8278, 12.9214),
+    ("bayreuth", "DE", "Bayreuth", 49.9456, 11.5713),
+    ("bamberg", "DE", "Bamberg", 49.8988, 10.9028),
+    # United Kingdom
+    ("birmingham", "GB", "Birmingham", 52.4862, -1.8904),
+    ("leeds", "GB", "Leeds", 53.8008, -1.5491),
+    ("liverpool", "GB", "Liverpool", 53.4084, -2.9916),
+    ("sheffield", "GB", "Sheffield", 53.3811, -1.4701),
+    ("newcastle", "GB", "Newcastle upon Tyne", 54.9783, -1.6178),
+    ("nottingham", "GB", "Nottingham", 52.9548, -1.1581),
+    ("leicester", "GB", "Leicester", 52.6369, -1.1398),
+    ("coventry", "GB", "Coventry", 52.4068, -1.5197),
+    ("southampton", "GB", "Southampton", 50.9097, -1.4044),
+    ("portsmouth", "GB", "Portsmouth", 50.8198, -1.0880),
+    ("brighton", "GB", "Brighton", 50.8225, -0.1372),
+    ("reading", "GB", "Reading", 51.4543, -0.9781),
+    ("exeter", "GB", "Exeter", 50.7184, -3.5339),
+    ("york", "GB", "York", 53.9600, -1.0873),
+    ("bath", "GB", "Bath", 51.3758, -2.3599),
+    ("durham", "GB", "Durham", 54.7753, -1.5849),
+    ("lancaster", "GB", "Lancaster", 54.0466, -2.8007),
+    ("aberdeen", "GB", "Aberdeen", 57.1497, -2.0943),
+    ("dundee", "GB", "Dundee", 56.4620, -2.9707),
+    ("st-andrews", "GB", "St Andrews", 56.3398, -2.7967),
+    ("cardiff", "GB", "Cardiff", 51.4816, -3.1791),
+    ("swansea", "GB", "Swansea", 51.6214, -3.9436),
+    ("belfast", "GB", "Belfast", 54.5973, -5.9301),
+    ("norwich", "GB", "Norwich", 52.6309, 1.2974),
+    ("plymouth", "GB", "Plymouth", 50.3755, -4.1427),
+    # Portugal
+    ("setubal", "PT", "Setubal", 38.5244, -8.8882),
+    ("leiria", "PT", "Leiria", 39.7436, -8.8071),
+    ("viseu", "PT", "Viseu", 40.6566, -7.9125),
+    ("guimaraes", "PT", "Guimaraes", 41.4425, -8.2918),
+    ("covilha", "PT", "Covilha", 40.2804, -7.5046),
+    ("vila-real", "PT", "Vila Real", 41.3006, -7.7441),
+    ("funchal", "PT", "Funchal", 32.6669, -16.9241),
+    ("ponta-delgada", "PT", "Ponta Delgada", 37.7412, -25.6756),
+    ("portimao", "PT", "Portimao", 37.1362, -8.5377),
+    ("santarem", "PT", "Santarem", 39.2362, -8.6860),
+    ("castelo-branco", "PT", "Castelo Branco", 39.8222, -7.4909),
+    ("braganca", "PT", "Braganca", 41.8061, -6.7567),
+    # Poland
+    ("gdynia", "PL", "Gdynia", 54.5189, 18.5305),
+    ("sopot", "PL", "Sopot", 54.4416, 18.5601),
+    ("olsztyn", "PL", "Olsztyn", 53.7784, 20.4801),
+    ("rzeszow", "PL", "Rzeszow", 50.0412, 21.9991),
+    ("kielce", "PL", "Kielce", 50.8661, 20.6286),
+    ("opole", "PL", "Opole", 50.6751, 17.9213),
+    ("zielona-gora", "PL", "Zielona Gora", 51.9356, 15.5062),
+    ("czestochowa", "PL", "Czestochowa", 50.8118, 19.1203),
+    ("radom", "PL", "Radom", 51.4027, 21.1471),
+    ("gliwice", "PL", "Gliwice", 50.2945, 18.6714),
+    ("zabrze", "PL", "Zabrze", 50.3249, 18.7857),
+    ("bytom", "PL", "Bytom", 50.3484, 18.9157),
+    ("bielsko-biala", "PL", "Bielsko-Biala", 49.8224, 19.0584),
+    ("koszalin", "PL", "Koszalin", 54.1944, 16.1715),
+    ("slupsk", "PL", "Slupsk", 54.4641, 17.0285),
+    # Netherlands
+    ("the-hague", "NL", "The Hague", 52.0705, 4.3007),
+    ("tilburg", "NL", "Tilburg", 51.5606, 5.0919),
+    ("breda", "NL", "Breda", 51.5719, 4.7683),
+    ("enschede", "NL", "Enschede", 52.2215, 6.8937),
+    ("wageningen", "NL", "Wageningen", 51.9692, 5.6654),
+    ("arnhem", "NL", "Arnhem", 51.9851, 5.8987),
+    ("zwolle", "NL", "Zwolle", 52.5168, 6.0830),
+    ("leeuwarden", "NL", "Leeuwarden", 53.2012, 5.7999),
+    ("haarlem", "NL", "Haarlem", 52.3874, 4.6462),
+    # Belgium
+    ("bruges", "BE", "Bruges", 51.2093, 3.2247),
+    ("namur", "BE", "Namur", 50.4674, 4.8719),
+    ("mons", "BE", "Mons", 50.4542, 3.9523),
+    ("hasselt", "BE", "Hasselt", 50.9307, 5.3325),
+    ("kortrijk", "BE", "Kortrijk", 50.8279, 3.2649),
+    ("louvain-la-neuve", "BE", "Louvain-la-Neuve", 50.6681, 4.6118),
+    ("charleroi", "BE", "Charleroi", 50.4108, 4.4446),
+    # Austria
+    ("linz", "AT", "Linz", 48.3069, 14.2858),
+    ("klagenfurt", "AT", "Klagenfurt", 46.6365, 14.3122),
+    ("leoben", "AT", "Leoben", 47.3765, 15.0914),
+    ("krems", "AT", "Krems", 48.4092, 15.6142),
+    ("st-polten", "AT", "St. Polten", 48.2047, 15.6256),
+    # Switzerland
+    ("lugano", "CH", "Lugano", 46.0037, 8.9511),
+    ("st-gallen", "CH", "St. Gallen", 47.4245, 9.3767),
+    ("fribourg", "CH", "Fribourg", 46.8065, 7.1620),
+    ("neuchatel", "CH", "Neuchatel", 46.9900, 6.9293),
+    ("winterthur", "CH", "Winterthur", 47.4988, 8.7237),
+    ("lucerne", "CH", "Lucerne", 47.0502, 8.3093),
+    # Czechia
+    ("ostrava", "CZ", "Ostrava", 49.8209, 18.2625),
+    ("liberec", "CZ", "Liberec", 50.7663, 15.0543),
+    ("ceske-budejovice", "CZ", "Ceske Budejovice", 48.9745, 14.4743),
+    ("hradec-kralove", "CZ", "Hradec Kralove", 50.2104, 15.8252),
+    ("pardubice", "CZ", "Pardubice", 50.0343, 15.7812),
+    ("zlin", "CZ", "Zlin", 49.2244, 17.6628),
+    # Slovakia
+    ("zilina", "SK", "Zilina", 49.2231, 18.7394),
+    ("nitra", "SK", "Nitra", 48.3061, 18.0764),
+    ("banska-bystrica", "SK", "Banska Bystrica", 48.7363, 19.1462),
+    ("trnava", "SK", "Trnava", 48.3774, 17.5872),
+    ("presov", "SK", "Presov", 48.9984, 21.2339),
+    # Hungary
+    ("gyor", "HU", "Gyor", 47.6875, 17.6504),
+    ("miskolc", "HU", "Miskolc", 48.1035, 20.7784),
+    ("veszprem", "HU", "Veszprem", 47.0933, 17.9115),
+    ("sopron", "HU", "Sopron", 47.6817, 16.5845),
+    ("eger", "HU", "Eger", 47.9025, 20.3772),
+    ("godollo", "HU", "Godollo", 47.5966, 19.3552),
+    # Romania
+    ("constanta", "RO", "Constanta", 44.1598, 28.6348),
+    ("craiova", "RO", "Craiova", 44.3302, 23.7949),
+    ("galati", "RO", "Galati", 45.4353, 28.0080),
+    ("oradea", "RO", "Oradea", 47.0465, 21.9189),
+    ("sibiu", "RO", "Sibiu", 45.7983, 24.1256),
+    ("arad", "RO", "Arad", 46.1866, 21.3123),
+    ("ploiesti", "RO", "Ploiesti", 44.9462, 26.0254),
+    ("suceava", "RO", "Suceava", 47.6635, 26.2732),
+    ("targu-mures", "RO", "Targu Mures", 46.5386, 24.5575),
+    # Bulgaria
+    ("burgas", "BG", "Burgas", 42.5048, 27.4626),
+    ("ruse", "BG", "Ruse", 43.8356, 25.9657),
+    ("stara-zagora", "BG", "Stara Zagora", 42.4258, 25.6345),
+    ("veliko-tarnovo", "BG", "Veliko Tarnovo", 43.0757, 25.6172),
+    ("blagoevgrad", "BG", "Blagoevgrad", 42.0209, 23.0943),
+    # Greece
+    ("larissa", "GR", "Larissa", 39.6390, 22.4191),
+    ("kavala", "GR", "Kavala", 40.9396, 24.4069),
+    ("komotini", "GR", "Komotini", 41.1224, 25.4066),
+    ("xanthi", "GR", "Xanthi", 41.1349, 24.8880),
+    ("kalamata", "GR", "Kalamata", 37.0389, 22.1142),
+    ("alexandroupoli", "GR", "Alexandroupoli", 40.8457, 25.8739),
+    ("mytilene", "GR", "Mytilene", 39.1067, 26.5547),
+    ("syros", "GR", "Syros", 37.4446, 24.9429),
+    ("chios", "GR", "Chios", 38.3682, 26.1358),
+    ("samos", "GR", "Samos", 37.7548, 26.9765),
+    ("agrinio", "GR", "Agrinio", 38.6214, 21.4078),
+    ("trikala", "GR", "Trikala", 39.5557, 21.7679),
+    # Croatia
+    ("osijek", "HR", "Osijek", 45.5550, 18.6955),
+    ("pula", "HR", "Pula", 44.8666, 13.8496),
+    ("dubrovnik", "HR", "Dubrovnik", 42.6507, 18.0944),
+    ("varazdin", "HR", "Varazdin", 46.3057, 16.3366),
+    ("sibenik", "HR", "Sibenik", 43.7350, 15.8952),
+    # Slovenia
+    ("koper", "SI", "Koper", 45.5481, 13.7302),
+    ("nova-gorica", "SI", "Nova Gorica", 45.9560, 13.6484),
+    ("celje", "SI", "Celje", 46.2397, 15.2677),
+    # Nordic countries
+    ("malmo", "SE", "Malmo", 55.6050, 13.0038),
+    ("linkoping", "SE", "Linkoping", 58.4108, 15.6214),
+    ("umea", "SE", "Umea", 63.8258, 20.2630),
+    ("orebro", "SE", "Orebro", 59.2753, 15.2134),
+    ("karlstad", "SE", "Karlstad", 59.4022, 13.5115),
+    ("vaxjo", "SE", "Vaxjo", 56.8790, 14.8059),
+    ("jonkoping", "SE", "Jonkoping", 57.7826, 14.1618),
+    ("lulea", "SE", "Lulea", 65.5848, 22.1567),
+    ("stavanger", "NO", "Stavanger", 58.9700, 5.7331),
+    ("tromso", "NO", "Tromso", 69.6492, 18.9553),
+    ("kristiansand", "NO", "Kristiansand", 58.1467, 7.9956),
+    ("as-norway", "NO", "As", 59.6625, 10.7905),
+    ("bodo", "NO", "Bodo", 67.2804, 14.4049),
+    ("odense", "DK", "Odense", 55.4038, 10.4024),
+    ("aalborg", "DK", "Aalborg", 57.0488, 9.9217),
+    ("roskilde", "DK", "Roskilde", 55.6415, 12.0803),
+    ("esbjerg", "DK", "Esbjerg", 55.4765, 8.4594),
+    ("kolding", "DK", "Kolding", 55.4904, 9.4722),
+    ("oulu", "FI", "Oulu", 65.0121, 25.4651),
+    ("jyvaskyla", "FI", "Jyvaskyla", 62.2426, 25.7473),
+    ("vaasa", "FI", "Vaasa", 63.0951, 21.6165),
+    ("kuopio", "FI", "Kuopio", 62.8924, 27.6770),
+    ("joensuu", "FI", "Joensuu", 62.6010, 29.7636),
+    ("lappeenranta", "FI", "Lappeenranta", 61.0587, 28.1887),
+    ("rovaniemi", "FI", "Rovaniemi", 66.5039, 25.7294),
+    ("akureyri", "IS", "Akureyri", 65.6885, -18.1262),
+    # Baltics
+    ("parnu", "EE", "Parnu", 58.3859, 24.4971),
+    ("narva", "EE", "Narva", 59.3797, 28.1791),
+    ("liepaja", "LV", "Liepaja", 56.5047, 21.0108),
+    ("daugavpils", "LV", "Daugavpils", 55.8747, 26.5362),
+    ("jelgava", "LV", "Jelgava", 56.6511, 23.7213),
+    ("valmiera", "LV", "Valmiera", 57.5385, 25.4242),
+    ("klaipeda", "LT", "Klaipeda", 55.7033, 21.1443),
+    ("siauliai", "LT", "Siauliai", 55.9349, 23.3137),
+    ("panevezys", "LT", "Panevezys", 55.7348, 24.3575),
+    # Ireland
+    ("limerick", "IE", "Limerick", 52.6638, -8.6267),
+    ("waterford", "IE", "Waterford", 52.2593, -7.1101),
+    ("maynooth", "IE", "Maynooth", 53.3813, -6.5918),
+    ("sligo", "IE", "Sligo", 54.2766, -8.4761),
+    ("athlone", "IE", "Athlone", 53.4239, -7.9407),
+    # Balkans & Eastern Europe
+    ("nis", "RS", "Nis", 43.3209, 21.8958),
+    ("kragujevac", "RS", "Kragujevac", 44.0128, 20.9114),
+    ("subotica", "RS", "Subotica", 46.1005, 19.6656),
+    ("banja-luka", "BA", "Banja Luka", 44.7722, 17.1910),
+    ("mostar", "BA", "Mostar", 43.3438, 17.8078),
+    ("tuzla", "BA", "Tuzla", 44.5384, 18.6671),
+    ("bitola", "MK", "Bitola", 41.0297, 21.3292),
+    ("ohrid", "MK", "Ohrid", 41.1231, 20.8016),
+    ("stip", "MK", "Stip", 41.7458, 22.1958),
+    ("durres", "AL", "Durres", 41.3246, 19.4565),
+    ("shkoder", "AL", "Shkoder", 42.0693, 19.5033),
+    ("vlore", "AL", "Vlore", 40.4661, 19.4914),
+    ("elbasan", "AL", "Elbasan", 41.1125, 20.0822),
+    ("niksic", "ME", "Niksic", 42.7731, 18.9445),
+    ("kotor", "ME", "Kotor", 42.4247, 18.7712),
+    ("budva", "ME", "Budva", 42.2911, 18.8403),
+    ("pristina", "XK", "Pristina", 42.6629, 21.1655),
+    ("chisinau", "MD", "Chisinau", 47.0105, 28.8638),
+    ("odesa", "UA", "Odesa", 46.4825, 30.7233),
+    ("kharkiv", "UA", "Kharkiv", 49.9935, 36.2304),
+    ("dnipro", "UA", "Dnipro", 48.4647, 35.0462),
+    ("chernivtsi", "UA", "Chernivtsi", 48.2921, 25.9358),
+    ("ivano-frankivsk", "UA", "Ivano-Frankivsk", 48.9226, 24.7111),
+    ("vinnytsia", "UA", "Vinnytsia", 49.2331, 28.4682),
+    ("tbilisi", "GE", "Tbilisi", 41.7151, 44.8271),
+    ("batumi", "GE", "Batumi", 41.6168, 41.6367),
+    ("yerevan", "AM", "Yerevan", 40.1792, 44.4991),
+    # Turkey
+    ("antalya", "TR", "Antalya", 36.8969, 30.7133),
+    ("bursa", "TR", "Bursa", 40.1885, 29.0610),
+    ("eskisehir", "TR", "Eskisehir", 39.7767, 30.5206),
+    ("adana", "TR", "Adana", 37.0000, 35.3213),
+    ("konya", "TR", "Konya", 37.8746, 32.4932),
+    ("trabzon", "TR", "Trabzon", 41.0027, 39.7168),
+    ("gaziantep", "TR", "Gaziantep", 37.0662, 37.3833),
+    ("canakkale", "TR", "Canakkale", 40.1553, 26.4142),
+    ("sakarya", "TR", "Sakarya", 40.7569, 30.3783),
+    ("kocaeli", "TR", "Kocaeli", 40.8533, 29.8815),
+    # Cyprus
+    ("larnaca", "CY", "Larnaca", 34.9003, 33.6232),
+    ("paphos", "CY", "Paphos", 34.7754, 32.4218),
+    ("famagusta", "CY", "Famagusta", 35.1250, 33.9417),
+    # Microstates & territories
+    ("andorra-la-vella", "AD", "Andorra la Vella", 42.5063, 1.5218),
+    ("monaco", "MC", "Monaco", 43.7384, 7.4246),
+    ("san-marino", "SM", "San Marino", 43.9424, 12.4578),
+    ("vaduz", "LI", "Vaduz", 47.1410, 9.5209),
+    ("gibraltar", "GI", "Gibraltar", 36.1408, -5.3536),
+    ("torshavn", "FO", "Torshavn", 62.0079, -6.7910),
+]
+
+
+def _auto_local_links(cc: str, name: str, slug: str) -> List[Tuple[str, str]]:
+    s = re.sub(r"[^a-z0-9]+", "-", slug.lower()).strip("-")
+    if cc == "ES":
+        return _es_links(s)
+    if cc == "IT":
+        return _it_links(s)
+    if cc == "FR":
+        return _fr_links(name)
+    if cc == "DE":
+        return [("WG-Gesucht", f"https://www.wg-gesucht.de/wohnungen-in-{urllib.parse.quote(name)}.html"), ("ImmoScout24", f"https://www.immobilienscout24.de/Suche/de/{s}/wohnung-mieten")]
+    if cc == "PT":
+        return _pt_links(s)
+    if cc == "PL":
+        return [("Otodom", f"https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/{s}"), ("OLX", f"https://www.olx.pl/nieruchomosci/mieszkania/wynajem/{s}/"), ("Adresowo", f"https://adresowo.pl/mieszkania/{s}/")]
+    if cc == "NL":
+        return _nl_links(s)
+    if cc == "BE":
+        return _be_links(s)
+    if cc == "CZ":
+        return _cz_links(s, name)
+    if cc == "GB":
+        return _gb_links(name.replace(" ", "-"))
+    if cc == "CH":
+        return _ch_links(name)
+    if cc == "GR":
+        return _gr_links(s)
+    if cc == "TR":
+        return _tr_links(s)
+    if cc == "UA":
+        return _ua_links(s)
+    if cc == "RO":
+        return _ro_links(s)
+    if cc == "HR":
+        return _hr_links(s)
+    if cc == "AT":
+        return [("Willhaben", f"https://www.willhaben.at/iad/immobilien/mietwohnungen/mietwohnung-angebote?keyword={urllib.parse.quote(name)}")]
+    if cc == "IE":
+        return [("Daft.ie", f"https://www.daft.ie/property-for-rent/{s}")]
+    if cc == "SE":
+        return [("Blocket Bostad", f"https://bostad.blocket.se/p2/sv/find-home/?homeTypes=apartment&searchAreas={urllib.parse.quote(name)}")]
+    if cc == "DK":
+        return [("BoligPortal", f"https://www.boligportal.dk/en/apartments/{s}/")]
+    if cc == "NO":
+        return [("Finn.no", f"https://www.finn.no/realestate/lettings/search.html?q={urllib.parse.quote(name)}")]
+    if cc == "FI":
+        return [("Oikotie", f"https://asunnot.oikotie.fi/vuokra-asunnot?locations=%5B{urllib.parse.quote(name)}%5D")]
+    if cc == "HU":
+        return [("Ingatlan.com", f"https://ingatlan.com/lista/kiado+lakas+{s}")]
+    if cc == "SK":
+        return [("Nehnutelnosti.sk", f"https://www.nehnutelnosti.sk/{s}/byty/prenajom/")]
+    if cc == "SI":
+        return [("Nepremicnine.net", f"https://www.nepremicnine.net/oglasi-oddaja/{s}/")]
+    if cc == "BG":
+        return [("Imot.bg", f"https://www.imot.bg/pcgi/imot.cgi?act=3&slink={s}")]
+    return []
+
+
+for _cid, _cc, _cname, _clat, _clng in _EXTRA_EU_CITIES:
+    if _cid in EUROPE_CITY_SLUGS:
+        continue
+    _country_name, _ = _COUNTRY_META.get(_cc, ("Europe", _cc.lower()))
+    _ha_city = re.sub(r"[^A-Za-z0-9]+", "-", _cname).strip("-")
+    _slug = re.sub(r"[^a-z0-9]+", "-", _cname.lower()).strip("-")
+    EUROPE_CITY_SLUGS[_cid] = _c(
+        _cc, _country_name, _cname, _clat, _clng,
+        f"{_ha_city}--{_country_name}",
+        spota=_slug, uni=_slug, flatio=_slug, erasm=_slug,
+        local=_auto_local_links(_cc, _cname, _slug),
+    )
+
 
 def get_city_info(city_id: str) -> Optional[Dict[str, Any]]:
     return EUROPE_CITY_SLUGS.get((city_id or "").lower().strip())

@@ -1251,6 +1251,396 @@ def fetch_listing_detail(url, target="es", title=""):
     }
 
 
+# ---------------------------------------------------------------------------
+# Cached Multi-Modal Transit Endpoint (GET /api/transit)
+# ---------------------------------------------------------------------------
+TRANSIT_CACHE_DIR = os.path.join(APP_DIR, "data", "transit_cache")
+TRANSIT_CACHE_TTL_SEC = 7 * 24 * 3600  # 7 days
+TRANSIT_OVERPASS_MIRRORS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://lz4.overpass-api.de/api/interpreter",
+]
+TRANSIT_BUS_PALETTE = [
+    "#0EA5E9", "#F97316", "#10B981", "#EC4899", "#8B5CF6",
+    "#EF4444", "#EAB308", "#14B8A6", "#6366F1", "#84CC16",
+    "#F43F5E", "#06B6D4", "#D946EF", "#F59E0B", "#22C55E",
+    "#3B82F6", "#A855F7", "#FB7185", "#2DD4BF", "#FB923C",
+]
+TRANSIT_MODE_PALETTES = {
+    "metro": ["#30A3DC", "#E51937", "#FFD000", "#82C341", "#F7941D", "#993399", "#E36DA9", "#0055A4", "#009966", "#996633"],
+    "rail":  ["#008B47", "#004A99", "#E30613", "#F5A800", "#8E3A8D", "#52A9DF", "#8CC63F", "#EA580C"],
+    "tram":  ["#F59E0B", "#14B8A6", "#8B5CF6", "#EC4899", "#06B6D4", "#84CC16"],
+    "bus":   TRANSIT_BUS_PALETTE,
+}
+TRANSIT_OFFICIAL_COLORS = {
+    "madrid": {
+        "1": "#30A3DC", "L1": "#30A3DC", "2": "#E51937", "L2": "#E51937",
+        "3": "#FFD000", "L3": "#FFD000", "4": "#996633", "L4": "#996633",
+        "5": "#82C341", "L5": "#82C341", "6": "#8C8C8C", "L6": "#8C8C8C",
+        "7": "#F7941D", "L7": "#F7941D", "8": "#E36DA9", "L8": "#E36DA9",
+        "9": "#993399", "L9": "#993399", "10": "#0055A4", "L10": "#0055A4",
+        "11": "#009966", "L11": "#009966", "12": "#A68A3E", "L12": "#A68A3E",
+        "R": "#0055A4",
+        "C-1": "#52A9DF", "C1": "#52A9DF", "C-2": "#008B47", "C2": "#008B47",
+        "C-3": "#8E3A8D", "C3": "#8E3A8D", "C-4": "#004A99", "C-4a": "#004A99", "C-4b": "#004A99", "C4": "#004A99",
+        "C-5": "#F5A800", "C5": "#F5A800", "C-7": "#E30613", "C7": "#E30613",
+        "C-8": "#6B7280", "C8": "#6B7280", "C-9": "#F97316", "C9": "#F97316",
+        "C-10": "#8CC63F", "C10": "#8CC63F",
+        "ML1": "#3B82F6", "ML2": "#9333EA", "ML3": "#EF4444", "ML4": "#10B981",
+    },
+    "barcelona": {
+        "L1": "#E1251B", "L2": "#9B26B6", "L3": "#009E49", "L4": "#F7B500",
+        "L5": "#0072CE", "L6": "#7C6992", "L7": "#A0522D", "L8": "#E47BB2",
+        "L9N": "#F77F00", "L9S": "#F77F00", "L10N": "#00A3E0", "L10S": "#00A3E0", "L11": "#84BD00",
+    },
+    "warsaw": {"M1": "#0066B3", "M2": "#E30613", "S1": "#E30613", "S2": "#009640", "S3": "#FFD000", "S4": "#9333EA"},
+}
+_TRANSIT_LOCK = threading.Lock()
+_TRANSIT_LONG_DIST_RE = re.compile(r"^(ICE|TGV|AVE|AVLO|IRYO|OUIGO|EUROSTAR|THALYS|NIGHTJET|NJ|EC|IC|EN|FRECCIAROSSA|ITALO|MD|LD|ALVIA|EUROMED|INTERCITY|TALGO)\b", re.I)
+_BUS_COACH_RE = re.compile(r"\b(flixbus|blablacar|blablabus|eurolines|alsa|avanza|socibus|damas|monbus|national\s+express|megabus|ouibus|sindbad|regiojet|student\s+agency|ecolines|lux\s+express|marinobus|itabus|long[\s_-]?distance|intercity|coach)\b", re.I)
+_MADRID_CERCANIAS_RE = re.compile(r"^C-?\d+[a-z]?$", re.I)
+
+
+def _haversine_km(lat1, lng1, lat2, lng2):
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(min(1.0, math.sqrt(a)))
+
+
+def _tr_norm_stop_key(name):
+    import unicodedata
+    s = unicodedata.normalize("NFD", str(name or ""))
+    s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn").lower()
+    s = re.sub(r"\b(metro|estacion|station|bahnhof|gare|stazione|przystanek|stop|parada|cercanias)\b", "", s)
+    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+
+
+def _tr_hash_color(ref, mode):
+    pal = TRANSIT_MODE_PALETTES.get(mode, TRANSIT_MODE_PALETTES["metro"])
+    h = 0
+    for ch in str(ref or "X"):
+        h = ((h << 5) - h + ord(ch)) & 0xFFFFFFFF
+    return pal[abs(h if h < 0x80000000 else h - 0x100000000) % len(pal)]
+
+
+def _tr_color(raw, city_id, ref, mode):
+    c = str(raw or "").strip()
+    if mode != "bus" and re.match(r"^#([0-9a-f]{3}|[0-9a-f]{6})$", c, re.I):
+        return c
+    if mode == "bus" and re.match(r"^#([0-9a-f]{3}|[0-9a-f]{6})$", c, re.I):
+        # Use vibrant palette for monochrome grey/black bus tags
+        if c.lower() not in ("#000", "#000000", "#fff", "#ffffff", "#808080", "#333333", "#666666"):
+            return c
+    cmap = TRANSIT_OFFICIAL_COLORS.get(city_id) or {}
+    if ref and ref in cmap:
+        return cmap[ref]
+    return _tr_hash_color(ref, mode)
+
+
+def _tr_format_ref(tags, mode):
+    ref = str((tags or {}).get("ref") or (tags or {}).get("short_name") or "").strip()
+    if not ref and (tags or {}).get("name"):
+        m = re.search(r"\b([LMURSTNC]\d+[A-Za-z]?|ML\d+|C-\d+[a-z]?|RER\s?[A-E]|\d{1,3}[A-Z]?)\b", str(tags["name"]))
+        ref = m.group(1) if m else re.split(r"[:(–—-]", str(tags["name"]))[0].strip()[:14]
+    if not ref:
+        ref = {"metro": "M", "rail": "C", "tram": "T", "bus": "B"}.get(mode, "L")
+    if mode == "metro" and ref.isdigit():
+        ref = "L" + ref
+    return ref
+
+
+def _tr_simplify(pts, min_deg=0.00018):
+    if not pts or len(pts) <= 2:
+        return pts or []
+    out = [pts[0]]
+    last = pts[0]
+    for p in pts[1:-1]:
+        if abs(p[0] - last[0]) + abs(p[1] - last[1]) >= min_deg:
+            out.append(p)
+            last = p
+    out.append(pts[-1])
+    return out
+
+
+def _tr_build_overpass_query(mode, lat, lng):
+    spans = {
+        "metro": (0.20, 0.27),
+        "rail":  (0.26, 0.34),
+        "tram":  (0.16, 0.22),
+        "bus":   (0.10, 0.14),
+    }
+    d_lat, d_lng = spans.get(mode, (0.14, 0.18))
+    b = f"{round(lat - d_lat, 5)},{round(lng - d_lng, 5)},{round(lat + d_lat, 5)},{round(lng + d_lng, 5)}"
+    if mode == "metro":
+        return f"""[out:json][timeout:25];
+(relation["route"="subway"]({b});)->.rels;
+.rels out geom;
+(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");node(r.rels:"platform_entry_only");node(r.rels:"platform_exit_only");way(r.rels:"platform"););
+out center tags;"""
+    if mode == "rail":
+        return f"""[out:json][timeout:25];
+(
+  relation["route"="train"]["service"~"^(commuter|suburban)$"]({b});
+  relation["route"="train"]["network"~"Cercan|Rodalies|RER|Transilien|S-Bahn|Overground|Elizabeth|SKM|Passante|Suburbano|Euskotren|FGC|Proastiakos|HÉV|Pendeltåg|S-tog|DART|Esko|Sprinter|S-Trein|FL"]({b});
+  relation["route"="light_rail"]["network"~"Cercan|RER|S-Bahn|Overground|DLR|FGC|Euskotren|Suburbano"]({b});
+)->.rels;
+.rels out geom 120;
+(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");way(r.rels:"platform"););
+out center tags;"""
+    if mode == "tram":
+        return f"""[out:json][timeout:25];
+(relation["route"~"^(tram|light_rail)$"]({b});)->.rels;
+.rels out geom 120;
+(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");way(r.rels:"platform"););
+out center tags;"""
+    return f"""[out:json][timeout:25];
+(relation["route"~"^(bus|trolleybus)$"]["tourism"!~"."]["service"!="long_distance"]({b});)->.rels;
+.rels out geom 160;
+(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");way(r.rels:"platform");node["highway"="bus_stop"]({b});node["public_transport"~"^(platform|stop_position)$"]["bus"="yes"]({b}););
+out center tags;"""
+
+
+def _tr_post_overpass(query):
+    import urllib.request
+    import ssl
+    ctx = ssl.create_default_context()
+    last_err = None
+    body = ("data=" + urllib.parse.quote(query)).encode("utf-8")
+    for endpoint in TRANSIT_OVERPASS_MIRRORS:
+        try:
+            req = urllib.request.Request(
+                endpoint,
+                data=body,
+                headers={
+                    "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+                    "User-Agent": "FlatEU/1.0 TransitCache (https://github.com/pabloburgos/flatpulse)",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=25, context=ctx) as resp:
+                if resp.status == 200:
+                    return json.loads(resp.read().decode("utf-8", "replace"))
+        except Exception as exc:
+            last_err = exc
+    raise last_err or RuntimeError("all_overpass_mirrors_failed")
+
+
+def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
+    els = raw_json.get("elements") if isinstance(raw_json, dict) else []
+    els = els if isinstance(els, list) else []
+    radii = {"bus": 13.0, "tram": 18.0, "metro": 22.0, "rail": 30.0}
+    max_r = radii.get(mode, 18.0)
+
+    node_idx = {}
+    way_center_idx = {}
+    standalone_stops = []
+
+    for el in els:
+        et = el.get("type")
+        tags = el.get("tags") or {}
+        name = tags.get("name") or tags.get("name:es") or tags.get("name:en") or tags.get("official_name") or ""
+        if et == "node" and isinstance(el.get("lat"), (int, float)) and isinstance(el.get("lon"), (int, float)):
+            lat_v, lng_v = float(el["lat"]), float(el["lon"])
+            node_idx[el["id"]] = (lat_v, lng_v, str(name))
+            if mode == "bus" and name and (tags.get("highway") == "bus_stop" or tags.get("public_transport") in ("platform", "stop_position")):
+                if _haversine_km(center_lat, center_lng, lat_v, lng_v) <= max_r:
+                    standalone_stops.append({"name": str(name).strip(), "lat": round(lat_v, 5), "lng": round(lng_v, 5)})
+        elif et == "way" and isinstance(el.get("center"), dict):
+            c = el["center"]
+            if isinstance(c.get("lat"), (int, float)) and isinstance(c.get("lon"), (int, float)):
+                way_center_idx[el["id"]] = (float(c["lat"]), float(c["lon"]), str(name))
+
+    lines_map = {}
+    for el in els:
+        if el.get("type") != "relation" or not isinstance(el.get("members"), list):
+            continue
+        tags = el.get("tags") or {}
+        if mode == "bus":
+            if tags.get("tourism") or tags.get("service") == "long_distance" or tags.get("coach") == "yes":
+                continue
+            coach_meta = f"{tags.get('name') or ''} {tags.get('operator') or ''} {tags.get('network') or ''} {tags.get('brand') or ''}"
+            if _BUS_COACH_RE.search(coach_meta):
+                continue
+        ref = _tr_format_ref(tags, mode)
+        if mode == "rail":
+            if _TRANSIT_LONG_DIST_RE.match(ref):
+                continue
+            if city_id == "madrid" and not _MADRID_CERCANIAS_RE.match(ref):
+                continue
+            net = str(tags.get("network") or "")
+            if city_id == "madrid" and net and not re.search(r"cercan", net, re.I):
+                continue
+        key = f"{mode}:{ref.upper()}"
+        entry = lines_map.get(key)
+        if not entry:
+            entry = {
+                "id": ref,
+                "name": str(tags.get("name") or ref),
+                "color": _tr_color(tags.get("colour") or tags.get("color"), city_id, ref, mode),
+                "segments": [],
+                "stops": [],
+                "itinerary": [],
+                "_seg_hashes": set(),
+                "_stop_keys": set(),
+            }
+            lines_map[key] = entry
+
+        rel_itin = []
+        rel_itin_seen = set()
+        for m in el["members"]:
+            mt = m.get("type")
+            role = str(m.get("role") or "")
+            if mt == "way" and isinstance(m.get("geometry"), list) and len(m["geometry"]) >= 2:
+                if "platform" in role.lower():
+                    w_info = way_center_idx.get(m.get("ref"))
+                    if w_info and w_info[2] and _haversine_km(center_lat, center_lng, w_info[0], w_info[1]) <= max_r:
+                        sk = _tr_norm_stop_key(w_info[2])
+                        st_obj = {"name": w_info[2].strip(), "lat": round(w_info[0], 5), "lng": round(w_info[1], 5)}
+                        if sk and sk not in entry["_stop_keys"]:
+                            entry["_stop_keys"].add(sk)
+                            entry["stops"].append(st_obj)
+                        if sk and sk not in rel_itin_seen:
+                            rel_itin_seen.add(sk)
+                            rel_itin.append(st_obj)
+                    continue
+                raw_pts = [
+                    [round(float(g["lat"]), 5), round(float(g["lon"]), 5)]
+                    for g in m["geometry"]
+                    if isinstance(g.get("lat"), (int, float)) and isinstance(g.get("lon"), (int, float))
+                    and _haversine_km(center_lat, center_lng, float(g["lat"]), float(g["lon"])) <= max_r
+                ]
+                pts = _tr_simplify(raw_pts, 0.00022 if mode == "bus" else 0.00015)
+                if len(pts) < 2:
+                    continue
+                a, b, mid = pts[0], pts[-1], pts[len(pts) // 2]
+                k1 = f"{a[0]:.4f},{a[1]:.4f}|{mid[0]:.4f},{mid[1]:.4f}|{b[0]:.4f},{b[1]:.4f}"
+                k2 = f"{b[0]:.4f},{b[1]:.4f}|{mid[0]:.4f},{mid[1]:.4f}|{a[0]:.4f},{a[1]:.4f}"
+                if k1 not in entry["_seg_hashes"] and k2 not in entry["_seg_hashes"]:
+                    entry["_seg_hashes"].add(k1)
+                    entry["segments"].append(pts)
+            elif mt == "node" and (not role or re.search(r"stop|platform", role, re.I)):
+                info = node_idx.get(m.get("ref"))
+                if info and info[2] and _haversine_km(center_lat, center_lng, info[0], info[1]) <= max_r:
+                    st_obj = {"name": info[2].strip(), "lat": round(info[0], 5), "lng": round(info[1], 5)}
+                    sk = _tr_norm_stop_key(info[2])
+                    if sk and sk not in entry["_stop_keys"]:
+                        entry["_stop_keys"].add(sk)
+                        entry["stops"].append(st_obj)
+                    if sk and sk not in rel_itin_seen:
+                        rel_itin_seen.add(sk)
+                        rel_itin.append(st_obj)
+        if len(rel_itin) > len(entry["itinerary"]):
+            entry["itinerary"] = rel_itin
+
+    lines = []
+    stop_buckets = {}
+    for ln in lines_map.values():
+        if not ln["segments"]:
+            continue
+        itin = ln["itinerary"] if len(ln["itinerary"]) >= 2 else ln["stops"]
+        dist_km = 0.0
+        for i in range(1, len(itin)):
+            dist_km += _haversine_km(itin[i - 1]["lat"], itin[i - 1]["lng"], itin[i]["lat"], itin[i]["lng"])
+        line_out = {
+            "id": ln["id"],
+            "name": ln["name"],
+            "color": ln["color"],
+            "mode": mode,
+            "segments": ln["segments"],
+            "stops": ln["stops"],
+            "itinerary": itin,
+            "distanceKm": round(dist_km, 1),
+        }
+        lines.append(line_out)
+        for st in ln["stops"]:
+            kb = _tr_norm_stop_key(st["name"])
+            if not kb:
+                continue
+            glat, glng = int(round(st["lat"] * 550)), int(round(st["lng"] * 550))
+            bucket = None
+            for dlat in (-1, 0, 1):
+                for dlng in (-1, 0, 1):
+                    probe = stop_buckets.get((kb, glat + dlat, glng + dlng))
+                    if probe:
+                        bucket = probe
+                        break
+                if bucket:
+                    break
+            if not bucket:
+                bucket = {"name": st["name"], "lat": st["lat"], "lng": st["lng"], "mode": mode, "lines": [], "_ids": set()}
+                stop_buckets[(kb, glat, glng)] = bucket
+            if ln["id"] not in bucket["_ids"]:
+                bucket["_ids"].add(ln["id"])
+                bucket["lines"].append({"id": ln["id"], "color": ln["color"], "mode": mode})
+
+    lines.sort(key=lambda x: [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", str(x["id"]))])
+    stops = []
+    existing_keys = set()
+    for b in stop_buckets.values():
+        b["lines"].sort(key=lambda x: [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", str(x["id"]))])
+        stops.append({"name": b["name"], "lat": b["lat"], "lng": b["lng"], "mode": mode, "lines": b["lines"]})
+        existing_keys.add((_tr_norm_stop_key(b["name"]), int(round(b["lat"] * 500)), int(round(b["lng"] * 500))))
+
+    if mode == "bus":
+        for st in standalone_stops:
+            k = (_tr_norm_stop_key(st["name"]), int(round(st["lat"] * 500)), int(round(st["lng"] * 500)))
+            if k[0] and k not in existing_keys:
+                existing_keys.add(k)
+                stops.append({"name": st["name"], "lat": st["lat"], "lng": st["lng"], "mode": "bus", "lines": []})
+
+    return {"ok": True, "source": "osm", "mode": mode, "lines": lines, "stops": stops}
+
+
+def fetch_cached_transit(city_id, mode, lat=None, lng=None):
+    cid = re.sub(r"[^a-z0-9_-]", "", str(city_id or "").lower())[:64] or "city"
+    m = str(mode or "").lower().strip()
+    if m not in ("metro", "rail", "tram", "bus"):
+        return {"ok": False, "error": "Invalid mode", "mode": m, "lines": [], "stops": []}
+
+    info = EUROPE_CITY_SLUGS.get(cid)
+    if lat is None or lng is None:
+        if info:
+            lat, lng = float(info["lat"]), float(info["lng"])
+        else:
+            return {"ok": False, "error": "Missing coordinates", "mode": m, "lines": [], "stops": []}
+    else:
+        lat, lng = float(lat), float(lng)
+
+    os.makedirs(TRANSIT_CACHE_DIR, exist_ok=True)
+    cache_path = os.path.join(TRANSIT_CACHE_DIR, f"{cid}_{m}.json")
+    with _TRANSIT_LOCK:
+        if os.path.exists(cache_path):
+            age = time.time() - os.path.getmtime(cache_path)
+            if age < TRANSIT_CACHE_TTL_SEC:
+                try:
+                    with open(cache_path, "r", encoding="utf-8") as f:
+                        cached = json.load(f)
+                    if isinstance(cached, dict) and (cached.get("lines") or cached.get("stops")):
+                        cached["cached"] = True
+                        return cached
+                except Exception:
+                    pass
+
+    try:
+        query = _tr_build_overpass_query(m, lat, lng)
+        raw = _tr_post_overpass(query)
+        parsed = _tr_parse_overpass(raw, cid, m, lat, lng)
+        parsed["cached"] = False
+        if parsed.get("lines") or parsed.get("stops"):
+            tmp = f"{cache_path}.tmp.{os.getpid()}"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(parsed, f, ensure_ascii=False)
+            os.replace(tmp, cache_path)
+        return parsed
+    except Exception as exc:
+        return {"ok": False, "source": "unavailable", "mode": m, "error": str(exc), "lines": [], "stops": []}
+
+
 # Backwards-compatible alias
 scrape_live_city = search_europe_city
 
@@ -1339,10 +1729,37 @@ class EuroNestHandler(SimpleHTTPRequestHandler):
             target = qs.get("target", ["es"])[0]
             self._send_json(200, translate_text(text, target=target))
             return
+        if parsed.path == "/api/transit":
+            qs = urllib.parse.parse_qs(parsed.query)
+            city_id = qs.get("city", [""])[0].lower().strip()
+            mode = qs.get("mode", [""])[0].lower().strip()
+            try:
+                lat_q = float(qs["lat"][0]) if qs.get("lat") and qs["lat"][0] else None
+                lng_q = float(qs["lng"][0]) if qs.get("lng") and qs["lng"][0] else None
+            except (ValueError, TypeError):
+                self._send_json(400, {"ok": False, "error": "Invalid lat/lng"})
+                return
+            self._send_json(200, fetch_cached_transit(city_id, mode, lat=lat_q, lng=lng_q))
+            return
         if parsed.path == "/api/search":
             qs = urllib.parse.parse_qs(parsed.query)
             try:
                 city_id = qs.get("city", ["warsaw"])[0].lower().strip()
+                lat_q = qs.get("lat", [""])[0].strip()
+                lng_q = qs.get("lng", [""])[0].strip()
+                cc_q = qs.get("cc", [""])[0].strip().upper()
+                name_q = qs.get("name", [""])[0].strip()
+                if city_id and city_id not in EUROPE_CITY_SLUGS and lat_q and lng_q:
+                    EUROPE_CITY_SLUGS[city_id] = {
+                        "cc": cc_q or "EU",
+                        "country": "Europe",
+                        "name": name_q or city_id.replace("-", " ").title(),
+                        "lat": float(lat_q),
+                        "lng": float(lng_q),
+                        "ha": "", "pepe": "", "spotahome": city_id,
+                        "uniplaces": city_id, "flatio": city_id, "erasmusu": city_id,
+                        "local_links": [],
+                    }
                 min_pln = int(qs.get("min_pln", ["0"])[0])
                 max_pln = int(qs.get("max_pln", ["9000"])[0])
                 min_rooms = int(qs.get("min_rooms", ["0"])[0])

@@ -19,7 +19,7 @@ def main():
     os.makedirs(DOCS_DIR, exist_ok=True)
 
     # Static root files
-    for fname in ("index.html", "styles.css", "app.js", "logos.js", "map-style.js", "transit.js"):
+    for fname in ("index.html", "styles.css", "app.js", "logos.js", "map-style.js", "transit.js", "vehicles3d.js"):
         src = os.path.join(APP_DIR, fname)
         shutil.copy2(src, os.path.join(DOCS_DIR, fname))
 

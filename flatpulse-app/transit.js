@@ -1,20 +1,26 @@
-/* FlatEU Multi-Modal Live Transit Engine (Metro, Cercanías/Rail, Tram, Bus + All Real Stops)
- * Combines instant built-in European transit networks (full Madrid Metro L1-L12+R, Cercanías,
- * Metro Ligero, EMT + flagship cities + Crete campus buses) with live OpenStreetMap Overpass API
- * streaming & 24h cache covering all 194 European Erasmus cities with curved track geometry and stops.
+/* FlatEU Multi-Modal Live Transit Engine (Metro, Cercanías/Rail, Tram/Metro Ligero, Bus + All Real Stops)
+ * Features:
+ *   - Per-city tailored transit profiles & local network labels (e.g. Burgos -> Bus Urbano only,
+ *     Madrid -> Metro, Cercanías C-1..C-10, Metro Ligero, EMT Bus)
+ *   - High-contrast 20-color palette for bus lines
+ *   - Full-city loading with IndexedDB 7-day cache + backend /api/transit + 4 Overpass mirrors
+ *   - Ordered stop itineraries & route distance calculation
  */
 (function () {
   'use strict';
 
   const OVERPASS_ENDPOINTS = [
     'https://overpass-api.de/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
     'https://lz4.overpass-api.de/api/interpreter'
   ];
 
-  const CACHE_PREFIX = 'flateu_tr_v2:';
-  const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+  const IDB_NAME = 'flateu_transit_idb_v3';
+  const IDB_STORE = 'layers';
+  const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
   const memCache = new Map();
+  let idbPromise = null;
 
   const MODE_META = {
     metro: { label: 'Metro', short: 'M', defaultColor: '#5E62F0' },
@@ -27,8 +33,156 @@
     metro: ['#30A3DC', '#E51937', '#FFD000', '#82C341', '#F7941D', '#993399', '#E36DA9', '#0055A4', '#009966', '#996633'],
     rail:  ['#008B47', '#004A99', '#E30613', '#F5A800', '#8E3A8D', '#52A9DF', '#8CC63F', '#EA580C'],
     tram:  ['#F59E0B', '#14B8A6', '#8B5CF6', '#EC4899', '#06B6D4', '#84CC16'],
-    bus:   ['#0EA5E9', '#38BDF8', '#22D3EE', '#6366F1', '#818CF8', '#2DD4BF', '#60A5FA']
+    bus:   [
+      '#0EA5E9', '#F97316', '#10B981', '#EC4899', '#8B5CF6',
+      '#EF4444', '#EAB308', '#14B8A6', '#6366F1', '#84CC16',
+      '#F43F5E', '#06B6D4', '#D946EF', '#F59E0B', '#22C55E',
+      '#3B82F6', '#A855F7', '#FB7185', '#2DD4BF', '#FB923C'
+    ]
   };
+
+  // Per-city custom transit mode availability & official local branding
+  const CITY_TRANSIT_PROFILES = {
+    madrid:    { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Metro', rail: 'Cercanías', tram: 'Metro Ligero', bus: 'EMT Bus' }, defaultMode: 'metro', railRefRegex: /^C-?\d+[a-z]?$/i, radii: { metro: 22, rail: 30, tram: 18, bus: 14 } },
+    barcelona: { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Metro', rail: 'Rodalies', tram: 'TRAM', bus: 'TMB Bus' }, defaultMode: 'metro' },
+    valencia:  { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Metrovalencia', rail: 'Cercanías', tram: 'Tranvía', bus: 'EMT Bus' }, defaultMode: 'metro' },
+    bilbao:    { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Metro Bilbao', rail: 'Cercanías', tram: 'Tranvía', bus: 'Bilbobus' }, defaultMode: 'metro' },
+    sevilla:   { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Metro', rail: 'Cercanías', tram: 'MetroCentro', bus: 'TUSSAM' }, defaultMode: 'metro' },
+    malaga:    { modes: ['metro', 'rail', 'bus'], labels: { metro: 'Metro', rail: 'Cercanías', bus: 'EMT Bus' }, defaultMode: 'metro' },
+    granada:   { modes: ['tram', 'bus'], labels: { tram: 'Metro Granada', bus: 'Bus Urbano' }, defaultMode: 'tram' },
+    zaragoza:  { modes: ['rail', 'tram', 'bus'], labels: { rail: 'Cercanías', tram: 'Tranvía', bus: 'Bus Urbano' }, defaultMode: 'tram' },
+    alicante:  { modes: ['rail', 'tram', 'bus'], labels: { rail: 'Cercanías', tram: 'TRAM Alicante', bus: 'Bus Urbano' }, defaultMode: 'tram' },
+    murcia:    { modes: ['rail', 'tram', 'bus'], labels: { rail: 'Cercanías', tram: 'Tranvía', bus: 'Bus Urbano' }, defaultMode: 'tram' },
+    tenerife:  { modes: ['tram', 'bus'], labels: { tram: 'Tranvía Tenerife', bus: 'Titsa Bus' }, defaultMode: 'tram' },
+    palma:     { modes: ['metro', 'rail', 'bus'], labels: { metro: 'Metro Palma', rail: 'SFM Tren', bus: 'EMT Palma' }, defaultMode: 'bus' },
+    burgos:    { modes: ['bus'], labels: { bus: 'Bus Urbano' }, defaultMode: 'bus', radii: { bus: 12 } },
+    paris:     { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Métro', rail: 'RER', tram: 'Tramway', bus: 'Bus RATP' }, defaultMode: 'metro' },
+    berlin:    { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'U-Bahn', rail: 'S-Bahn', tram: 'Tram', bus: 'BVG Bus' }, defaultMode: 'metro' },
+    munich:    { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'U-Bahn', rail: 'S-Bahn', tram: 'Tram', bus: 'MVG Bus' }, defaultMode: 'metro' },
+    london:    { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Underground', rail: 'Overground', tram: 'Tram / DLR', bus: 'London Bus' }, defaultMode: 'metro' },
+    warsaw:    { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Metro', rail: 'SKM', tram: 'Tramwaje', bus: 'ZTM Bus' }, defaultMode: 'metro' },
+    milan:     { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Metro', rail: 'Suburbano S', tram: 'Tram ATM', bus: 'Bus ATM' }, defaultMode: 'metro' },
+    rome:      { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Metro', rail: 'FL Regionali', tram: 'Tram', bus: 'Bus ATAC' }, defaultMode: 'metro' },
+    lisbon:    { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Metro', rail: 'CP Urbanos', tram: 'Elétricos', bus: 'Carris Bus' }, defaultMode: 'metro' },
+    prague:    { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Metro', rail: 'Esko S', tram: 'Tramvaje', bus: 'PID Bus' }, defaultMode: 'metro' },
+    vienna:    { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'U-Bahn', rail: 'S-Bahn', tram: 'Straßenbahn', bus: 'Bus' }, defaultMode: 'metro' },
+    amsterdam: { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Metro', rail: 'NS Sprinter', tram: 'Tram', bus: 'GVB Bus' }, defaultMode: 'metro' },
+    brussels:  { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Métro', rail: 'Train S', tram: 'Tram', bus: 'Bus STIB' }, defaultMode: 'metro' },
+    budapest:  { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Metró', rail: 'HÉV', tram: 'Villamos', bus: 'BKK Bus' }, defaultMode: 'metro' },
+    athens:    { modes: ['metro', 'rail', 'tram', 'bus'], labels: { metro: 'Metro', rail: 'Proastiakos', tram: 'Tram', bus: 'OASA Bus' }, defaultMode: 'metro' }
+  };
+
+  const CITIES_WITH_METRO = new Set([
+    'madrid', 'barcelona', 'valencia', 'bilbao', 'sevilla', 'malaga', 'palma',
+    'paris', 'lyon', 'marseille', 'lille', 'toulouse', 'rennes',
+    'berlin', 'munich', 'hamburg', 'nuremberg', 'frankfurt',
+    'london', 'glasgow', 'newcastle', 'liverpool',
+    'milan', 'rome', 'naples', 'turin', 'genoa', 'catania', 'brescia',
+    'lisbon', 'porto', 'warsaw', 'prague', 'vienna', 'amsterdam', 'rotterdam',
+    'brussels', 'budapest', 'athens', 'thessaloniki', 'stockholm', 'copenhagen',
+    'helsinki', 'oslo', 'bucharest', 'sofia', 'istanbul', 'ankara', 'izmir',
+    'bursa', 'adana', 'kyiv', 'kharkiv', 'dnipro', 'tbilisi', 'yerevan', 'lausanne'
+  ]);
+
+  const CITIES_WITH_RAIL = new Set([
+    'madrid', 'barcelona', 'valencia', 'bilbao', 'sevilla', 'malaga', 'zaragoza',
+    'alicante', 'murcia', 'san-sebastian', 'cadiz', 'palma', 'alcala-de-henares', 'getafe', 'leganes',
+    'sabadell', 'terrassa', 'badalona', 'santander', 'oviedo', 'gijon',
+    'paris', 'lyon', 'berlin', 'munich', 'hamburg', 'frankfurt', 'stuttgart', 'cologne',
+    'dusseldorf', 'leipzig', 'dresden', 'hannover', 'nuremberg', 'bremen', 'dortmund',
+    'essen', 'bochum', 'duisburg', 'mannheim', 'mainz', 'wiesbaden', 'potsdam', 'rostock', 'magdeburg', 'halle',
+    'london', 'birmingham', 'manchester', 'glasgow', 'leeds', 'liverpool', 'edinburgh', 'cardiff', 'belfast',
+    'warsaw', 'gdansk', 'gdynia', 'sopot', 'krakow', 'wroclaw', 'poznan', 'katowice', 'lodz',
+    'milan', 'rome', 'turin', 'naples', 'genoa', 'bologna', 'florence', 'palermo', 'bari',
+    'lisbon', 'porto', 'coimbra', 'braga', 'aveiro',
+    'prague', 'brno', 'ostrava', 'vienna', 'graz', 'salzburg', 'innsbruck', 'linz',
+    'amsterdam', 'rotterdam', 'utrecht', 'the-hague', 'eindhoven', 'haarlem', 'leiden', 'delft',
+    'brussels', 'antwerp', 'ghent', 'leuven', 'liege', 'charleroi',
+    'budapest', 'athens', 'thessaloniki', 'dublin', 'stockholm', 'gothenburg', 'malmo',
+    'copenhagen', 'oslo', 'helsinki', 'zurich', 'geneva', 'basel', 'bern', 'lausanne', 'lucerne', 'st-gallen', 'winterthur',
+    'bratislava', 'zagreb', 'belgrade', 'istanbul', 'ankara', 'izmir', 'kyiv'
+  ]);
+
+  const CITIES_WITH_TRAM = new Set([
+    'madrid', 'barcelona', 'valencia', 'bilbao', 'sevilla', 'granada', 'zaragoza', 'alicante', 'murcia', 'tenerife', 'vitoria',
+    'paris', 'lyon', 'marseille', 'bordeaux', 'toulouse', 'lille', 'montpellier', 'nantes', 'strasbourg',
+    'grenoble', 'nice', 'dijon', 'clermont-ferrand', 'reims', 'rouen', 'caen', 'orleans', 'besancon',
+    'saint-etienne', 'mulhouse', 'tours', 'angers', 'brest', 'le-havre', 'toulon',
+    'berlin', 'munich', 'hamburg', 'frankfurt', 'cologne', 'dusseldorf', 'stuttgart', 'leipzig',
+    'dresden', 'hannover', 'nuremberg', 'bremen', 'dortmund', 'essen', 'bochum', 'duisburg',
+    'karlsruhe', 'freiburg', 'heidelberg', 'augsburg', 'ulm', 'wurzburg', 'mainz', 'mannheim',
+    'darmstadt', 'kassel', 'erfurt', 'jena', 'halle', 'magdeburg', 'potsdam', 'rostock', 'braunschweig', 'bielefeld', 'chemnitz', 'bonn',
+    'warsaw', 'krakow', 'wroclaw', 'gdansk', 'poznan', 'lodz', 'szczecin', 'bydgoszcz', 'torun', 'katowice', 'olsztyn', 'czestochowa', 'gliwice', 'zabrze', 'bytom', 'elblag',
+    'milan', 'rome', 'turin', 'florence', 'naples', 'venice', 'padua', 'bergamo', 'palermo', 'messina', 'cagliari', 'sassari',
+    'lisbon', 'porto', 'prague', 'brno', 'ostrava', 'plzen', 'olomouc', 'liberec',
+    'vienna', 'graz', 'linz', 'innsbruck', 'amsterdam', 'rotterdam', 'the-hague', 'utrecht',
+    'brussels', 'antwerp', 'ghent', 'charleroi', 'budapest', 'debrecen', 'szeged', 'miskolc',
+    'athens', 'dublin', 'stockholm', 'gothenburg', 'lund', 'oslo', 'bergen', 'trondheim',
+    'helsinki', 'tampere', 'aarhus', 'odense', 'zurich', 'geneva', 'basel', 'bern',
+    'tallinn', 'riga', 'daugavpils', 'liepaja', 'bratislava', 'kosice', 'bucharest', 'cluj', 'iasi', 'timisoara', 'oradea', 'arad', 'craiova', 'galati', 'ploiesti',
+    'sofia', 'zagreb', 'osijek', 'belgrade', 'sarajevo', 'istanbul', 'izmir', 'eskisehir', 'antalya', 'konya', 'bursa', 'kyiv', 'lviv', 'odesa', 'kharkiv', 'dnipro',
+    'london', 'manchester', 'edinburgh', 'birmingham', 'sheffield', 'nottingham', 'croydon'
+  ]);
+
+  const DEFAULT_LABELS_BY_CC = {
+    ES: { metro: 'Metro', rail: 'Cercanías', tram: 'Tranvía', bus: 'Bus Urbano' },
+    FR: { metro: 'Métro', rail: 'RER / TER', tram: 'Tramway', bus: 'Bus' },
+    DE: { metro: 'U-Bahn', rail: 'S-Bahn', tram: 'Tram', bus: 'Bus' },
+    AT: { metro: 'U-Bahn', rail: 'S-Bahn', tram: 'Straßenbahn', bus: 'Bus' },
+    CH: { metro: 'Métro', rail: 'S-Bahn', tram: 'Tram', bus: 'Bus' },
+    IT: { metro: 'Metro', rail: 'Suburbano', tram: 'Tram', bus: 'Bus Urbano' },
+    PT: { metro: 'Metro', rail: 'Comboio', tram: 'Elétrico', bus: 'Autocarro' },
+    PL: { metro: 'Metro', rail: 'SKM / Kolej', tram: 'Tramwaj', bus: 'Autobus' },
+    GB: { metro: 'Metro', rail: 'Rail', tram: 'Tram', bus: 'Bus' },
+    NL: { metro: 'Metro', rail: 'Sprinter', tram: 'Tram', bus: 'Bus' },
+    BE: { metro: 'Métro', rail: 'Train S', tram: 'Tram', bus: 'Bus' },
+    CZ: { metro: 'Metro', rail: 'Esko S', tram: 'Tramvaj', bus: 'Bus' },
+    HU: { metro: 'Metró', rail: 'HÉV', tram: 'Villamos', bus: 'Bus' }
+  };
+
+  function getCityTransitProfile(city) {
+    if (!city) {
+      return { modes: ['bus'], labels: { bus: 'Bus Urbano' }, defaultMode: 'bus', railRefRegex: null, radii: { metro: 22, rail: 30, tram: 18, bus: 13 } };
+    }
+    const id = String(city.id || '').toLowerCase();
+    const cc = String(city.cc || 'EU').toUpperCase();
+    const custom = CITY_TRANSIT_PROFILES[id];
+    if (custom) {
+      return {
+        modes: custom.modes.slice(),
+        labels: Object.assign({}, MODE_META, custom.labels),
+        defaultMode: custom.defaultMode || custom.modes[0] || 'bus',
+        railRefRegex: custom.railRefRegex || null,
+        radii: Object.assign({ metro: 22, rail: 30, tram: 18, bus: 13 }, custom.radii || {})
+      };
+    }
+
+    const modes = [];
+    if (CITIES_WITH_METRO.has(id)) modes.push('metro');
+    if (CITIES_WITH_RAIL.has(id)) modes.push('rail');
+    if (CITIES_WITH_TRAM.has(id)) modes.push('tram');
+    modes.push('bus');
+
+    const ccLabels = DEFAULT_LABELS_BY_CC[cc] || { metro: 'Metro', rail: 'Rail', tram: 'Tram', bus: 'Bus' };
+    return {
+      modes,
+      labels: Object.assign({}, ccLabels),
+      defaultMode: modes[0] || 'bus',
+      railRefRegex: null,
+      radii: { metro: 22, rail: 30, tram: 18, bus: 13 }
+    };
+  }
+
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const r = 6371;
+    const toRad = Math.PI / 180;
+    const p1 = lat1 * toRad;
+    const p2 = lat2 * toRad;
+    const dp = (lat2 - lat1) * toRad;
+    const dl = (lng2 - lng1) * toRad;
+    const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+    return 2 * r * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
 
   // Official line color overrides for clean display when OSM omits a colour tag
   const OFFICIAL_LINE_COLORS = {
@@ -64,8 +218,10 @@
 
   function normalizeColor(raw, cityId, ref, mode) {
     const c = String(raw || '').trim();
-    if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) return c;
-    if (/^[a-z]{3,20}$/i.test(c)) return c;
+    if (mode !== 'bus' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) return c;
+    if (mode === 'bus' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) {
+      if (!/^#(000|000000|fff|ffffff|808080|333|333333|666|666666)$/i.test(c)) return c;
+    }
     const cityMap = OFFICIAL_LINE_COLORS[cityId];
     if (cityMap && ref && cityMap[ref]) return cityMap[ref];
     return hashColor(ref, mode);
@@ -146,13 +302,23 @@
     };
 
     linesInput.forEach((ln) => {
+      const itin = (Array.isArray(ln.itinerary) && ln.itinerary.length >= 2) ? ln.itinerary : (ln.stops || []);
+      let distKm = typeof ln.distanceKm === 'number' ? ln.distanceKm : 0;
+      if (!distKm && itin.length >= 2) {
+        for (let i = 1; i < itin.length; i++) {
+          distKm += haversineKm(itin[i - 1].lat, itin[i - 1].lng, itin[i].lat, itin[i].lng);
+        }
+        distKm = Math.round(distKm * 10) / 10;
+      }
       const lineObj = {
         id: ln.id,
         name: ln.name || ln.id,
         color: ln.color,
         mode,
         segments: ln.segments || [],
-        stops: ln.stops || []
+        stops: ln.stops || [],
+        itinerary: itin,
+        distanceKm: distKm
       };
       lines.push(lineObj);
       lineObj.stops.forEach((st) => addStop(st.name, st.lat, st.lng, lineObj));
@@ -364,30 +530,115 @@
         ])
       ],
       bus: [
-        makeBuiltInLine('C1', 'EMT Circular 1', '#0284C7', [
+        makeBuiltInLine('1', 'EMT 1 · Cristo Rey – Prosperidad', '#0EA5E9', [
+          ['Cristo Rey', 40.4398, -3.7192], ['Moncloa', 40.4348, -3.7195], ['Argüelles', 40.4307, -3.7161],
+          ['Plaza de España', 40.4240, -3.7113], ['Gran Vía', 40.4200, -3.7017], ['Cibeles', 40.4193, -3.6931],
+          ['Puerta de Alcalá', 40.4200, -3.6887], ['Serrano', 40.4257, -3.6867], ['Diego de León', 40.4348, -3.6746],
+          ['Prosperidad', 40.4437, -3.6744]
+        ]),
+        makeBuiltInLine('14', 'EMT 14 · Conde de Casal – Pío XII', '#F97316', [
+          ['Conde de Casal', 40.4071, -3.6708], ['Atocha', 40.4066, -3.6895], ['Neptuno', 40.4153, -3.6941],
+          ['Cibeles', 40.4193, -3.6931], ['Colón', 40.4254, -3.6910], ['Gregorio Marañón', 40.4383, -3.6914],
+          ['Nuevos Ministerios', 40.4464, -3.6920], ['Santiago Bernabéu', 40.4519, -3.6908], ['Pío XII', 40.4631, -3.6758]
+        ]),
+        makeBuiltInLine('C1', 'EMT Circular 1', '#10B981', [
           ['Cuatro Caminos', 40.4469, -3.7038], ['Nuevos Ministerios', 40.4464, -3.6920],
           ['Avenida de América', 40.4379, -3.6766], ['Diego de León', 40.4348, -3.6746],
           ['Manuel Becerra', 40.4279, -3.6692], ['Conde de Casal', 40.4071, -3.6708],
           ['Atocha', 40.4066, -3.6895], ['Embajadores', 40.4052, -3.7024],
           ['Príncipe Pío', 40.4212, -3.7204], ['Moncloa', 40.4348, -3.7195]
         ], true),
-        makeBuiltInLine('27', 'EMT 27 · Embajadores – Plaza de Castilla', '#0EA5E9', [
+        makeBuiltInLine('C2', 'EMT Circular 2', '#EC4899', [
+          ['Moncloa', 40.4348, -3.7195], ['Príncipe Pío', 40.4212, -3.7204],
+          ['Embajadores', 40.4052, -3.7024], ['Atocha', 40.4066, -3.6895],
+          ['Conde de Casal', 40.4071, -3.6708], ['Manuel Becerra', 40.4279, -3.6692],
+          ['Diego de León', 40.4348, -3.6746], ['Avenida de América', 40.4379, -3.6766],
+          ['Nuevos Ministerios', 40.4464, -3.6920], ['Cuatro Caminos', 40.4469, -3.7038]
+        ], true),
+        makeBuiltInLine('27', 'EMT 27 · Embajadores – Plaza de Castilla', '#8B5CF6', [
           ['Embajadores', 40.4052, -3.7024], ['Atocha', 40.4066, -3.6895], ['Neptuno', 40.4153, -3.6941],
           ['Cibeles', 40.4193, -3.6931], ['Colón', 40.4254, -3.6910], ['Gregorio Marañón', 40.4383, -3.6914],
           ['Nuevos Ministerios', 40.4464, -3.6920], ['Santiago Bernabéu', 40.4519, -3.6908], ['Plaza de Castilla', 40.4669, -3.6892]
         ]),
-        makeBuiltInLine('G', 'EMT G · Moncloa – Ciudad Universitaria', '#38BDF8', [
+        makeBuiltInLine('G', 'EMT G · Moncloa – Ciudad Universitaria', '#EF4444', [
           ['Moncloa', 40.4348, -3.7195], ['Avenida Complutense', 40.4408, -3.7245],
           ['Ciudad Universitaria', 40.4437, -3.7267], ['Facultad de Filosofía', 40.4484, -3.7327],
           ['Facultad de Derecho', 40.4445, -3.7305]
         ]),
-        makeBuiltInLine('82', 'EMT 82 · Moncloa – Ciudad Universitaria – Peñagrande', '#06B6D4', [
+        makeBuiltInLine('82', 'EMT 82 · Moncloa – Ciudad Universitaria – Peñagrande', '#14B8A6', [
           ['Moncloa', 40.4348, -3.7195], ['Ciudad Universitaria', 40.4437, -3.7267],
           ['Guzmán el Bueno', 40.4464, -3.7121], ['Francos Rodríguez', 40.4567, -3.7125], ['Peñagrande', 40.4757, -3.7163]
         ]),
-        makeBuiltInLine('F', 'EMT F · Cuatro Caminos – Ciudad Universitaria', '#22D3EE', [
+        makeBuiltInLine('132', 'EMT 132 · Moncloa – Ciudad Universitaria – Hospital La Paz', '#EAB308', [
+          ['Moncloa', 40.4348, -3.7195], ['Ciudad Universitaria', 40.4437, -3.7267],
+          ['Puerta de Hierro', 40.4570, -3.7395], ['Avenida de la Ilustración', 40.4799, -3.7182],
+          ['Barrio del Pilar', 40.4775, -3.7037], ['Hospital La Paz', 40.4810, -3.6870]
+        ]),
+        makeBuiltInLine('F', 'EMT F · Cuatro Caminos – Ciudad Universitaria', '#6366F1', [
           ['Cuatro Caminos', 40.4469, -3.7038], ['Guzmán el Bueno', 40.4464, -3.7121],
           ['Vicente Aleixandre', 40.4464, -3.7186], ['Ciudad Universitaria', 40.4437, -3.7267]
+        ]),
+        makeBuiltInLine('U', 'EMT U · Avenida Séneca – Paraninfo', '#22C55E', [
+          ['Avenida Séneca', 40.4384, -3.7279], ['Ciudad Universitaria', 40.4437, -3.7267],
+          ['Facultad de Medicina', 40.4452, -3.7259], ['Paraninfo', 40.4508, -3.7294]
+        ])
+      ]
+    },
+    burgos: {
+      bus: [
+        makeBuiltInLine('L1', 'Línea 1 · Arzobispo de Castro – Gamonal', '#E51937', [
+          ['Avenida del Arzobispo de Castro', 42.3372, -3.7176], ['El Parral', 42.3408, -3.7125],
+          ['Plaza de Castilla', 42.3413, -3.7061], ['Catedral / Plaza del Rey San Fernando', 42.3409, -3.7042],
+          ['Plaza del Mío Cid', 42.3404, -3.6997], ['Plaza de España', 42.3435, -3.6971],
+          ['Calle Vitoria (Hacienda)', 42.3446, -3.6901], ['Avenida del Cid / Derechos Humanos', 42.3471, -3.6798],
+          ['El Plantío', 42.3468, -3.6744], ['Gamonal (Iglesia Real)', 42.3508, -3.6662],
+          ['Barriada Juan XXIII', 42.3532, -3.6584]
+        ]),
+        makeBuiltInLine('L2', 'Línea 2 · Hospital Universitario – Carretera de Arcos', '#0EA5E9', [
+          ['Hospital Universitario (HUBU)', 42.3612, -3.6836], ['Avenida Islas Baleares', 42.3556, -3.6869],
+          ['Avenida Cantabria', 42.3498, -3.6915], ['Plaza de España', 42.3435, -3.6971],
+          ['Calle Madrid', 42.3376, -3.6987], ['Bulevar / San Agustín', 42.3324, -3.7014],
+          ['Carretera de Arcos', 42.3264, -3.7046]
+        ]),
+        makeBuiltInLine('L3', 'Línea 3 · San Juan Bautista – Vista Alegre', '#10B981', [
+          ['San Juan Bautista', 42.3549, -3.7048], ['Avenida del Cid', 42.3489, -3.6979],
+          ['Plaza de España', 42.3435, -3.6971], ['Plaza de la Vega', 42.3388, -3.7012],
+          ['Estación de Autobuses', 42.3382, -3.6988], ['San Pedro Cardeña', 42.3352, -3.6894],
+          ['Vista Alegre', 42.3361, -3.6795]
+        ]),
+        makeBuiltInLine('L4', 'Línea 4 · Divino Valles – HUBU – Castañares', '#F97316', [
+          ['Divino Valles', 42.3545, -3.6929], ['Hospital Universitario (HUBU)', 42.3612, -3.6836],
+          ['Gamonal Centro', 42.3514, -3.6691], ['Avenida Constitución', 42.3539, -3.6621],
+          ['Capiscón', 42.3517, -3.6512], ['Castañares', 42.3502, -3.6319]
+        ]),
+        makeBuiltInLine('L5', 'Línea 5 · Barrio del Pilar – Vista Alegre', '#8B5CF6', [
+          ['Barrio del Pilar', 42.3351, -3.7192], ['Las Huelgas', 42.3366, -3.7204],
+          ['Paseo de la Isla', 42.3401, -3.7102], ['Plaza del Mío Cid', 42.3404, -3.6997],
+          ['Plaza de España', 42.3435, -3.6971], ['Calle Vitoria (Fórum)', 42.3434, -3.6913],
+          ['Río Vena', 42.3483, -3.6845], ['Vista Alegre', 42.3361, -3.6795]
+        ]),
+        makeBuiltInLine('L6', 'Línea 6 · Plaza de España – HUBU – G-3', '#EC4899', [
+          ['Plaza de España', 42.3435, -3.6971], ['Avenida de la Paz', 42.3465, -3.6924],
+          ['Barrio San Pedro de la Fuente', 42.3488, -3.6992], ['Avenida Islas Baleares (G-3)', 42.3552, -3.6865],
+          ['Hospital Universitario (HUBU)', 42.3612, -3.6836]
+        ]),
+        makeBuiltInLine('L7', 'Línea 7 · Barrio del Pilar – Universidad de Burgos', '#EAB308', [
+          ['Barrio del Pilar', 42.3351, -3.7192], ['Hospital del Rey (UBU)', 42.3404, -3.7289],
+          ['Campus Río Vena (UBU)', 42.3516, -3.6881], ['Plaza de España', 42.3435, -3.6971],
+          ['Gamonal', 42.3508, -3.6662]
+        ]),
+        makeBuiltInLine('L8', 'Línea 8 · Villafría – Centro', '#14B8A6', [
+          ['Villafría', 42.3596, -3.6214], ['Castañares', 42.3502, -3.6319],
+          ['Calle Vitoria (Gamonal)', 42.3518, -3.6623], ['El Plantío', 42.3468, -3.6744],
+          ['Plaza de España', 42.3435, -3.6971]
+        ]),
+        makeBuiltInLine('L16', 'Línea 16 · Carretera de Arcos – HUBU', '#6366F1', [
+          ['Carretera de Arcos', 42.3264, -3.7046], ['Bulevar del Ferrocarril', 42.3337, -3.6989],
+          ['Estación Rosa Manzano (AVE)', 42.3711, -3.6666], ['Hospital Universitario (HUBU)', 42.3612, -3.6836]
+        ]),
+        makeBuiltInLine('L18', 'Línea 18 · Plaza del Mío Cid – Fuentecillas', '#22C55E', [
+          ['Plaza del Mío Cid', 42.3404, -3.6997], ['Paseo de la Isla', 42.3401, -3.7102],
+          ['Hospital del Rey (UBU)', 42.3404, -3.7289], ['Fuentecillas', 42.3492, -3.7219]
         ])
       ]
     },
@@ -753,53 +1004,73 @@
     return buildNormalizedResult(cityData[mode], mode, 'builtin');
   }
 
-  function readStorageCache(key) {
+  function openIdb() {
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise((resolve) => {
+      try {
+        if (typeof indexedDB === 'undefined') return resolve(null);
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+    return idbPromise;
+  }
+
+  async function readCache(key) {
     if (memCache.has(key)) return memCache.get(key);
     try {
-      const raw = localStorage.getItem(CACHE_PREFIX + key);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (!parsed || !parsed.ts || (Date.now() - parsed.ts) > CACHE_TTL_MS) {
-        localStorage.removeItem(CACHE_PREFIX + key);
-        return null;
-      }
-      memCache.set(key, parsed.data);
-      return parsed.data;
+      const db = await openIdb();
+      if (!db) return null;
+      return await new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const store = tx.objectStore(IDB_STORE);
+        const req = store.get(key);
+        req.onsuccess = () => {
+          const entry = req.result;
+          if (!entry || !entry.ts || (Date.now() - entry.ts) > CACHE_TTL_MS || !entry.data) {
+            resolve(null);
+            return;
+          }
+          memCache.set(key, entry.data);
+          resolve(entry.data);
+        };
+        req.onerror = () => resolve(null);
+      });
     } catch {
       return null;
     }
   }
 
-  function writeStorageCache(key, data) {
+  async function writeCache(key, data) {
     memCache.set(key, data);
     try {
-      const payload = JSON.stringify({ ts: Date.now(), data });
-      if (payload.length > 260000) return;
-      localStorage.setItem(CACHE_PREFIX + key, payload);
+      const db = await openIdb();
+      if (!db) return;
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put({ ts: Date.now(), data }, key);
     } catch {
-      // ignore quota errors
+      // ignore quota or private-mode errors
     }
   }
 
-  function buildBbox(city, mode, mapBounds) {
-    if (mode === 'bus' && mapBounds && typeof mapBounds.getSouth === 'function') {
-      const c = mapBounds.getCenter();
-      const halfLat = Math.min(Math.max((mapBounds.getNorth() - mapBounds.getSouth()) * 0.5, 0.008), 0.022);
-      const halfLng = Math.min(Math.max((mapBounds.getEast() - mapBounds.getWest()) * 0.5, 0.010), 0.030);
-      return [
-        roundCoord(c.lat - halfLat),
-        roundCoord(c.lng - halfLng),
-        roundCoord(c.lat + halfLat),
-        roundCoord(c.lng + halfLng)
-      ];
-    }
+  function buildBbox(city, mode) {
+    // Always fetch the FULL urban network per city so bus lines NEVER disappear on pan/zoom
     const spans = {
-      metro: [0.22, 0.30],
-      rail:  [0.24, 0.33],
+      metro: [0.20, 0.27],
+      rail:  [0.26, 0.34],
       tram:  [0.16, 0.22],
-      bus:   [0.020, 0.028]
+      bus:   [0.09, 0.12]
     };
-    const [dLat, dLng] = spans[mode] || [0.16, 0.22];
+    const [dLat, dLng] = spans[mode] || [0.14, 0.18];
     return [
       roundCoord(city.lat - dLat),
       roundCoord(city.lng - dLng),
@@ -814,60 +1085,78 @@
       return `[out:json][timeout:25];
 (relation["route"="subway"](${b});)->.rels;
 .rels out geom;
-(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");node(r.rels:"platform_entry_only");node(r.rels:"platform_exit_only"););
-out body;`;
+(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");node(r.rels:"platform_entry_only");node(r.rels:"platform_exit_only");way(r.rels:"platform"););
+out center tags;`;
     }
     if (mode === 'rail') {
       return `[out:json][timeout:25];
 (
-  relation["route"="train"]["service"~"^(commuter|suburban|regional)$"](${b});
-  relation["route"="train"]["network"~"Cercan|Rodalies|Renfe|RER|Transilien|S-Bahn|Overground|Elizabeth|SKM|Koleje|Passante|Trenord|Suburbano|Euskotren|FGV|FGC|Proastiakos|HÉV|Pendeltåg|S-tog|DART|Lokalbanen|Esko|Sprinter|S-Trein|Regio|FL"](${b});
+  relation["route"="train"]["service"~"^(commuter|suburban)$"](${b});
+  relation["route"="train"]["network"~"Cercan|Rodalies|RER|Transilien|S-Bahn|Overground|Elizabeth|SKM|Passante|Suburbano|Euskotren|FGC|Proastiakos|HÉV|Pendeltåg|S-tog|DART|Esko|Sprinter|S-Trein|FL"](${b});
   relation["route"="light_rail"]["network"~"Cercan|RER|S-Bahn|Overground|DLR|FGC|Euskotren|Suburbano"](${b});
 )->.rels;
-.rels out geom 90;
-(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform"););
-out body;`;
+.rels out geom 120;
+(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");way(r.rels:"platform"););
+out center tags;`;
     }
     if (mode === 'tram') {
       return `[out:json][timeout:25];
 (
-  relation["route"="tram"](${b});
-  relation["route"="light_rail"](${b});
+  relation["route"~"^(tram|light_rail)$"](${b});
 )->.rels;
-.rels out geom 90;
-(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform"););
-out body;`;
+.rels out geom 120;
+(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");way(r.rels:"platform"););
+out center tags;`;
     }
-    return `[out:json][timeout:20];
-(relation["route"~"^(bus|trolleybus)$"](${b});)->.rels;
-.rels out geom 70;
-(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");node["highway"="bus_stop"](${b}););
-out body;`;
+    return `[out:json][timeout:25];
+(relation["route"~"^(bus|trolleybus)$"]["tourism"!~"."]["service"!="long_distance"](${b});)->.rels;
+.rels out geom 160;
+(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");way(r.rels:"platform");node["highway"="bus_stop"](${b});node["public_transport"~"^(platform|stop_position)$"]["bus"="yes"](${b}););
+out center tags;`;
   }
 
-  function parseOverpassResponse(json, cityId, mode) {
+  function parseOverpassResponse(json, city, mode) {
+    const cityId = city.id;
+    const profile = getCityTransitProfile(city);
+    const maxR = (profile.radii && profile.radii[mode]) || 18;
     const els = Array.isArray(json && json.elements) ? json.elements : [];
     const nodeIndex = new Map();
+    const wayCenterIndex = new Map();
     const standaloneBusStops = [];
 
     els.forEach((el) => {
+      const tags = el.tags || {};
+      const name = tags.name || tags['name:es'] || tags['name:en'] || tags.official_name || '';
       if (el.type === 'node' && isFinite(el.lat) && isFinite(el.lon)) {
-        const name = el.tags && (el.tags.name || el.tags['name:es'] || el.tags['name:en'] || el.tags.official_name);
-        nodeIndex.set(el.id, { lat: el.lat, lng: el.lon, name: name || '' });
-        if (mode === 'bus' && name && el.tags && el.tags.highway === 'bus_stop') {
-          standaloneBusStops.push({ name, lat: el.lat, lng: el.lon });
+        nodeIndex.set(el.id, { lat: el.lat, lng: el.lon, name });
+        if (mode === 'bus' && name && (tags.highway === 'bus_stop' || tags.public_transport === 'platform' || tags.public_transport === 'stop_position')) {
+          if (haversineKm(city.lat, city.lng, el.lat, el.lon) <= maxR) {
+            standaloneBusStops.push({ name: String(name).trim(), lat: el.lat, lng: el.lon });
+          }
         }
+      } else if (el.type === 'way' && el.center && isFinite(el.center.lat) && isFinite(el.center.lon)) {
+        wayCenterIndex.set(el.id, { lat: el.center.lat, lng: el.center.lon, name });
       }
     });
 
     const linesMap = new Map();
-    const LONG_DIST_RE = /^(ICE|TGV|AVE|AVLO|IRYO|OUIGO|EUROSTAR|THALYS|NIGHTJET|NJ|EC|IC|EN|FRECCIAROSSA|ITALO)\b/i;
+    const LONG_DIST_RE = /^(ICE|TGV|AVE|AVLO|IRYO|OUIGO|EUROSTAR|THALYS|NIGHTJET|NJ|EC|IC|EN|FRECCIAROSSA|ITALO|MD|LD|ALVIA|EUROMED|INTERCITY|TALGO)\b/i;
+    const BUS_COACH_RE = /\b(flixbus|blablacar|blablabus|eurolines|alsa|avanza|socibus|damas|monbus|national\s+express|megabus|ouibus|sindbad|regiojet|student\s+agency|ecolines|lux\s+express|marinobus|itabus|long[\s_-]?distance|intercity|coach)\b/i;
 
     els.forEach((el) => {
       if (el.type !== 'relation' || !Array.isArray(el.members)) return;
       const tags = el.tags || {};
+      if (mode === 'bus') {
+        if (tags.tourism || tags.service === 'long_distance' || tags.coach === 'yes') return;
+        const coachMeta = `${tags.name || ''} ${tags.operator || ''} ${tags.network || ''} ${tags.brand || ''}`;
+        if (BUS_COACH_RE.test(coachMeta)) return;
+      }
       const ref = formatLineRef(tags, mode);
-      if (mode === 'rail' && LONG_DIST_RE.test(ref)) return;
+      if (mode === 'rail') {
+        if (LONG_DIST_RE.test(ref)) return;
+        if (profile.railRefRegex && !profile.railRefRegex.test(ref)) return;
+        if (cityId === 'madrid' && tags.network && !/cercan/i.test(tags.network)) return;
+      }
 
       const key = `${mode}:${ref.toUpperCase()}`;
       let entry = linesMap.get(key);
@@ -878,15 +1167,37 @@ out body;`;
           color: normalizeColor(tags.colour || tags.color, cityId, ref, mode),
           segments: [],
           stops: [],
-          _segHashes: new Set()
+          itinerary: [],
+          _segHashes: new Set(),
+          _stopKeys: new Set()
         };
         linesMap.set(key, entry);
       }
 
+      const relItin = [];
+      const relItinSeen = new Set();
+
       el.members.forEach((m) => {
         if (m.type === 'way' && Array.isArray(m.geometry) && m.geometry.length >= 2) {
-          if (m.role && /platform/i.test(m.role)) return;
-          const rawPts = m.geometry.map((g) => [roundCoord(g.lat), roundCoord(g.lon)]);
+          if (m.role && /platform/i.test(m.role)) {
+            const wi = wayCenterIndex.get(m.ref);
+            if (wi && wi.name && haversineKm(city.lat, city.lng, wi.lat, wi.lng) <= maxR) {
+              const stObj = { name: String(wi.name).trim(), lat: roundCoord(wi.lat), lng: roundCoord(wi.lng) };
+              const sk = normStopKey(wi.name);
+              if (sk && !entry._stopKeys.has(sk)) {
+                entry._stopKeys.add(sk);
+                entry.stops.push(stObj);
+              }
+              if (sk && !relItinSeen.has(sk)) {
+                relItinSeen.add(sk);
+                relItin.push(stObj);
+              }
+            }
+            return;
+          }
+          const rawPts = m.geometry
+            .filter((g) => isFinite(g.lat) && isFinite(g.lon) && haversineKm(city.lat, city.lng, g.lat, g.lon) <= maxR)
+            .map((g) => [roundCoord(g.lat), roundCoord(g.lon)]);
           const pts = simplifyCoords(rawPts, mode === 'bus' ? 0.00022 : 0.00014);
           if (pts.length < 2) return;
           const a = pts[0];
@@ -900,11 +1211,24 @@ out body;`;
           }
         } else if (m.type === 'node' && (!m.role || /stop|platform/i.test(m.role))) {
           const info = nodeIndex.get(m.ref);
-          if (info && info.name) {
-            entry.stops.push({ name: info.name, lat: info.lat, lng: info.lng });
+          if (info && info.name && haversineKm(city.lat, city.lng, info.lat, info.lng) <= maxR) {
+            const stObj = { name: String(info.name).trim(), lat: roundCoord(info.lat), lng: roundCoord(info.lng) };
+            const sk = normStopKey(info.name);
+            if (sk && !entry._stopKeys.has(sk)) {
+              entry._stopKeys.add(sk);
+              entry.stops.push(stObj);
+            }
+            if (sk && !relItinSeen.has(sk)) {
+              relItinSeen.add(sk);
+              relItin.push(stObj);
+            }
           }
         }
       });
+
+      if (relItin.length > entry.itinerary.length) {
+        entry.itinerary = relItin;
+      }
     });
 
     const validLines = Array.from(linesMap.values()).filter((ln) => ln.segments.length > 0);
@@ -931,7 +1255,7 @@ out body;`;
       const ctrl = new AbortController();
       const onExtAbort = () => ctrl.abort();
       if (externalSignal) externalSignal.addEventListener('abort', onExtAbort, { once: true });
-      const timer = setTimeout(() => ctrl.abort(), 18000);
+      const timer = setTimeout(() => ctrl.abort(), 25000);
       try {
         const res = await fetch(OVERPASS_ENDPOINTS[i], {
           method: 'POST',
@@ -952,28 +1276,59 @@ out body;`;
     throw lastErr || new Error('overpass_failed');
   }
 
-  async function fetchTransitLayer(city, mode, mapBounds, signal) {
-    if (!city || !MODE_META[mode]) return { source: 'empty', mode, lines: [], stops: [] };
-    const bbox = buildBbox(city, mode, mapBounds);
-    const cacheKey = mode === 'bus'
-      ? `${city.id}:bus:${Math.round(((bbox[0] + bbox[2]) * 0.5) * 80)}:${Math.round(((bbox[1] + bbox[3]) * 0.5) * 80)}`
-      : `${city.id}:${mode}`;
-
-    const cached = readStorageCache(cacheKey);
-    if (cached) return cached;
-
+  async function fetchFromBackend(city, mode, apiBase, signal) {
+    if (!apiBase) return null;
+    const ctrl = new AbortController();
+    const onExt = () => ctrl.abort();
+    if (signal) signal.addEventListener('abort', onExt, { once: true });
+    const timer = setTimeout(() => ctrl.abort(), 28000);
     try {
+      const url = `${apiBase}/api/transit?city=${encodeURIComponent(city.id)}&mode=${encodeURIComponent(mode)}&lat=${encodeURIComponent(city.lat)}&lng=${encodeURIComponent(city.lng)}`;
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.ok && ((data.lines && data.lines.length > 0) || (data.stops && data.stops.length > 0))) {
+        return data;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', onExt);
+    }
+  }
+
+  async function fetchTransitLayer(city, mode, apiBase, signal) {
+    if (!city || !MODE_META[mode]) return { source: 'empty', mode, lines: [], stops: [] };
+    const cacheKey = `${city.id}:${mode}`;
+
+    const cached = await readCache(cacheKey);
+    if (cached && ((cached.lines && cached.lines.length > 0) || (cached.stops && cached.stops.length > 0))) {
+      return cached;
+    }
+
+    // 1. Try cached backend endpoint first when running against FlatEU server
+    if (apiBase && typeof apiBase === 'string') {
+      const backendData = await fetchFromBackend(city, mode, apiBase.replace(/\/+$/, ''), signal);
+      if (backendData) {
+        writeCache(cacheKey, backendData);
+        return backendData;
+      }
+    }
+
+    // 2. Fall back to 4 Overpass mirrors directly from browser
+    try {
+      const bbox = buildBbox(city, mode);
       const query = buildOverpassQuery(mode, bbox);
       const raw = await postOverpass(query, signal);
-      const parsed = parseOverpassResponse(raw, city.id, mode);
+      const parsed = parseOverpassResponse(raw, city, mode);
       if (parsed.lines.length > 0 || parsed.stops.length > 0) {
-        writeStorageCache(cacheKey, parsed);
+        writeCache(cacheKey, parsed);
         return parsed;
       }
       const fb = getFallbackData(city.id, mode);
-      if (fb) return fb;
-      writeStorageCache(cacheKey, parsed);
-      return parsed;
+      return fb || parsed;
     } catch (err) {
       if (err && err.name === 'AbortError') throw err;
       const fb = getFallbackData(city.id, mode);
@@ -983,8 +1338,10 @@ out body;`;
 
   window.FLATEU_TRANSIT = {
     MODES: MODE_META,
+    getCityTransitProfile,
     getFallbackData,
     fetchTransitLayer,
-    naturalCompare
+    naturalCompare,
+    haversineKm
   };
 })();
