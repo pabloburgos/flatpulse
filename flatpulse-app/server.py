@@ -1380,7 +1380,8 @@ class EuroNestHandler(SimpleHTTPRequestHandler):
         self.wfile.write(raw)
 
 if __name__ == "__main__":
+    host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8765"))
-    srv = ThreadingHTTPServer(("127.0.0.1", port), EuroNestHandler)
-    print(f"FlatEU v1.0 pan-European server ({len(EUROPE_CITY_SLUGS)} cities, SQLite WAL) running at http://127.0.0.1:{port}/index.html")
+    srv = ThreadingHTTPServer((host, port), EuroNestHandler)
+    print(f"FlatEU v1.0 pan-European server ({len(EUROPE_CITY_SLUGS)} cities, SQLite WAL) running at http://{host}:{port}/index.html")
     srv.serve_forever()

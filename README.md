@@ -17,7 +17,8 @@
 
 Kit completo de logotipos **vectorizados en SVG** listos para web, favicon, README y redes sociales:
 
-- `flateu-mark.svg` — Isotipo geométrico (tejado arquitectónico + monograma `F` + estrella europea).
+- `flateu-mark.svg` — Isotipo isométrico plano para fondos oscuros (cubierta e interior de piso en `#5E62F0`, `#8F92FF` y `#FFFFFF`).
+- `flateu-mark-light.svg` — Isotipo isométrico plano para fondos claros (`#111116`).
 - `flateu-logo-dark.svg` — Logotipo horizontal para fondos oscuros.
 - `flateu-logo-light.svg` — Logotipo horizontal para fondos claros.
 - `flateu-logo-mono.svg` — Versión monocromo (`currentColor`).

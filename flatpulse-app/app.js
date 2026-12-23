@@ -55,11 +55,19 @@
   const CORE_EU_PLATFORMS = ['HousingAnywhere', 'Pepe Housing', 'Spotahome', 'Uniplaces', 'Flatio'];
   const PLATFORMS = [...CORE_EU_PLATFORMS, 'Otodom', 'OLX', 'Adresowo', 'Morizon', 'Gratka', 'Gethome', 'Lento'];
   const POLISH_LIVE_CITIES = new Set(['warsaw', 'krakow', 'wroclaw', 'gdansk', 'poznan', 'lodz']);
-  const API_BASE = location.protocol.startsWith('http') ? '' : 'http://127.0.0.1:8765';
+  const DEFAULT_API_BASE = location.protocol.startsWith('http') ? '' : 'http://127.0.0.1:8765';
 
   function isStaticGitHubPages() {
     const host = (location.hostname || '').toLowerCase();
     return host.endsWith('github.io') || host.endsWith('pages.dev') || host.endsWith('netlify.app');
+  }
+
+  function getApiBase() {
+    return (state && state.customApiBase) ? state.customApiBase : DEFAULT_API_BASE;
+  }
+
+  function hasLiveBackend() {
+    return Boolean(state && state.customApiBase) || !isStaticGitHubPages();
   }
 
   function buildStaticPartnerLinks(city, maxEur, minRooms) {
@@ -258,6 +266,7 @@
     areaUnit: savedPrefs.areaUnit || 'm2',
     mapTheme: savedPrefs.mapTheme || 'dark',
     reducedMotion: Boolean(savedPrefs.reducedMotion),
+    customApiBase: String(savedPrefs.customApiBase || '').trim().replace(/\/+$/, ''),
     cityId: 'warsaw',
     cityQuery: '',
     checkIn: new Date(2027, 1, 20),
@@ -307,6 +316,7 @@
   let globePoints = null;
   let globeBeacons = null;
   let globeStartTs = 0;
+  let transitionToken = 0;
 
   const $ = (id) => document.getElementById(id);
   const t = (key) => (LOCALES[state.lang] && LOCALES[state.lang][key]) || (LOCALES.es && LOCALES.es[key]) || key;
@@ -329,7 +339,8 @@
     try {
       localStorage.setItem('flateu_prefs', JSON.stringify({
         lang: state.lang, curr: state.curr, perPerson: state.perPerson,
-        areaUnit: state.areaUnit, mapTheme: state.mapTheme, reducedMotion: state.reducedMotion
+        areaUnit: state.areaUnit, mapTheme: state.mapTheme, reducedMotion: state.reducedMotion,
+        customApiBase: state.customApiBase
       }));
       localStorage.setItem('flateu_favs', JSON.stringify([...state.favs]));
     } catch {}
@@ -454,7 +465,7 @@
   async function fetchListingTranslation(text, targetLang) {
     const key = `${targetLang}:${text.length}:${hashTextShort(text)}`;
     if (translationCache.has(key)) return translationCache.get(key);
-    const res = await fetch(`${API_BASE}/api/translate`, {
+    const res = await fetch(`${getApiBase()}/api/translate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, target: targetLang })
@@ -657,9 +668,12 @@
       $('citySearchInput').value = city ? `${getCityDisplayName(city)} (${city.native})` : 'Varsovia';
     }
     const flexLabel = state.flexibility === 'exact' ? t('flexExact') : t('flex' + state.flexibility);
+    const flexCompact = state.flexibility === 'exact'
+      ? (state.lang === 'en' ? 'Exact' : 'Exactas')
+      : (state.flexibility === '30' ? '±1m' : `±${state.flexibility}d`);
     const rangeTxt = `${fmtShortDate(state.checkIn)} – ${fmtShortDate(state.checkOut)}`;
     $('dateSummaryText').textContent = rangeTxt;
-    $('dateFlexBadge').textContent = flexLabel;
+    $('dateFlexBadge').textContent = flexCompact;
     const typeKey = 'type' + state.propertyType.charAt(0).toUpperCase() + state.propertyType.slice(1);
     $('guestsSummaryText').textContent = `${t(typeKey)} · ${state.people}`;
 
@@ -894,7 +908,7 @@
     return list;
   }
 
-  // ==================== 3D FIBONACCI-SPHERE BLUE DOT-MATRIX GLOBE ====================
+  // ==================== 3D FIBONACCI-SPHERE INDIGO DOT-MATRIX GLOBE ====================
   function ensureGlobeGeometry() {
     if (globePoints && globeBeacons) return;
     const N = 520;
@@ -907,7 +921,7 @@
       const x = Math.cos(theta) * r;
       const z = Math.sin(theta) * r;
       const toneIdx = i % 3;
-      const rgb = toneIdx === 0 ? [56, 189, 248] : (toneIdx === 1 ? [59, 130, 246] : [96, 165, 250]);
+      const rgb = toneIdx === 0 ? [94, 98, 240] : (toneIdx === 1 ? [116, 120, 248] : [143, 146, 255]);
       globePoints.push({ x, y, z, rgb, phase: (i * 0.37) % (Math.PI * 2) });
     }
 
@@ -961,15 +975,15 @@
 
     // Subtle atmosphere rim
     const rimGrad = ctx.createRadialGradient(cx, cy, radius * 0.72, cx, cy, radius * 1.12);
-    rimGrad.addColorStop(0, 'rgba(56, 189, 248, 0.0)');
-    rimGrad.addColorStop(0.76, 'rgba(59, 130, 246, 0.09)');
-    rimGrad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+    rimGrad.addColorStop(0, 'rgba(94, 98, 240, 0.0)');
+    rimGrad.addColorStop(0.76, 'rgba(143, 146, 255, 0.11)');
+    rimGrad.addColorStop(1, 'rgba(94, 98, 240, 0.0)');
     ctx.fillStyle = rimGrad;
     ctx.beginPath();
     ctx.arc(cx, cy, radius * 1.12, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(96, 165, 250, 0.14)';
+    ctx.strokeStyle = 'rgba(143, 146, 255, 0.16)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -1001,7 +1015,7 @@
       const d = projected[i];
       const depth = (d.z + 1) * 0.5; // 0 back -> 1 front
       const shimmer = 0.5 + 0.5 * Math.sin(elapsedSec * 2.2 + d.phase);
-      const alpha = 0.08 + Math.pow(depth, 1.55) * (0.64 + shimmer * 0.28);
+      const alpha = 0.09 + Math.pow(depth, 1.55) * (0.64 + shimmer * 0.28);
       const size = (0.95 + Math.pow(depth, 1.35) * 1.65) * (0.92 + shimmer * 0.18);
       ctx.fillStyle = `rgba(${d.rgb[0]},${d.rgb[1]},${d.rgb[2]},${alpha.toFixed(3)})`;
       ctx.beginPath();
@@ -1017,13 +1031,13 @@
       const depth = Math.max(0, (pr.z + 0.15) / 1.15);
       const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 3.1 + b.phase);
       const ringR = 4 + pulse * 8.5;
-      ctx.strokeStyle = `rgba(56, 189, 248, ${(depth * (0.58 - pulse * 0.36)).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(143, 146, 255, ${(depth * (0.62 - pulse * 0.36)).toFixed(3)})`;
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.arc(pr.sx, pr.sy, ringR, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = `rgba(224, 242, 254, ${(0.45 + depth * 0.55).toFixed(3)})`;
+      ctx.fillStyle = `rgba(238, 242, 255, ${(0.5 + depth * 0.5).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(pr.sx, pr.sy, 2.2 + depth * 1.1, 0, Math.PI * 2);
       ctx.fill();
@@ -1123,8 +1137,9 @@
     }, 180);
   }
 
-  async function runSearchScanner() {
+  async function runSearchScanner(opts = {}) {
     if (state.isScraping) return;
+    const fromLanding = Boolean(opts.fromLanding);
     const city = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
     const portals = (city && city.portals && city.portals.length)
       ? city.portals
@@ -1141,6 +1156,10 @@
     state.isScraping = true;
     state.liveNotice = '';
     const overlay = $('scannerOverlay');
+    const appView = $('appView');
+    const landingView = $('landingView');
+    const myToken = transitionToken;
+
     $('scanCityFlag').innerHTML = svgFlag(city ? city.cc : 'EU');
     $('scanTitle').textContent = `${scanHeadlineBase} · ${getCityDisplayName(city)}…`;
     $('scanPhaseText').classList.remove('fading');
@@ -1148,8 +1167,18 @@
     $('scanPercent').textContent = '10%';
     $('scanProgressBar').style.width = '10%';
     initOrbitingLogos(portals);
-    overlay.classList.remove('hidden');
+    overlay.classList.remove('leaving', 'hidden');
     startGlobeAnimation();
+
+    if (fromLanding) {
+      landingView.classList.add('hidden');
+      landingView.classList.remove('view-leaving');
+      $('listingView').classList.add('hidden');
+      appView.classList.remove('hidden');
+      appView.classList.add('view-entering');
+      syncBudgetInputs();
+      renderExplorer();
+    }
 
     let pct = 10;
     let phraseIdx = 0;
@@ -1172,7 +1201,7 @@
       const timeoutId = setTimeout(() => ctrl.abort(), 55000);
       const minWait = new Promise((r) => setTimeout(r, 1100));
       const fetchPromise = (async () => {
-        if (isStaticGitHubPages()) {
+        if (!hasLiveBackend()) {
           clearTimeout(timeoutId);
           return;
         }
@@ -1195,7 +1224,7 @@
             check_out: checkOutIso,
             flex_days: String(flexDays)
           });
-          const res = await fetch(`${API_BASE}/api/search?${qs.toString()}`, { signal: ctrl.signal });
+          const res = await fetch(`${getApiBase()}/api/search?${qs.toString()}`, { signal: ctrl.signal });
           if (res.ok) apiResult = await res.json();
         } catch {
           apiResult = null;
@@ -1226,26 +1255,47 @@
         const effMinRooms = getEffectiveMinRooms();
         const maxPerSearch = state.maxEur >= 9000 ? 0 : Math.round(state.maxEur * (state.perPerson ? state.people : 1));
         state.partnerLinks = buildStaticPartnerLinks(city, maxPerSearch, effMinRooms);
-        const availCount = FLATS.filter((x) => (x.city_id || 'warsaw') === city.id).length;
-        if (availCount === 0 && !isStaticGitHubPages()) {
-          state.liveNotice = `Para buscar anuncios en tiempo real en ${getCityDisplayName(city)}, inicia py flatpulse-app/server.py (o Iniciar_FlatEU.bat).`;
-        } else {
-          state.liveNotice = '';
-        }
+        state.liveNotice = '';
       }
 
       $('scanPercent').textContent = '100%';
       $('scanProgressBar').style.width = '100%';
-      setScanPhaseSmooth(`${getFilteredFlats().length} ${t('resultsCount')}`);
+      const foundFlats = getFilteredFlats().length;
+      if (foundFlats > 0 || hasLiveBackend()) {
+        setScanPhaseSmooth(`${foundFlats} ${t('resultsCount')}`);
+      } else {
+        setScanPhaseSmooth(`${state.partnerLinks.length} portales listos`);
+      }
 
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 240));
     } finally {
       clearInterval(stepTimer);
       clearInterval(phraseTimer);
-      stopGlobeAnimation();
       state.isScraping = false;
-      overlay.classList.add('hidden');
-      renderExplorer();
+      if (myToken === transitionToken) {
+        renderExplorer();
+        if (!state.reducedMotion) {
+          overlay.classList.add('leaving');
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              appView.classList.remove('view-entering');
+              if (map) setTimeout(() => map.invalidateSize(), 120);
+            });
+          });
+          await new Promise((r) => setTimeout(r, 280));
+        } else {
+          appView.classList.remove('view-entering');
+        }
+        stopGlobeAnimation();
+        overlay.classList.add('hidden');
+        overlay.classList.remove('leaving');
+        if (map) setTimeout(() => map.invalidateSize(), 60);
+      } else {
+        stopGlobeAnimation();
+        overlay.classList.add('hidden');
+        overlay.classList.remove('leaving');
+        appView.classList.remove('view-entering');
+      }
     }
   }
 
@@ -1380,47 +1430,13 @@
     syncFilterButtons();
 
     const city = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
-    const cityTotalFlats = FLATS.filter((f) => (f.city_id || 'warsaw') === (city ? city.id : 'warsaw')).length;
     const banner = $('upcomingCityBanner');
-    if (city && !state.isScraping && cityTotalFlats === 0 && !POLISH_LIVE_CITIES.has(city.id)) {
-      const warsawCnt = FLATS.filter((f) => (f.city_id || 'warsaw') === 'warsaw').length;
-      banner.classList.remove('hidden');
-      banner.innerHTML = `
-        <div style="display:flex;align-items:center;gap:10px;">
-          ${svgFlag(city.cc)}
-          <span><strong>${getCityDisplayName(city)} (${city.native})</strong> — ${t('cityNotActiveNotice')} (${(city.portals || []).slice(0, 6).join(', ')})</span>
-        </div>
-        <button type="button" class="pill-btn primary-solid" id="switchWarsawBtn">${svgFlag('PL')} ${getCityDisplayName(CITIES[0])} (${warsawCnt})</button>
-      `;
-      $('switchWarsawBtn').onclick = () => {
-        state.cityId = 'warsaw';
-        state.partnerLinks = [];
-        updateSearchSummaries();
-        renderExplorer();
-      };
-    } else {
-      banner.classList.add('hidden');
-    }
+    if (banner) banner.classList.add('hidden');
 
-    const partnerStrip = $('partnerLinksStrip');
-    if (partnerStrip) {
-      if (state.partnerLinks && state.partnerLinks.length > 0) {
-        partnerStrip.classList.remove('hidden');
-        partnerStrip.innerHTML = `
-          <span class="partner-links-label">${tFallback('partnerLinksTitle', 'Buscar también directamente en portales locales')}</span>
-          <div class="partner-links-row">
-            ${state.partnerLinks.map((lnk) => `
-              <a class="partner-link-chip" href="${lnk.url}" target="_blank" rel="noopener noreferrer" title="${lnk.name}">
-                <span class="partner-link-logo">${getPortalLogoSVG(lnk.name)}</span>
-                <span class="partner-link-ext" aria-hidden="true">↗</span>
-              </a>
-            `).join('')}
-          </div>
-        `;
-      } else {
-        partnerStrip.classList.add('hidden');
-        partnerStrip.innerHTML = '';
-      }
+    const effMinRooms = getEffectiveMinRooms();
+    const maxPerSearch = state.maxEur >= 9000 ? 0 : Math.round(state.maxEur * (state.perPerson ? state.people : 1));
+    if (!state.partnerLinks || !state.partnerLinks.length || !hasLiveBackend()) {
+      state.partnerLinks = buildStaticPartnerLinks(city, maxPerSearch, effMinRooms);
     }
 
     const layout = $('explorerLayout');
@@ -1429,29 +1445,124 @@
     ['Split', 'Grid', 'Map'].forEach((v) => $('v' + v + 'Btn').classList.toggle('active', state.viewMode === v.toLowerCase()));
 
     const list = getFilteredFlats();
-    $('resultsCountVal').textContent = String(list.length);
+    const showPortalList = !state.isScraping && list.length === 0 && state.partnerLinks && state.partnerLinks.length > 0;
+    const partnerStrip = $('partnerLinksStrip');
 
-    if (state.isScraping) {
-      $('cardsGrid').innerHTML = Array.from({ length: 6 }, () => `
-        <div class="skeleton-card">
-          <div class="skel-box" style="height:205px;"></div>
-          <div style="padding:14px;display:flex;flex-direction:column;gap:10px;">
-            <div class="skel-box" style="height:22px;width:55%;border-radius:6px;"></div>
-            <div class="skel-box" style="height:16px;width:85%;border-radius:6px;"></div>
-            <div class="skel-box" style="height:14px;width:65%;border-radius:6px;"></div>
+    if (showPortalList) {
+      $('resultsCountVal').textContent = String(state.partnerLinks.length);
+      if ($('resultsCountLbl')) $('resultsCountLbl').textContent = 'portales';
+      if (partnerStrip) {
+        partnerStrip.classList.add('hidden');
+        partnerStrip.innerHTML = '';
+      }
+      const budgetTag = maxPerSearch > 0 ? `≤ ${eurToCurr(maxPerSearch)} ${CURR_SYMBOLS[state.curr] || '€'}/mes` : 'Sin límite';
+      const roomTag = effMinRooms >= 2 ? `${effMinRooms}+ hab.` : '1+ hab.';
+      const typeKey = 'type' + state.propertyType.charAt(0).toUpperCase() + state.propertyType.slice(1);
+      const cityName = getCityDisplayName(city);
+      const noteHtml = !hasLiveBackend()
+        ? `${escapeHtml(t(typeKey))} · ${escapeHtml(budgetTag)} · ${escapeHtml(roomTag)} · Modo estático · <button type="button" class="inline-link-btn" id="openServerSettingsBtn">Conectar servidor</button>`
+        : `${escapeHtml(t(typeKey))} · ${escapeHtml(budgetTag)} · ${escapeHtml(roomTag)} · <button type="button" class="inline-link-btn" id="openServerSettingsBtn">Configurar servidor</button>`;
+
+      $('cardsGrid').innerHTML = `
+        <div class="static-portals-wrap">
+          <div class="static-portals-hdr">
+            <h2 class="static-portals-title">${svgFlag(city ? city.cc : 'EU')}<span>Portales en ${escapeHtml(cityName)}</span></h2>
+            <button type="button" class="pill-btn" id="copyPortalLinksBtn">Copiar enlaces</button>
+          </div>
+          <p class="static-portals-note">${noteHtml}</p>
+          <div class="portal-list">
+            ${state.partnerLinks.map((lnk) => {
+              const isEu = CORE_EU_PLATFORMS.includes(lnk.name) || lnk.name === 'Erasmusu';
+              const cat = isEu ? 'Erasmus / media estancia' : 'Portal local';
+              return `
+                <a class="portal-row" href="${escapeHtml(lnk.url)}" target="_blank" rel="noopener noreferrer">
+                  <span class="portal-row-left">
+                    <span class="portal-row-logo">${getPortalLogoSVG(lnk.name)}</span>
+                    <span class="portal-row-meta num">${cat} · ${escapeHtml(budgetTag)} · ${escapeHtml(roomTag)}</span>
+                  </span>
+                  <span class="portal-row-arrow" aria-hidden="true">↗</span>
+                </a>
+              `;
+            }).join('')}
           </div>
         </div>
-      `).join('');
-    } else if (list.length === 0) {
-      $('cardsGrid').innerHTML = `
-        <div style="grid-column:1/-1;padding:40px 20px;text-align:center;background:var(--bg-card);border-radius:16px;">
-          <p style="color:var(--text-secondary);margin-bottom:14px;">${t('noResults')}</p>
-          <button type="button" class="pill-btn primary-solid" id="resetAllBtn">${t('resetFilters')}</button>
-        </div>
       `;
-      if ($('resetAllBtn')) $('resetAllBtn').onclick = resetFilters;
+      if ($('openServerSettingsBtn')) {
+        $('openServerSettingsBtn').onclick = () => {
+          if ($('appSettingsBtn')) $('appSettingsBtn').click();
+        };
+      }
+      if ($('copyPortalLinksBtn')) {
+        $('copyPortalLinksBtn').onclick = async (ev) => {
+          const btn = ev.currentTarget;
+          const text = `FlatEU · ${cityName} (${budgetTag}, ${roomTag})\n` +
+            state.partnerLinks.map((l) => `• ${l.name}: ${l.url}`).join('\n');
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch {}
+            document.body.removeChild(ta);
+          }
+          btn.classList.add('active');
+          btn.textContent = '¡Copiado!';
+          setTimeout(() => {
+            btn.classList.remove('active');
+            btn.textContent = 'Copiar enlaces';
+          }, 1600);
+        };
+      }
     } else {
-      $('cardsGrid').innerHTML = list.map((a, idx) => renderAptCardHTML(a, idx < 6)).join('');
+      $('resultsCountVal').textContent = String(list.length);
+      if ($('resultsCountLbl')) $('resultsCountLbl').textContent = t('resultsCount');
+
+      if (partnerStrip) {
+        if (state.partnerLinks && state.partnerLinks.length > 0 && !state.isScraping) {
+          partnerStrip.classList.remove('hidden');
+          partnerStrip.innerHTML = `
+            <span class="partner-links-label">${tFallback('partnerLinksTitle', 'Buscar también directamente en portales locales')}</span>
+            <div class="partner-links-row">
+              ${state.partnerLinks.map((lnk) => `
+                <a class="partner-link-chip" href="${lnk.url}" target="_blank" rel="noopener noreferrer" title="${lnk.name}">
+                  <span class="partner-link-logo">${getPortalLogoSVG(lnk.name)}</span>
+                  <span class="partner-link-ext" aria-hidden="true">↗</span>
+                </a>
+              `).join('')}
+            </div>
+          `;
+        } else {
+          partnerStrip.classList.add('hidden');
+          partnerStrip.innerHTML = '';
+        }
+      }
+
+      if (state.isScraping) {
+        $('cardsGrid').innerHTML = Array.from({ length: 6 }, () => `
+          <div class="skeleton-card">
+            <div class="skel-box" style="height:205px;"></div>
+            <div style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+              <div class="skel-box" style="height:22px;width:55%;border-radius:6px;"></div>
+              <div class="skel-box" style="height:16px;width:85%;border-radius:6px;"></div>
+              <div class="skel-box" style="height:14px;width:65%;border-radius:6px;"></div>
+            </div>
+          </div>
+        `).join('');
+      } else if (list.length === 0) {
+        $('cardsGrid').innerHTML = `
+          <div style="grid-column:1/-1;padding:40px 20px;text-align:center;background:var(--bg-card);border-radius:16px;">
+            <p style="color:var(--text-secondary);margin-bottom:14px;">${t('noResults')}</p>
+            <button type="button" class="pill-btn primary-solid" id="resetAllBtn">${t('resetFilters')}</button>
+          </div>
+        `;
+        if ($('resetAllBtn')) $('resetAllBtn').onclick = resetFilters;
+      } else {
+        $('cardsGrid').innerHTML = list.map((a, idx) => renderAptCardHTML(a, idx < 6)).join('');
+      }
     }
 
     updateCompareDock();
@@ -1668,7 +1779,7 @@
           target: targetLang,
           title: title
         });
-        fetch(`${API_BASE}/api/listing_detail?${qs.toString()}`)
+        fetch(`${getApiBase()}/api/listing_detail?${qs.toString()}`)
           .then((r) => { if (!r.ok) throw new Error('detail_http'); return r.json(); })
           .then((data) => {
             if (state.activeListingId !== reqAptId || state.lang !== targetLang) return;
@@ -1833,26 +1944,55 @@
   }
 
   // ==================== NAVIGATION ====================
-  function enterExplorer(pushHash = true, triggerScan = true) {
+  async function enterExplorer(pushHash = true, triggerScan = true) {
+    const myToken = ++transitionToken;
     setOpenPopover(null);
     closeFloatingMenus();
-    $('landingView').classList.add('hidden');
-    $('listingView').classList.add('hidden');
-    $('appView').classList.remove('hidden');
-    syncBudgetInputs();
+    const landingView = $('landingView');
+    const appView = $('appView');
+    const listingView = $('listingView');
+    const fromLanding = !landingView.classList.contains('hidden');
+
     if (pushHash) { try { location.hash = '#/explore'; } catch {} }
+
+    if (triggerScan && fromLanding && !state.reducedMotion) {
+      landingView.classList.add('view-leaving');
+      await new Promise((r) => setTimeout(r, 220));
+      if (myToken !== transitionToken) return;
+      runSearchScanner({ fromLanding: true });
+      return;
+    }
+
+    landingView.classList.add('hidden');
+    landingView.classList.remove('view-leaving', 'view-entering');
+    listingView.classList.add('hidden');
+    appView.classList.remove('hidden', 'view-entering');
+    syncBudgetInputs();
     renderExplorer();
     if (triggerScan) {
-      runSearchScanner();
+      runSearchScanner({ fromLanding: false });
     }
   }
 
   function backToLanding(pushHash = true) {
+    ++transitionToken;
     setOpenPopover(null);
     closeFloatingMenus();
-    $('appView').classList.add('hidden');
+    stopGlobeAnimation();
+    const overlay = $('scannerOverlay');
+    if (overlay) overlay.classList.add('hidden', 'leaving');
+    const landingView = $('landingView');
+    const appView = $('appView');
+    appView.classList.add('hidden');
+    appView.classList.remove('view-entering');
     $('listingView').classList.add('hidden');
-    $('landingView').classList.remove('hidden');
+    landingView.classList.remove('hidden', 'view-leaving');
+    if (!state.reducedMotion) {
+      landingView.classList.remove('view-entering');
+      void landingView.offsetWidth;
+      landingView.classList.add('view-entering');
+      setTimeout(() => landingView.classList.remove('view-entering'), 280);
+    }
     if (pushHash) { try { location.hash = '#/'; } catch {} }
   }
 
@@ -2105,15 +2245,37 @@
     $('clearCompareBtn').onclick = () => { state.compareIds = []; renderExplorer(); };
 
     async function refreshPartnerKeysStatus() {
+      const apiInput = $('setApiBaseInput');
+      const apiStatusEl = $('apiBaseStatus');
+      if (apiInput && document.activeElement !== apiInput) apiInput.value = state.customApiBase || '';
+      if (apiStatusEl) {
+        apiStatusEl.classList.remove('ok', 'err');
+        if (state.customApiBase) {
+          try {
+            const hRes = await fetch(`${state.customApiBase}/api/health`);
+            if (!hRes.ok) throw new Error('health_http');
+            apiStatusEl.classList.add('ok');
+            apiStatusEl.textContent = 'Conectado ✓';
+          } catch {
+            apiStatusEl.classList.add('err');
+            apiStatusEl.textContent = 'No responde';
+          }
+        } else if (isStaticGitHubPages()) {
+          apiStatusEl.textContent = 'Modo estático (GitHub Pages)';
+        } else {
+          apiStatusEl.textContent = 'Usando servidor local por defecto';
+        }
+      }
+
       const statusEl = $('partnerKeysStatus');
       if (!statusEl) return;
       statusEl.classList.remove('ok', 'err');
-      if (isStaticGitHubPages()) {
+      if (!hasLiveBackend()) {
         statusEl.textContent = 'Modo web estático (GitHub Pages)';
         return;
       }
       try {
-        const res = await fetch(`${API_BASE}/api/config`);
+        const res = await fetch(`${getApiBase()}/api/config`);
         if (!res.ok) throw new Error('config_http');
         const cfg = await res.json();
         const active = Boolean(cfg && cfg.idealista_configured);
@@ -2123,8 +2285,28 @@
           : 'Idealista API: no configurada';
       } catch {
         statusEl.classList.add('err');
-        statusEl.textContent = 'Servidor local desconectado';
+        statusEl.textContent = 'Servidor desconectado';
       }
+    }
+
+    if ($('saveApiBaseBtn')) {
+      $('saveApiBaseBtn').onclick = async () => {
+        const apiInput = $('setApiBaseInput');
+        const apiStatusEl = $('apiBaseStatus');
+        const rawVal = apiInput ? apiInput.value.trim().replace(/\/+$/, '') : '';
+        if (rawVal && !/^https?:\/\//i.test(rawVal)) {
+          if (apiStatusEl) {
+            apiStatusEl.classList.remove('ok');
+            apiStatusEl.classList.add('err');
+            apiStatusEl.textContent = 'Usa una URL válida (https:// o http://)';
+          }
+          return;
+        }
+        state.customApiBase = rawVal;
+        persistPrefs();
+        await refreshPartnerKeysStatus();
+        if (!$('appView').classList.contains('hidden')) renderExplorer();
+      };
     }
 
     ['landSettingsBtn', 'appSettingsBtn', 'listSettingsBtn'].forEach((id) => {
@@ -2143,12 +2325,12 @@
         const idealista_secret = secInput ? secInput.value.trim() : '';
         if (!statusEl) return;
         statusEl.classList.remove('ok', 'err');
-        if (isStaticGitHubPages()) {
-          statusEl.textContent = 'Modo web estático (GitHub Pages) — ejecuta server.py en local para usar APIs.';
+        if (!hasLiveBackend()) {
+          statusEl.textContent = 'Configura un servidor arriba o ejecuta server.py en local.';
           return;
         }
         try {
-          const res = await fetch(`${API_BASE}/api/config`, {
+          const res = await fetch(`${getApiBase()}/api/config`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ idealista_key, idealista_secret })
@@ -2158,12 +2340,12 @@
           if (keyInput) keyInput.value = '';
           if (secInput) secInput.value = '';
           statusEl.classList.add('ok');
-          const savedMsg = tFallback('keysSavedMsg', 'Claves guardadas en servidor local');
+          const savedMsg = tFallback('keysSavedMsg', 'Claves guardadas en servidor');
           const badge = (cfg && cfg.idealista_configured) ? ' · Idealista API: ✓ activa' : ' · Idealista API: no configurada';
           statusEl.textContent = savedMsg + badge;
         } catch {
           statusEl.classList.add('err');
-          statusEl.textContent = 'No se pudieron guardar las claves (inicia server.py)';
+          statusEl.textContent = 'No se pudieron guardar las claves (servidor no accesible)';
         }
       };
     }

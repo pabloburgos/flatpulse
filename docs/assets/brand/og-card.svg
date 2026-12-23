@@ -1,45 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none" role="img" aria-label="FlatEU — Comparador paneuropeo de pisos para Erasmus">
-  <defs>
-    <linearGradient id="ogMark" x1="20" y1="0" x2="20" y2="40" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#3B82F6"/>
-      <stop offset="100%" stop-color="#1D4ED8"/>
-    </linearGradient>
-    <linearGradient id="ogSheen" x1="4" y1="2" x2="30" y2="26" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="ogGlow" cx="50%" cy="6%" r="68%">
-      <stop offset="0%" stop-color="#2563EB" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#050507" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="1200" height="630" fill="#050507"/>
-  <rect width="1200" height="630" fill="url(#ogGlow)"/>
-  <rect x="44" y="44" width="1112" height="542" rx="28" fill="#0D0F14" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+  <rect width="1200" height="630" fill="#000000"/>
+  <rect x="44" y="44" width="1112" height="542" rx="24" fill="#141414"/>
 
-  <!-- Lockup -->
+  <!-- Eduvo-style isometric FlatEU lockup -->
   <g transform="translate(104, 128)">
     <g transform="scale(1.85)">
-      <rect width="40" height="40" rx="10" fill="url(#ogMark)"/>
-      <rect width="40" height="40" rx="10" fill="url(#ogSheen)"/>
-      <path d="M9.5 18.2L20 9.5L30.5 18.2" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M14.5 17.5V29.5" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M14.5 17.5H25.2" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-      <path d="M14.5 23.2H22.2" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>
-      <path d="M27.6 24.4L28.55 26.85L31 27.8L28.55 28.75L27.6 31.2L26.65 28.75L24.2 27.8L26.65 26.85Z" fill="#FBBF24"/>
+      <path d="M20 4L35 12.66L20 21.32L5 12.66Z" fill="#5E62F0"/>
+      <path d="M5 15.2L18.8 23.16V26.56L8.1 20.38V26.22L18.8 32.4V35.8L5 27.84Z" fill="#FFFFFF"/>
+      <path fill-rule="evenodd" d="M21.2 23.16L35 15.2V27.84L21.2 35.8ZM23.6 24.77L27.2 22.7V27.9L23.6 29.97ZM29 21.66L32.6 19.58V24.78L29 26.86Z" fill="#8F92FF"/>
     </g>
-    <text x="98" y="54" font-family="'Plus Jakarta Sans','Inter',-apple-system,sans-serif" font-size="52" font-weight="800" letter-spacing="-0.04em" fill="#F4F4F6">Flat<tspan fill="#38BDF8">EU</tspan></text>
+    <text x="92" y="54" font-family="'Plus Jakarta Sans','Inter',-apple-system,sans-serif" font-size="52" font-weight="800" letter-spacing="-0.03em" fill="#FFFFFF">FlatEU</text>
   </g>
 
   <!-- Main copy -->
-  <text x="104" y="302" font-family="'Plus Jakarta Sans','Inter',-apple-system,sans-serif" font-size="54" font-weight="800" letter-spacing="-0.035em" fill="#F4F4F6">Encuentra tu piso en</text>
-  <text x="104" y="370" font-family="'Plus Jakarta Sans','Inter',-apple-system,sans-serif" font-size="54" font-weight="800" letter-spacing="-0.035em" fill="#38BDF8">80 ciudades de Europa.</text>
-  <text x="104" y="428" font-family="'Inter',-apple-system,sans-serif" font-size="25" font-weight="500" fill="#9CA3AF">Comparador paneuropeo de pisos para Erasmus y estancias medias.</text>
+  <text x="104" y="302" font-family="'Plus Jakarta Sans','Inter',-apple-system,sans-serif" font-size="54" font-weight="800" letter-spacing="-0.03em" fill="#F5F5F7">Encuentra tu piso en</text>
+  <text x="104" y="370" font-family="'Plus Jakarta Sans','Inter',-apple-system,sans-serif" font-size="54" font-weight="800" letter-spacing="-0.03em" fill="#8F92FF">80 ciudades de Europa.</text>
+  <text x="104" y="428" font-family="'Inter',-apple-system,sans-serif" font-size="25" font-weight="500" fill="#B8B8C4">Comparador paneuropeo de pisos para Erasmus y estancias medias.</text>
 
-  <!-- Subtle bottom metrics bar -->
-  <line x1="104" y1="484" x2="1096" y2="484" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
-  <text x="104" y="532" font-family="'JetBrains Mono',monospace" font-size="22" font-weight="700" fill="#F4F4F6">80 <tspan font-family="'Inter',sans-serif" font-weight="500" fill="#9CA3AF">ciudades</tspan></text>
-  <text x="320" y="532" font-family="'JetBrains Mono',monospace" font-size="22" font-weight="700" fill="#F4F4F6">32 <tspan font-family="'Inter',sans-serif" font-weight="500" fill="#9CA3AF">países</tspan></text>
-  <text x="510" y="532" font-family="'JetBrains Mono',monospace" font-size="22" font-weight="700" fill="#F4F4F6">53 <tspan font-family="'Inter',sans-serif" font-weight="500" fill="#9CA3AF">portales europeos y locales</tspan></text>
-  <text x="1096" y="532" font-family="'JetBrains Mono',monospace" font-size="20" font-weight="700" fill="#10B981" text-anchor="end">FlatEU</text>
+  <!-- Subtle bottom metrics bar (borderless tonal separation) -->
+  <rect x="104" y="478" width="992" height="1" fill="#262626"/>
+  <text x="104" y="532" font-family="'JetBrains Mono',monospace" font-size="22" font-weight="700" fill="#F5F5F7">80 <tspan font-family="'Inter',sans-serif" font-weight="500" fill="#8E8E9B">ciudades</tspan></text>
+  <text x="320" y="532" font-family="'JetBrains Mono',monospace" font-size="22" font-weight="700" fill="#F5F5F7">32 <tspan font-family="'Inter',sans-serif" font-weight="500" fill="#8E8E9B">países</tspan></text>
+  <text x="510" y="532" font-family="'JetBrains Mono',monospace" font-size="22" font-weight="700" fill="#F5F5F7">53 <tspan font-family="'Inter',sans-serif" font-weight="500" fill="#8E8E9B">portales europeos y locales</tspan></text>
+  <text x="1096" y="532" font-family="'JetBrains Mono',monospace" font-size="20" font-weight="700" fill="#8F92FF" text-anchor="end">FlatEU</text>
 </svg>
