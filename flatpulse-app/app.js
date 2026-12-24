@@ -192,6 +192,7 @@
     'Flatfox':        { abbr: 'FF', color: '#8b5cf6', text: '#ffffff' }
   };
 
+  const PREFS_VERSION = 2;
   const savedPrefs = (() => {
     try { return JSON.parse(localStorage.getItem('flateu_prefs') || localStorage.getItem('euronest_prefs') || '{}'); } catch { return {}; }
   })();
@@ -220,7 +221,7 @@
     customApiBase: String(savedPrefs.customApiBase || '').trim().replace(/\/+$/, ''),
     transitModes: mergedTransitModes,
     showTransitStops: savedPrefs.showTransitStops !== undefined ? Boolean(savedPrefs.showTransitStops) : true,
-    filterByMapBounds: savedPrefs.filterByMapBounds !== undefined ? Boolean(savedPrefs.filterByMapBounds) : true,
+    filterByMapBounds: Number(savedPrefs.prefsVersion || 0) >= PREFS_VERSION ? Boolean(savedPrefs.filterByMapBounds) : false,
     recentCities: Array.isArray(savedPrefs.recentCities) ? savedPrefs.recentCities.filter((x) => typeof x === 'string').slice(0, 4) : [],
     cityId: 'warsaw',
     cityQuery: '',
@@ -421,6 +422,7 @@
   function persistPrefs() {
     try {
       localStorage.setItem('flateu_prefs', JSON.stringify({
+        prefsVersion: PREFS_VERSION,
         lang: state.lang, curr: state.curr, perPerson: state.perPerson,
         areaUnit: state.areaUnit, theme: state.theme, mapTheme: state.mapTheme,
         reducedMotion: state.reducedMotion, customApiBase: state.customApiBase,
@@ -1517,56 +1519,147 @@
   function playPillFloodToGlobeTransition(overlay, landingView, city, myToken) {
     const pill = landingView ? landingView.querySelector('.search-pill') : null;
     const stage = overlay ? overlay.querySelector('.scanner-stage') : null;
+    const scanCanvas = $('scanGlobeCanvas');
+    const orbitRing = $('globeOrbitLogos');
+    const textBlk = overlay ? overlay.querySelector('.scanner-text-block') : null;
+    const morphStage = $('morphGlobeStage');
+    const morphOrb = $('morphGlobeOrb');
+    const morphRing = $('morphPulseRing');
     if (!overlay || !landingView) return Promise.resolve();
 
     const cleanup = () => {
-      if (pill) pill.classList.remove('pill-flooding', 'pill-compressing');
-      landingView.classList.remove('pill-clearing');
-      if (stage) {
-        stage.style.transition = '';
-        stage.style.transform = '';
+      if (pill) {
+        pill.classList.remove('pill-flooding', 'pill-contracting', 'pill-handed-off');
+        pill.style.removeProperty('--pill-clip-x');
       }
+      landingView.classList.remove('pill-clearing');
+      if (morphStage) morphStage.classList.add('hidden');
+      if (morphOrb) { morphOrb.style.transition = ''; morphOrb.style.transform = ''; morphOrb.style.opacity = ''; }
+      if (morphRing) { morphRing.style.transition = ''; morphRing.style.transform = ''; morphRing.style.opacity = ''; }
+      if (scanCanvas) { scanCanvas.style.transition = ''; scanCanvas.style.transform = ''; scanCanvas.style.opacity = ''; }
+      if (orbitRing) { orbitRing.style.transition = ''; orbitRing.style.transform = ''; orbitRing.style.opacity = ''; }
+      if (textBlk) { textBlk.style.animation = ''; textBlk.style.transition = ''; textBlk.style.transform = ''; textBlk.style.opacity = ''; }
+      if (stage) { stage.style.transition = ''; stage.style.transform = ''; }
       overlay.style.transition = '';
       overlay.style.opacity = '1';
     };
 
     return new Promise((resolve) => {
-      // Beat 1 (0 -> 600ms): Lush organic liquid paint wave fills pill + hero text/marquee fade gently
+      // Beat 1 (0 -> 560ms): Lush organic liquid paint wave sweeps pill + hero text/marquee fade
       if (pill) pill.classList.add('pill-flooding');
       landingView.classList.add('pill-clearing');
 
       setTimeout(() => {
         if (myToken !== transitionToken) { cleanup(); resolve(); return; }
-        // Beat 2 (600 -> 920ms): Entire painted pill compresses inward until it vanishes at center
-        if (pill) pill.classList.add('pill-compressing');
+        // Beat 2 (540 -> 960ms): Symmetrical clip-path contraction into an EXACT HxH circle (zero mini-square!)
+        let pillRect = null;
+        if (pill) {
+          pillRect = pill.getBoundingClientRect();
+          const orbSize = Math.max(44, Math.min(pillRect.width, pillRect.height));
+          const clipX = Math.max(0, (pillRect.width - orbSize) / 2);
+          pill.style.setProperty('--pill-clip-x', `${clipX.toFixed(1)}px`);
+          pill.classList.add('pill-contracting');
+        }
 
         setTimeout(() => {
           if (myToken !== transitionToken) { cleanup(); resolve(); return; }
-          // Beat 3 (860 -> 1320ms): Overlapping the vanish tail, 3D Dotted Earth Globe blooms out smoothly!
+          // Beat 3 (940 -> 1500ms): Contracted circle hands off to 3D shaded indigo sphere -> glides & morphs into 3D Dotted Earth Globe!
+          overlay.style.transition = 'none';
           overlay.style.opacity = '0';
           overlay.classList.remove('leaving', 'hidden');
-          if (stage) {
-            stage.style.transition = 'none';
-            stage.style.transform = 'scale3d(0.46, 0.46, 1)';
-          }
-          startGlobeAnimation(city);
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              overlay.style.transition = 'opacity 340ms cubic-bezier(0.22, 1, 0.36, 1)';
-              overlay.style.opacity = '1';
-              if (stage) {
-                stage.style.transition = 'transform 460ms cubic-bezier(0.16, 1, 0.3, 1)';
-                stage.style.transform = 'scale3d(1, 1, 1)';
-              }
-            });
-          });
 
-          setTimeout(() => {
-            cleanup();
-            resolve();
-          }, 460);
-        }, 260);
-      }, 600);
+          if (textBlk) {
+            textBlk.style.animation = 'none';
+            textBlk.style.transition = 'none';
+            textBlk.style.opacity = '0';
+            textBlk.style.transform = 'translate3d(0, 14px, 0)';
+          }
+          if (orbitRing) {
+            orbitRing.style.transition = 'none';
+            orbitRing.style.opacity = '0';
+            orbitRing.style.transform = 'scale3d(0.75, 0.75, 1)';
+          }
+
+          const cRect = scanCanvas ? scanCanvas.getBoundingClientRect() : null;
+          if (morphStage && morphOrb && morphRing && pillRect && cRect && cRect.width > 0) {
+            const orbSize = Math.max(44, Math.min(pillRect.width, pillRect.height));
+            const startCx = pillRect.left + pillRect.width * 0.5;
+            const startCy = pillRect.top + pillRect.height * 0.5;
+            const targetCx = cRect.left + cRect.width * 0.5;
+            const targetCy = cRect.top + cRect.height * 0.5;
+            const targetDiam = Math.min(cRect.width, cRect.height) * 0.84;
+            const expandScale = targetDiam / orbSize;
+            const dx = targetCx - startCx;
+            const dy = targetCy - startCy;
+
+            // Place exact sphere & energy pulse ring over the contracted pill circle
+            morphOrb.style.transition = 'none';
+            morphOrb.style.width = `${orbSize.toFixed(1)}px`;
+            morphOrb.style.height = `${orbSize.toFixed(1)}px`;
+            morphOrb.style.left = `${(startCx - orbSize * 0.5).toFixed(1)}px`;
+            morphOrb.style.top = `${(startCy - orbSize * 0.5).toFixed(1)}px`;
+            morphOrb.style.transform = 'translate3d(0, 0, 0) scale3d(1, 1, 1)';
+            morphOrb.style.opacity = '1';
+
+            morphRing.style.transition = 'none';
+            morphRing.style.width = `${orbSize.toFixed(1)}px`;
+            morphRing.style.height = `${orbSize.toFixed(1)}px`;
+            morphRing.style.left = `${(startCx - orbSize * 0.5).toFixed(1)}px`;
+            morphRing.style.top = `${(startCy - orbSize * 0.5).toFixed(1)}px`;
+            morphRing.style.transform = 'translate3d(0, 0, 0) scale3d(1, 1, 1)';
+            morphRing.style.opacity = '0.88';
+
+            morphStage.classList.remove('hidden');
+            if (pill) pill.classList.add('pill-handed-off');
+
+            // Start 3D Dotted Earth Globe INSIDE the 3D indigo sphere
+            scanCanvas.style.transition = 'none';
+            scanCanvas.style.transform = `translate3d(${(-dx).toFixed(1)}px, ${(-dy).toFixed(1)}px, 0) scale3d(${(1 / expandScale).toFixed(4)}, ${(1 / expandScale).toFixed(4)}, 1)`;
+            scanCanvas.style.opacity = '0';
+            startGlobeAnimation(city);
+
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                overlay.style.transition = 'opacity 280ms ease';
+                overlay.style.opacity = '1';
+
+                morphOrb.style.transition = 'transform 520ms cubic-bezier(0.16, 1, 0.3, 1), opacity 340ms ease 180ms';
+                morphOrb.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale3d(${expandScale.toFixed(4)}, ${expandScale.toFixed(4)}, 1)`;
+                morphOrb.style.opacity = '0';
+
+                morphRing.style.transition = 'transform 560ms cubic-bezier(0.16, 1, 0.3, 1), opacity 520ms ease-out';
+                morphRing.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale3d(${(expandScale * 1.48).toFixed(4)}, ${(expandScale * 1.48).toFixed(4)}, 1)`;
+                morphRing.style.opacity = '0';
+
+                scanCanvas.style.transition = 'transform 520ms cubic-bezier(0.16, 1, 0.3, 1), opacity 300ms ease 90ms';
+                scanCanvas.style.transform = 'translate3d(0, 0, 0) scale3d(1, 1, 1)';
+                scanCanvas.style.opacity = '1';
+
+                if (orbitRing) {
+                  orbitRing.style.transition = 'transform 380ms cubic-bezier(0.16, 1, 0.3, 1) 200ms, opacity 320ms ease 200ms';
+                  orbitRing.style.transform = 'scale3d(1, 1, 1)';
+                  orbitRing.style.opacity = '1';
+                }
+                if (textBlk) {
+                  textBlk.style.transition = 'transform 360ms cubic-bezier(0.16, 1, 0.3, 1) 200ms, opacity 320ms ease 200ms';
+                  textBlk.style.transform = 'translate3d(0, 0, 0)';
+                  textBlk.style.opacity = '1';
+                }
+              });
+            });
+
+            setTimeout(() => {
+              cleanup();
+              resolve();
+            }, 580);
+          } else {
+            startGlobeAnimation(city);
+            overlay.style.transition = 'opacity 320ms ease';
+            overlay.style.opacity = '1';
+            setTimeout(() => { cleanup(); resolve(); }, 340);
+          }
+        }, 420);
+      }, 550);
     });
   }
 
@@ -1833,7 +1926,7 @@
             try {
               isProgrammaticMapMove = true;
               map.resize();
-              map.jumpTo({ center: [city.lng, city.lat], zoom: 11.4, pitch: isMap3D ? 48 : 0, bearing: 0 });
+              map.jumpTo({ center: [city.lng, city.lat], zoom: 11.0, pitch: isMap3D ? 48 : 0, bearing: 0 });
               state.mapBounds = map.getBounds();
               state.mapZoom = map.getZoom();
               setTimeout(() => { isProgrammaticMapMove = false; }, 280);
@@ -2977,7 +3070,7 @@
           container: 'map',
           style: buildFlatEuMapStyle(effMapTheme, state.lang),
           center: [city.lng, city.lat],
-          zoom: 11.5,
+          zoom: 11.0,
           minZoom: 2,
           maxZoom: 19,
           attributionControl: false
@@ -3197,7 +3290,7 @@
       sync3dToggleBtn();
       if (window.FLATEU_VEHICLES_3D) window.FLATEU_VEHICLES_3D.setEnabled(false);
       isProgrammaticMapMove = true;
-      map.jumpTo({ center: [city.lng, city.lat], zoom: 11.5, pitch: 0, bearing: 0 });
+      map.jumpTo({ center: [city.lng, city.lat], zoom: 11.0, pitch: 0, bearing: 0 });
       lastMapCityId = city.id;
       state.mapBounds = map.getBounds();
       state.mapZoom = map.getZoom();
@@ -3934,8 +4027,15 @@
       landingView.classList.remove('lens-receding', 'lens-wiping', 'pill-clearing', 'pill-dissolving');
       landingView.style.clipPath = '';
       const pill = landingView.querySelector('.search-pill');
-      if (pill) pill.classList.remove('pill-flooding', 'pill-compressing');
+      if (pill) {
+        pill.classList.remove('pill-flooding', 'pill-contracting', 'pill-handed-off', 'pill-compressing');
+        pill.style.removeProperty('--pill-clip-x');
+      }
     }
+    const morphStage = $('morphGlobeStage');
+    if (morphStage) morphStage.classList.add('hidden');
+    if ($('morphGlobeOrb')) { $('morphGlobeOrb').style.transition = ''; $('morphGlobeOrb').style.transform = ''; $('morphGlobeOrb').style.opacity = ''; }
+    if ($('morphPulseRing')) { $('morphPulseRing').style.transition = ''; $('morphPulseRing').style.transform = ''; $('morphPulseRing').style.opacity = ''; }
     const heroWrap = $('mainContent');
     if (heroWrap) {
       heroWrap.style.mask = '';

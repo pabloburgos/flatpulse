@@ -71,7 +71,8 @@ _INFLIGHT_LOCK = threading.Lock()
 _INFLIGHT_POOLS = set()
 
 _PL_SINGLE_ROOM_RX = re.compile(
-    r"wynajm[a-ząćęłńóśźż]*\s+poko[ij]|pok[oó]j\s+do\s+wynaj|na\s+pokoje|dla\s+1\s+os",
+    r"wynajm[a-ząćęłńóśźż]*\s+poko[ij]|pok[oó]j\s+(?:do\s+wynaj|na\s+wynaj|jednoosobow|dwuosobow|w\s+mieszkaniu)|"
+    r"jednoosobow\w*\s+pok[oó]j|^\s*pok[oó]j\b|na\s+pokoje|dla\s+1\s+os",
     re.I,
 )
 
@@ -667,6 +668,137 @@ def _extract_olx_search_items(html_txt, city_match):
     return out
 
 
+def _extract_adresowo_search_items(html_txt, cid, cfg, clat, clng):
+    """Extract direct-owner rental flats directly from Adresowo search cards (0% agency fee!)."""
+    cards = re.split(r'data-id="', html_txt or "")[1:]
+    out = []
+    seen = set()
+    for c in cards:
+        ad_id = c.split('"', 1)[0].strip()
+        href_m = re.search(r'href="(/o/[^"]+)"', c)
+        if not href_m:
+            continue
+        full_url = f"https://adresowo.pl{href_m.group(1).split('?')[0]}"
+        if full_url in seen:
+            continue
+        img_m = re.search(r'<img[^>]+src="(https://[^"]*adresow[^"]+\.(?:webp|jpg|jpeg))"', c, re.I)
+        if not img_m:
+            continue
+        img_u = img_m.group(1).replace("/cover-", "/cover@2x-")
+        pr_m = re.search(r'font-bold">\s*([^<]+?)\s*</span>\s*<span[^>]*>\s*zł', c, re.I)
+        base = parse_num(_strip_html(pr_m.group(1))) if pr_m else None
+        if not base or base < 1200:
+            continue
+        ar_m = re.search(r'font-bold">\s*(\d+(?:[.,]\d+)?)\s*</span>\s*<span[^>]*>\s*m²', c, re.I)
+        rm_m = re.search(r'font-bold">\s*(\d+)\s*</span>\s*<span[^>]*>\s*pok\.', c, re.I)
+        m2 = parse_num(ar_m.group(1)) if ar_m else 0
+        rooms = int(rm_m.group(1)) if rm_m else 0
+        if rooms <= 0:
+            alt_rm = re.search(r'(\d+)[-\s]?pokojow', c[:1800], re.I)
+            rooms = int(alt_rm.group(1)) if alt_rm else 1
+        loc_spans = re.findall(r'line-clamp-1[^>]*>([^<]+)</span>', c)
+        district_raw = _strip_html(loc_spans[0]) if loc_spans else cfg["label"]
+        street = _strip_html(loc_spans[1]) if len(loc_spans) > 1 else ""
+        district = re.sub(r"^Warszawa\s*", "", district_raw, flags=re.I).strip() or cfg["label"]
+        alt_m = re.search(r'alt="([^"]+)"', c)
+        title = _strip_html(alt_m.group(1)) if alt_m else f"{rooms} pok. · {district}"
+        if street and street not in title:
+            title = f"{title}, {street}"
+        lat, lng = _resolve_pl_district_coords(cid, district, street, ad_id or full_url, clat, clng)
+        seen.add(full_url)
+        out.append({
+            "source": "adresowo",
+            "seller_type": "private",
+            "url": full_url,
+            "title": title,
+            "district": district,
+            "street": street,
+            "lat": lat,
+            "lng": lng,
+            "rooms": rooms,
+            "area_m2": m2,
+            "base_pln": base,
+            "struct_czynsz": None,
+            "photos": [img_u],
+            "description": f"{title} ({int(round(m2 or 0))} m², {rooms} pok.) — Oferta directa de propietario en Adresowo (sin comisión de agencia).",
+            "attrs": "bez prowizji bezpośrednio od właściciela",
+        })
+    return out
+
+
+def _extract_gratka_search_items(html_txt, cid, cfg, city_match, clat, clng):
+    """Extract rental listings directly from Gratka search JSON-LD @graph (37+ items/page)."""
+    out = []
+    seen = set()
+    for ld_raw in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', html_txt or "", re.S):
+        if "RealEstateListing" not in ld_raw:
+            continue
+        try:
+            ld = json.loads(ld_raw)
+        except Exception:
+            continue
+        nodes = ld.get("@graph") if isinstance(ld, dict) else (ld if isinstance(ld, list) else [])
+        for node in (nodes or []):
+            if not isinstance(node, dict) or "RealEstateListing" not in str(node.get("additionalType") or ""):
+                continue
+            full_url = str(node.get("url") or "").split("?")[0].strip()
+            if not full_url or full_url in seen:
+                continue
+            offers = node.get("offers") or {}
+            if not isinstance(offers, dict):
+                continue
+            base = parse_num(offers.get("price"))
+            if not base or base < 1200:
+                continue
+            item_off = offers.get("itemOffered") or {}
+            rooms = int(parse_num(item_off.get("numberOfRooms")) or 0)
+            fs = item_off.get("floorSize") or {}
+            m2 = parse_num(fs.get("value") if isinstance(fs, dict) else fs) or 0
+            addr = item_off.get("address") or {}
+            locality = str(addr.get("addressLocality") or "")
+            if locality and city_match not in _ascii_pl(locality):
+                continue
+            street = str(addr.get("streetAddress") or "").strip()
+            img_obj = node.get("image") or {}
+            img_u = str((img_obj.get("url") or img_obj.get("contentUrl")) if isinstance(img_obj, dict) else img_obj).strip()
+            if not img_u.startswith("http"):
+                continue
+            title = _strip_html(str(node.get("name") or "")).strip()
+            desc = _strip_html(str(node.get("description") or title)).strip()
+            hay_d = _ascii_pl(f"{title} {desc[:200]}")
+            district = cfg["label"]
+            if cid == "warsaw":
+                for dk in WARSAW_DISTRICT_COORDS:
+                    if dk in hay_d:
+                        district = dk.title().replace("Srodmiescie", "Śródmieście").replace("Mokotow", "Mokotów").replace("Zoliborz", "Żoliborz").replace("Targowek", "Targówek").replace("Ursynow", "Ursynów").replace("Wilanow", "Wilanów").replace("Wlochy", "Włochy").replace("Bialoleka", "Białołęka").replace("Rembertow", "Rembertów").replace("Wesola", "Wesoła").replace("Polnoc", "Północ").replace("Poludnie", "Południe")
+                        break
+            if rooms <= 0:
+                rm_m = re.search(r"(\d+)\s*pok", hay_d)
+                rooms = int(rm_m.group(1)) if rm_m else 1
+            low_d = desc.lower()
+            is_priv = any(w in low_d for w in ("bezpośrednio", "bez prowizji", "właściciel", "0% prowizji"))
+            lat, lng = _resolve_pl_district_coords(cid, district, street, full_url, clat, clng)
+            seen.add(full_url)
+            out.append({
+                "source": "gratka",
+                "seller_type": "private" if is_priv else "agency",
+                "url": full_url,
+                "title": title,
+                "district": district,
+                "street": street,
+                "lat": lat,
+                "lng": lng,
+                "rooms": rooms,
+                "area_m2": m2,
+                "base_pln": base,
+                "struct_czynsz": None,
+                "photos": [img_u],
+                "description": desc,
+                "attrs": "",
+            })
+    return out
+
+
 def _build_provider_counts(flats, seed_keys=None):
     counts = {k: 0 for k in (seed_keys or [])}
     for f in flats:
@@ -720,7 +852,7 @@ def search_europe_city(
     max_eur = max(350.0, round(max_pln * EUR_RATE, 2))
 
     partner_links = get_partner_links(cid, max_eur=int(round(max_eur)), min_rooms=eff_min_rooms)
-    pool_key = f"pool:v10:{cid}:{pt_norm}:{eff_min_rooms}"
+    pool_key = f"pool:v12:{cid}:{pt_norm}:{eff_min_rooms}"
     min_pln_loose = max(0, int(min_pln * 0.75))
 
     # SQLite WAL Fast Path: Fresh Hit (<5ms) or Stale-While-Revalidate (instant + background refresh)
@@ -845,18 +977,32 @@ def search_europe_city(
     ot_rooms = _otodom_rooms_query(eff_min_rooms)
 
     search_pages = []
-    for rm in olx_rooms:
-        for pg in (1, 2, 3):
-            search_pages.append(("olx", f"https://www.olx.pl/nieruchomosci/mieszkania/wynajem/{slug}/?search%5Bfilter_enum_rooms%5D%5B0%5D={rm}&search%5Bfilter_float_price%3Ato%5D={max_pln}&page={pg}"))
-    for pg in (1, 2, 3):
-        search_pages.append(("otodom", f"https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/{voiv}/{slug}?roomsNumber={ot_rooms}&priceMax={max_pln}&page={pg}"))
-    for ar in adr_rooms:
-        search_pages.append(("adresowo", f"https://adresowo.pl/mieszkania/{slug}/{ar}/"))
-    search_pages.append(("morizon", f"https://www.morizon.pl/do-wynajecia/mieszkania/{slug}/?ps%5Bnumber_of_rooms_from%5D={eff_min_rooms}&ps%5Bprice_to%5D={max_pln}&page=1"))
-    search_pages.append(("gratka", f"https://gratka.pl/nieruchomosci/mieszkania/{slug}/wynajem?liczba-pokoi:min={eff_min_rooms}&cena-calkowita:max={max_pln}"))
-    search_pages.append(("gethome", f"https://gethome.pl/mieszkania/do-wynajecia/{slug}/?rooms={max(2, eff_min_rooms)}&price__lte={max_pln}"))
+    if pt_norm in ("privateRoom", "residence"):
+        for pg in (1, 2):
+            search_pages.append(("olx", f"https://www.olx.pl/nieruchomosci/stancje-pokoje/{slug}/?search%5Border%5D=filter_float_price%3Aasc&search%5Bfilter_float_price%3Ato%5D={max_pln}&page={pg}"))
+    else:
+        ot_min_q = "&priceMin=1800" if (pt_norm == "entire" and eff_min_rooms >= 2) else ""
+        olx_min_q = "&search%5Bfilter_float_price%3Afrom%5D=1800" if (pt_norm == "entire" and eff_min_rooms >= 2) else ""
+        # Cheapest-first pages (gems!) + newest default pages
+        for rm in olx_rooms:
+            for pg in (1, 2, 3):
+                search_pages.append(("olx", f"https://www.olx.pl/nieruchomosci/mieszkania/wynajem/{slug}/?search%5Bfilter_enum_rooms%5D%5B0%5D={rm}{olx_min_q}&search%5Bfilter_float_price%3Ato%5D={max_pln}&search%5Border%5D=filter_float_price%3Aasc&page={pg}"))
+            search_pages.append(("olx", f"https://www.olx.pl/nieruchomosci/mieszkania/wynajem/{slug}/?search%5Bfilter_enum_rooms%5D%5B0%5D={rm}{olx_min_q}&search%5Bfilter_float_price%3Ato%5D={max_pln}&page=1"))
+        for pg in (1, 2, 3, 4):
+            search_pages.append(("otodom", f"https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/{voiv}/{slug}?roomsNumber={ot_rooms}{ot_min_q}&priceMax={max_pln}&by=PRICE&direction=ASC&page={pg}"))
+        for pg in (1, 2):
+            search_pages.append(("otodom", f"https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/{voiv}/{slug}?roomsNumber={ot_rooms}{ot_min_q}&priceMax={max_pln}&page={pg}"))
+        # Adresowo DIRECT RENTAL (100% private owners, 0% agency fee!)
+        for pg_sfx in ("", "l2", "l3"):
+            search_pages.append(("adresowo", f"https://adresowo.pl/mieszkania-wynajem/{slug}/{pg_sfx}"))
+        # Gratka JSON-LD cheapest-first
+        for pg in (1, 2):
+            search_pages.append(("gratka", f"https://gratka.pl/nieruchomosci/mieszkania/{slug}/wynajem?liczba-pokoi:min={eff_min_rooms}&cena-calkowita:max={max_pln}&sort=price-asc&page={pg}"))
+        search_pages.append(("gethome", f"https://gethome.pl/mieszkania/do-wynajecia/{slug}/?rooms={max(2, eff_min_rooms)}&price__lte={max_pln}&sort=price"))
 
     olx_direct_raw = []
+    adresowo_direct_raw = []
+    gratka_direct_raw = []
 
     def discover_one(sp):
         src, su = sp
@@ -865,28 +1011,21 @@ def search_europe_city(
         try:
             _, _, html = _polite_pl_fetch_text(su)
             if src == "olx":
-                # Direct high-yield extraction from __PRERENDERED_STATE__ (50+ ads/page in 1 HTTP call!)
                 direct = _extract_olx_search_items(html, city_match)
                 if not direct:
                     for m in re.findall(r'href="((?:https://www\.olx\.pl)?/d/oferta/[^"]+?\.html)(?:\?[^"]*)?"', html)[:16]:
                         found.append((("https://www.olx.pl" + m) if m.startswith("/") else m, "olx"))
             elif src == "adresowo":
-                for m in re.findall(r'href="(/o/[^"]+)"', html)[:10]:
-                    found.append(("https://adresowo.pl" + m.split("?")[0], "adresowo"))
+                direct = _extract_adresowo_search_items(html, cid, cfg, clat, clng)
             elif src == "otodom":
-                # Direct high-yield extraction from __NEXT_DATA__ (36+ items/page in 1 HTTP call!)
                 direct = _extract_otodom_search_items(html, cid, cfg, city_match, clat, clng)
                 if not direct:
                     for s in re.findall(r'"slug":"([^"]+-ID[A-Za-z0-9]+)"', html)[:16]:
                         found.append((f"https://www.otodom.pl/pl/oferta/{s}", "otodom"))
-            elif src == "morizon":
-                for m in re.findall(r'href="(/oferta/wynajem[^"]+|https://www\.morizon\.pl/oferta/wynajem[^"]+)"', html)[:8]:
-                    found.append((("https://www.morizon.pl" + m) if m.startswith("/") else m, "morizon"))
             elif src == "gratka":
-                for m in re.findall(r'href="(https://gratka\.pl/nieruchomosci/[^"]+/ob/\d+)"', html)[:8]:
-                    found.append((m, "gratka"))
+                direct = _extract_gratka_search_items(html, cid, cfg, city_match, clat, clng)
             elif src == "gethome":
-                for m in re.findall(r'href="(/oferta/[^"]+-\d+/?|https://gethome\.pl/oferta/[^"]+-\d+/?)"', html)[:8]:
+                for m in re.findall(r'href="(/oferta/[^"]+-\d+/?|https://gethome\.pl/oferta/[^"]+-\d+/?)"', html)[:12]:
                     found.append((("https://gethome.pl" + m) if m.startswith("/") else m, "gethome"))
         except Exception:
             pass
@@ -907,13 +1046,17 @@ def search_europe_city(
                         otodom_direct_raw.extend(direct_list)
                     elif src_tag == "olx":
                         olx_direct_raw.extend(direct_list)
+                    elif src_tag == "adresowo":
+                        adresowo_direct_raw.extend(direct_list)
+                    elif src_tag == "gratka":
+                        gratka_direct_raw.extend(direct_list)
 
-        # Keep at most 12 quick detail enrichments for Adresowo/Gethome/Morizon/Gratka (OLX + Otodom are direct!)
+        # Keep at most 12 quick detail enrichments for Gethome/fallback links
         candidates = []
         idx = 0
         while len(candidates) < 12:
             added_round = False
-            for src in ["adresowo", "gethome", "morizon", "gratka", "olx", "otodom"]:
+            for src in ["gethome", "adresowo", "gratka", "olx", "otodom"]:
                 if idx < len(by_portal[src]):
                     candidates.append(by_portal[src][idx])
                     added_round = True
@@ -940,7 +1083,7 @@ def search_europe_city(
             except Exception:
                 return None
 
-        scraped_raw = list(otodom_direct_raw) + list(olx_direct_raw)
+        scraped_raw = list(otodom_direct_raw) + list(olx_direct_raw) + list(adresowo_direct_raw) + list(gratka_direct_raw)
         if candidates:
             with ThreadPoolExecutor(max_workers=6) as ex:
                 futs = [ex.submit(parse_one, c) for c in candidates]
@@ -981,37 +1124,51 @@ def search_europe_city(
         lat = p.get("lat")
         lng = p.get("lng")
         if lat is None or lng is None:
-            continue
+            lat, lng = _resolve_pl_district_coords(cid, p.get("district", ""), p.get("street", ""), p["url"], clat, clng)
         if abs(float(lat) - clat) >= 0.16 or abs(float(lng) - clng) >= 0.22:
             continue
         td = (p["title"] + "\n" + p["description"]).lower()
         if cid == "warsaw" and any(sb in (p["district"] + " " + td) for sb in SUBURBS):
             continue
         rooms = int(p["rooms"] or 0)
-        if rooms < eff_min_rooms or len(p["photos"]) < 1:
+        if pt_norm == "entire" and rooms < eff_min_rooms:
+            continue
+        if len(p["photos"]) < 1:
             continue
         area_m2_chk = int(round(p["area_m2"] or 50))
-        pl_pt = _classify_property_type(p["title"], p["description"], rooms=rooms, area_m2=area_m2_chk)
-        if not _matches_property_type(pl_pt, pt_norm):
-            continue
-        if not _is_physically_sane(rooms, area_m2_chk, pl_pt):
-            continue
-        if pt_norm == "entire":
-            if area_m2_chk < 24 and rooms >= 2:
+        if pt_norm in ("privateRoom", "residence"):
+            pl_pt = "privateRoom"
+            rooms = 1
+        else:
+            pl_pt = _classify_property_type(p["title"], p["description"], rooms=rooms, area_m2=area_m2_chk)
+            if not _matches_property_type(pl_pt, pt_norm):
                 continue
-            if _PL_SINGLE_ROOM_RX.search(td) or _PRIVATE_ROOM_RX.search(td):
+            if not _is_physically_sane(rooms, area_m2_chk, pl_pt):
+                continue
+        if pt_norm == "entire":
+            if (area_m2_chk < 24 and rooms >= 2) or (area_m2_chk < 32 and rooms >= 3):
+                continue
+            if _PL_SINGLE_ROOM_RX.search(p["title"]) or _PL_SINGLE_ROOM_RX.search(td) or _PRIVATE_ROOM_RX.search(td):
                 continue
         flags = parse_appliances_and_flags(p["title"], p["description"], p["attrs"])
-        if flags["unfurn"] or flags["women_only"] or flags["room_only"]:
+        if flags["unfurn"] or flags["women_only"] or (pt_norm == "entire" and flags["room_only"]):
             continue
         base = p["base_pln"]
-        if not base or base < 1200 or base > max(12000, max_pln * 1.15):
+        min_base = 1600 if (pt_norm == "entire" and rooms >= 2) else (450 if pt_norm in ("privateRoom", "residence") else 1200)
+        if not base or base < min_base or base > max(12000, max_pln * 1.15):
             continue
         parsed_cz = extract_czynsz_from_text(p["description"], base)
-        cz = p["struct_czynsz"] if (p["struct_czynsz"] and p["struct_czynsz"] > 0) else (parsed_cz or 0)
-        media = 250 if cz > 0 else 600
+        if p["struct_czynsz"] and p["struct_czynsz"] > 0:
+            cz = p["struct_czynsz"]
+            media = 220
+        elif parsed_cz is not None:
+            cz = parsed_cz
+            media = 220 if parsed_cz > 0 else 200
+        else:
+            cz = 0
+            media = 450
         total_pln = int(round(base + cz + media))
-        if total_pln < min_pln or total_pln > max_pln:
+        if total_pln < min_pln_loose or total_pln > max_pln:
             continue
 
         area_m2 = int(round(p["area_m2"] or 50))
@@ -1029,8 +1186,23 @@ def search_europe_city(
         if plat_key in providers_count:
             providers_count[plat_key] += 1
         no_comm = bool(flags["no_comm"] or p["seller_type"] == "private")
-        agency_fee_pln = 0 if no_comm else int(round(base))
+        if no_comm:
+            agency_fee_pln = 0
+            fee_lbl = "0,00 € (Directo)"
+        elif flags["has_comm"]:
+            agency_fee_pln = int(round(base))
+            fee_lbl = "Agencia (1 mes)"
+        else:
+            agency_fee_pln = int(round(base * 0.5))
+            fee_lbl = "Agencia (est. 50%)"
         disp_title = translate_pl_title_es(p["title"])
+        raw_dist = str(p.get("district") or "").strip()
+        if raw_dist.startswith("{") and "'name':" in raw_dist:
+            nm_m = re.search(r"'name':\s*'([^']+)'", raw_dist)
+            if nm_m:
+                parts_d = [x.strip() for x in nm_m.group(1).split(",") if x.strip() and x.strip().lower() not in ("mazowieckie", "warszawa", "malopolskie", "krakow", "dolnoslaskie", "wroclaw", "pomorskie", "gdansk", "wielkopolskie", "poznan", "lodzkie", "lodz")]
+                raw_dist = ", ".join(parts_d[-2:]) if parts_d else cfg["label"]
+        clean_dist = raw_dist or cfg["label"]
 
         live_extras.append({
             "id": next_id,
@@ -1040,9 +1212,9 @@ def search_europe_city(
             "name": p["title"],
             "raw_title": p["title"],
             "display_title": disp_title,
-            "sub": p["district"] or cfg["label"],
-            "address": f"{p['street']}, {p['district']}".strip(", ") or cfg["label"],
-            "district": p["district"] or cfg["label"],
+            "sub": clean_dist,
+            "address": f"{p['street']}, {clean_dist}".strip(", ") or cfg["label"],
+            "district": clean_dist,
             "platform": f"{plat_key} / {'Particular' if no_comm else 'Agencia'}",
             "platform_key": plat_key,
             "url": p["url"],
@@ -1063,9 +1235,9 @@ def search_europe_city(
             "bills_pln": int(round(cz + media)),
             "deposit_pln": int(round(base)),
             "no_commission": no_comm,
-            "commission_eur": 0.0 if no_comm else round(base * EUR_RATE, 2),
+            "commission_eur": 0.0 if no_comm else round(agency_fee_pln * EUR_RATE, 2),
             "agency_fee_pln": agency_fee_pln,
-            "fee_label": "0,00 € (Directo)" if no_comm else "Agencia (1 mes)",
+            "fee_label": fee_lbl,
             "price_per_m2_pln": round(total_pln / max(area_m2, 1), 1),
             "is_new": True,
             "description": p["description"][:700],
@@ -1115,7 +1287,7 @@ def search_europe_city(
         "cached": False,
         "cache_mode": "live",
         "providers": providers_count,
-        "scraped_count": len(candidates) + len(otodom_direct_raw) + len(olx_direct_raw) + len(eu_flats),
+        "scraped_count": len(candidates) + len(otodom_direct_raw) + len(olx_direct_raw) + len(adresowo_direct_raw) + len(gratka_direct_raw) + len(eu_flats),
         "parsed_count": len(scraped_raw) + len(eu_flats),
         "new_added": len(live_extras),
         "total": len(all_flats),

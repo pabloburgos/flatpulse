@@ -360,10 +360,10 @@
         <div class="transit-lines-popover hidden" id="transitLinesPopover" role="region" aria-label="Leyenda de líneas"></div>
 
         <div class="map-bottom-ctrls">
-          <button type="button" class="map-bounds-pill active" id="mapBoundsToggleBtn" aria-pressed="true" title="Filtrar pisos según el zoom y zona visible del mapa">
+          <button type="button" class="map-bounds-pill" id="mapBoundsToggleBtn" aria-pressed="false" title="Filtrar pisos según el zoom y zona visible del mapa">
             <span class="bounds-dot" aria-hidden="true"></span>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
-            <span id="mapBoundsLabel">Filtrar por zona</span>
+            <span id="mapBoundsLabel">Toda la ciudad</span>
           </button>
           <button type="button" class="map-3d-pill" id="map3dToggleBtn" aria-pressed="false" title="Alternar edificios 3D">3D</button>
           <button type="button" class="active-line-focus-chip hidden" id="activeLineFocusChip" title="Mostrar todas las líneas"></button>
@@ -394,6 +394,12 @@
     </header>
     <main class="listing-main" id="listingMainContent"></main>
     <footer class="legal-disclaimer" id="listDisclaimer"></footer>
+  </div>
+
+  <!-- Seamless Pill-to-Globe 3D Sphere Morph Layer -->
+  <div id="morphGlobeStage" class="morph-globe-stage hidden" aria-hidden="true">
+    <div id="morphPulseRing" class="morph-pulse-ring"></div>
+    <div id="morphGlobeOrb" class="morph-globe-orb"></div>
   </div>
 
   <!-- 3D DOT-MATRIX GLOBE + ORBITING MONOCHROME WHITE LOGOS SCANNER OVERLAY -->
@@ -676,7 +682,7 @@
                   <div class="settings-hint">Actualiza la lista automáticamente al hacer zoom o mover el mapa</div>
                 </div>
                 <label class="ios-switch">
-                  <input type="checkbox" id="setMapBoundsFilterCheck" checked>
+                  <input type="checkbox" id="setMapBoundsFilterCheck">
                   <span class="ios-slider"></span>
                 </label>
               </div>

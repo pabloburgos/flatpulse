@@ -394,6 +394,7 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   border-radius: 999px;
   padding: 6px;
   box-shadow: var(--shadow-float);
+  clip-path: inset(0px 0px 0px 0px round 999px);
 }
 
 @media (max-width: 900px) {
@@ -1775,16 +1776,60 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
 }
-.search-pill.pill-compressing {
-  transform-origin: center center;
-  animation: pillCompressVanish 440ms cubic-bezier(0.55, 0.04, 0.34, 1) forwards;
-  will-change: transform, opacity;
+.search-pill.pill-contracting {
+  clip-path: inset(0px var(--pill-clip-x, 457px) 0px var(--pill-clip-x, 457px) round 999px);
+  transition: clip-path 420ms cubic-bezier(0.52, 0.04, 0.24, 1);
+  will-change: clip-path;
   pointer-events: none;
 }
-@keyframes pillCompressVanish {
-  0%   { transform: scale3d(1, 1, 1); opacity: 1; }
-  58%  { transform: scale3d(0.11, 0.78, 1); opacity: 1; box-shadow: 0 0 36px rgba(94, 98, 240, 0.65); }
-  100% { transform: scale3d(0.01, 0.01, 1); opacity: 0; }
+.search-pill.pill-handed-off {
+  opacity: 0;
+  transition: opacity 90ms linear;
+  pointer-events: none;
+}
+
+/* Seamless 3D Indigo Sphere Morph -> 3D Dotted Earth Globe */
+.morph-globe-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 2750;
+  pointer-events: none;
+  overflow: hidden;
+}
+.morph-globe-orb {
+  position: fixed;
+  left: 0; top: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, #B4B7FF 0%, #7C80F8 26%, #5E62F0 58%, #3538A8 88%, #1C1E64 100%);
+  box-shadow:
+    inset -10px -12px 24px rgba(10, 12, 48, 0.55),
+    inset 6px 6px 16px rgba(215, 220, 255, 0.35),
+    0 0 38px rgba(94, 98, 240, 0.65),
+    0 0 80px rgba(94, 98, 240, 0.28);
+  will-change: transform, opacity;
+}
+html[data-theme="light"] .morph-globe-orb {
+  background:
+    radial-gradient(circle at 32% 28%, #E0E7FF 0%, #A5B4FC 28%, #6366F1 62%, #4338CA 100%);
+  box-shadow:
+    inset -8px -10px 20px rgba(49, 46, 129, 0.28),
+    inset 6px 6px 14px rgba(255, 255, 255, 0.55),
+    0 0 36px rgba(94, 98, 240, 0.45),
+    0 0 70px rgba(99, 102, 241, 0.22);
+}
+.morph-pulse-ring {
+  position: fixed;
+  left: 0; top: 0;
+  border-radius: 50%;
+  border: 1.8px solid rgba(165, 180, 252, 0.78);
+  box-shadow: 0 0 22px rgba(143, 146, 255, 0.45);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+html[data-theme="light"] .morph-pulse-ring {
+  border-color: rgba(79, 70, 229, 0.65);
+  box-shadow: 0 0 18px rgba(99, 102, 241, 0.35);
 }
 #appView .explorer-layout {
   transition: transform 440ms cubic-bezier(0.16, 1, 0.3, 1), opacity 360ms ease;
