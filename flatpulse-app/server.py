@@ -981,8 +981,10 @@ def search_europe_city(
     max_eur = max(350.0, round(max_pln * EUR_RATE, 2))
 
     partner_links = get_partner_links(cid, max_eur=int(round(max_eur)), min_rooms=eff_min_rooms)
-    pool_key = f"pool:v12:{cid}:{pt_norm}:{eff_min_rooms}"
+    pool_key = f"pool:v13:{cid}:{pt_norm}:{eff_min_rooms}"
     min_pln_loose = max(0, int(min_pln * 0.75))
+    scrape_max_pln = max(max_pln + 2000, int(max_pln * 1.3))
+    ret_max_pln = int(round(max_pln * 1.08))
 
     # SQLite WAL Fast Path: Fresh Hit (<5ms) or Stale-While-Revalidate (instant + background refresh)
     if not refresh:
@@ -1107,27 +1109,28 @@ def search_europe_city(
 
     search_pages = []
     if pt_norm in ("privateRoom", "residence"):
-        for pg in (1, 2):
-            search_pages.append(("olx", f"https://www.olx.pl/nieruchomosci/stancje-pokoje/{slug}/?search%5Border%5D=filter_float_price%3Aasc&search%5Bfilter_float_price%3Ato%5D={max_pln}&page={pg}"))
+        for pg in (1, 2, 3):
+            search_pages.append(("olx", f"https://www.olx.pl/nieruchomosci/stancje-pokoje/{slug}/?search%5Border%5D=filter_float_price%3Aasc&search%5Bfilter_float_price%3Ato%5D={scrape_max_pln}&page={pg}"))
     else:
-        ot_min_q = "&priceMin=1800" if (pt_norm == "entire" and eff_min_rooms >= 2) else ""
-        olx_min_q = "&search%5Bfilter_float_price%3Afrom%5D=1800" if (pt_norm == "entire" and eff_min_rooms >= 2) else ""
+        ot_min_q = "&priceMin=1600" if (pt_norm == "entire" and eff_min_rooms >= 2) else ""
+        olx_min_q = "&search%5Bfilter_float_price%3Afrom%5D=1600" if (pt_norm == "entire" and eff_min_rooms >= 2) else ""
         # Cheapest-first pages (gems!) + newest default pages
         for rm in olx_rooms:
-            for pg in (1, 2, 3):
-                search_pages.append(("olx", f"https://www.olx.pl/nieruchomosci/mieszkania/wynajem/{slug}/?search%5Bfilter_enum_rooms%5D%5B0%5D={rm}{olx_min_q}&search%5Bfilter_float_price%3Ato%5D={max_pln}&search%5Border%5D=filter_float_price%3Aasc&page={pg}"))
-            search_pages.append(("olx", f"https://www.olx.pl/nieruchomosci/mieszkania/wynajem/{slug}/?search%5Bfilter_enum_rooms%5D%5B0%5D={rm}{olx_min_q}&search%5Bfilter_float_price%3Ato%5D={max_pln}&page=1"))
-        for pg in (1, 2, 3, 4):
-            search_pages.append(("otodom", f"https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/{voiv}/{slug}?roomsNumber={ot_rooms}{ot_min_q}&priceMax={max_pln}&by=PRICE&direction=ASC&page={pg}"))
-        for pg in (1, 2):
-            search_pages.append(("otodom", f"https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/{voiv}/{slug}?roomsNumber={ot_rooms}{ot_min_q}&priceMax={max_pln}&page={pg}"))
+            for pg in (1, 2, 3, 4, 5):
+                search_pages.append(("olx", f"https://www.olx.pl/nieruchomosci/mieszkania/wynajem/{slug}/?search%5Bfilter_enum_rooms%5D%5B0%5D={rm}{olx_min_q}&search%5Bfilter_float_price%3Ato%5D={scrape_max_pln}&search%5Border%5D=filter_float_price%3Aasc&page={pg}"))
+            search_pages.append(("olx", f"https://www.olx.pl/nieruchomosci/mieszkania/wynajem/{slug}/?search%5Bfilter_enum_rooms%5D%5B0%5D={rm}{olx_min_q}&search%5Bfilter_float_price%3Ato%5D={scrape_max_pln}&page=1"))
+        for pg in (1, 2, 3, 4, 5, 6):
+            search_pages.append(("otodom", f"https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/{voiv}/{slug}?roomsNumber={ot_rooms}{ot_min_q}&priceMax={scrape_max_pln}&by=PRICE&direction=ASC&page={pg}"))
+        for pg in (1, 2, 3):
+            search_pages.append(("otodom", f"https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/{voiv}/{slug}?roomsNumber={ot_rooms}{ot_min_q}&priceMax={scrape_max_pln}&page={pg}"))
         # Adresowo DIRECT RENTAL (100% private owners, 0% agency fee!)
-        for pg_sfx in ("", "l2", "l3"):
+        for pg_sfx in ("", "l2", "l3", "l4", "l5"):
             search_pages.append(("adresowo", f"https://adresowo.pl/mieszkania-wynajem/{slug}/{pg_sfx}"))
         # Gratka JSON-LD cheapest-first
+        for pg in (1, 2, 3, 4):
+            search_pages.append(("gratka", f"https://gratka.pl/nieruchomosci/mieszkania/{slug}/wynajem?liczba-pokoi:min={eff_min_rooms}&cena-calkowita:max={scrape_max_pln}&sort=price-asc&page={pg}"))
         for pg in (1, 2):
-            search_pages.append(("gratka", f"https://gratka.pl/nieruchomosci/mieszkania/{slug}/wynajem?liczba-pokoi:min={eff_min_rooms}&cena-calkowita:max={max_pln}&sort=price-asc&page={pg}"))
-        search_pages.append(("gethome", f"https://gethome.pl/mieszkania/do-wynajecia/{slug}/?rooms={max(2, eff_min_rooms)}&price__lte={max_pln}&sort=price"))
+            search_pages.append(("gethome", f"https://gethome.pl/mieszkania/do-wynajecia/{slug}/?rooms={max(2, eff_min_rooms)}&price__lte={scrape_max_pln}&sort=price&page={pg}"))
 
     olx_direct_raw = []
     adresowo_direct_raw = []
@@ -1154,7 +1157,7 @@ def search_europe_city(
             elif src == "gratka":
                 direct = _extract_gratka_search_items(html, cid, cfg, city_match, clat, clng)
             elif src == "gethome":
-                for m in re.findall(r'href="(/oferta/[^"]+-\d+/?|https://gethome\.pl/oferta/[^"]+-\d+/?)"', html)[:12]:
+                for m in re.findall(r'href="(/oferta/[^"]+-\d+/?|https://gethome\.pl/oferta/[^"]+-\d+/?)"', html)[:18]:
                     found.append((("https://gethome.pl" + m) if m.startswith("/") else m, "gethome"))
         except Exception:
             pass
@@ -1180,16 +1183,16 @@ def search_europe_city(
                     elif src_tag == "gratka":
                         gratka_direct_raw.extend(direct_list)
 
-        # Keep at most 12 quick detail enrichments for Gethome/fallback links
+        # Keep up to 24 quick detail enrichments for Gethome/fallback links
         candidates = []
         idx = 0
-        while len(candidates) < 12:
+        while len(candidates) < 24:
             added_round = False
             for src in ["gethome", "adresowo", "gratka", "olx", "otodom"]:
                 if idx < len(by_portal[src]):
                     candidates.append(by_portal[src][idx])
                     added_round = True
-                    if len(candidates) >= 12:
+                    if len(candidates) >= 24:
                         break
             if not added_round:
                 break
@@ -1254,10 +1257,11 @@ def search_europe_city(
         lng = p.get("lng")
         if lat is None or lng is None:
             lat, lng = _resolve_pl_district_coords(cid, p.get("district", ""), p.get("street", ""), p["url"], clat, clng)
-        if abs(float(lat) - clat) >= 0.16 or abs(float(lng) - clng) >= 0.22:
+        if abs(float(lat) - clat) >= 0.22 or abs(float(lng) - clng) >= 0.30:
             continue
         td = (p["title"] + "\n" + p["description"]).lower()
-        if cid == "warsaw" and any(sb in (p["district"] + " " + td) for sb in SUBURBS):
+        loc_hay = (str(p.get("district") or "") + " " + str(p.get("street") or "")).lower()
+        if cid == "warsaw" and any(sb in loc_hay for sb in SUBURBS):
             continue
         rooms = int(p["rooms"] or 0)
         if pt_norm == "entire" and rooms < eff_min_rooms:
@@ -1277,14 +1281,19 @@ def search_europe_city(
         if pt_norm == "entire":
             if (area_m2_chk < 24 and rooms >= 2) or (area_m2_chk < 32 and rooms >= 3):
                 continue
-            if _PL_SINGLE_ROOM_RX.search(p["title"]) or _PL_SINGLE_ROOM_RX.search(td) or _PRIVATE_ROOM_RX.search(td):
+            # For multi-room entire flats (>= 35m2), only check title for room-only ads
+            # so descriptions mentioning "3 osobne pokoje" are NEVER falsely dropped!
+            room_chk_txt = p["title"] if (rooms >= 2 and area_m2_chk >= 35) else td
+            if _PL_SINGLE_ROOM_RX.search(p["title"]) or _PL_SINGLE_ROOM_RX.search(room_chk_txt) or _PRIVATE_ROOM_RX.search(room_chk_txt):
                 continue
         flags = parse_appliances_and_flags(p["title"], p["description"], p["attrs"])
-        if flags["unfurn"] or flags["women_only"] or (pt_norm == "entire" and flags["room_only"]):
+        if flags["women_only"]:
+            continue
+        if pt_norm == "entire" and flags["room_only"] and not (rooms >= 2 and area_m2_chk >= 35):
             continue
         base = p["base_pln"]
-        min_base = 1600 if (pt_norm == "entire" and rooms >= 2) else (450 if pt_norm in ("privateRoom", "residence") else 1200)
-        if not base or base < min_base or base > max(12000, max_pln * 1.15):
+        min_base = 1500 if (pt_norm == "entire" and rooms >= 2) else (450 if pt_norm in ("privateRoom", "residence") else 1200)
+        if not base or base < min_base or base > max(12000, scrape_max_pln * 1.15):
             continue
         parsed_cz = extract_czynsz_from_text(p["description"], base)
         if p["struct_czynsz"] and p["struct_czynsz"] > 0:
@@ -1297,7 +1306,7 @@ def search_europe_city(
             cz = 0
             media = 450
         total_pln = int(round(base + cz + media))
-        if total_pln < min_pln_loose or total_pln > max_pln:
+        if total_pln > scrape_max_pln:
             continue
 
         area_m2 = int(round(p["area_m2"] or 50))
@@ -1403,9 +1412,15 @@ def search_europe_city(
         live_extras.append(ef)
         eu_added += 1
 
-    all_flats = base_flats + live_extras
-    if all_flats:
-        upsert_listings(cid, all_flats)
+    # Index ALL valid flats (up to scrape_max_pln) into SQLite before filtering return payload
+    all_valid_flats = base_flats + live_extras
+    if all_valid_flats:
+        upsert_listings(cid, all_valid_flats)
+    all_flats = [
+        f for f in all_valid_flats
+        if min_pln_loose <= int(f.get("total_pln", 0)) <= ret_max_pln
+    ]
+    post_providers = _build_provider_counts(all_flats, seed_keys=providers_count.keys())
     payload = {
         "source": "live",
         "city": cid,
@@ -1415,23 +1430,23 @@ def search_europe_city(
         "check_out": co,
         "cached": False,
         "cache_mode": "live",
-        "providers": providers_count,
+        "providers": post_providers,
         "scraped_count": len(candidates) + len(otodom_direct_raw) + len(olx_direct_raw) + len(adresowo_direct_raw) + len(gratka_direct_raw) + len(eu_flats),
         "parsed_count": len(scraped_raw) + len(eu_flats),
-        "new_added": len(live_extras),
+        "new_added": len(all_valid_flats),
         "total": len(all_flats),
         "partner_links": partner_links,
         "flats": all_flats
     }
     open_circuits = get_circuit_status()
-    ha_degraded = ("housinganywhere.com" in open_circuits) and (providers_count.get("HousingAnywhere", 0) == 0)
+    ha_degraded = ("housinganywhere.com" in open_circuits) and (post_providers.get("HousingAnywhere", 0) == 0)
     pl_degraded = any(
         h in open_circuits
         for h in ("www.olx.pl", "www.otodom.pl", "adresowo.pl", "www.morizon.pl", "gratka.pl", "gethome.pl")
     )
     # Mark pool fresh when multi-portal yield is healthy (even if one secondary host like HA is cooling down)
-    if all_flats and not pl_degraded and not (ha_degraded and len(all_flats) < 10):
-        mark_pool_fetched(pool_key, len(all_flats), providers_count)
+    if all_valid_flats and not pl_degraded and not (ha_degraded and len(all_valid_flats) < 10):
+        mark_pool_fetched(pool_key, len(all_valid_flats), _build_provider_counts(all_valid_flats, seed_keys=providers_count.keys()))
     return payload
 
 

@@ -2569,7 +2569,7 @@ def fetch_uniplaces(
 
     pool: List[Dict[str, Any]] = []
     seen_oids = set()
-    for pg in (1, 2):
+    for pg in (1, 2, 3, 4):
         url = base_url if pg == 1 else f"{base_url}&page={pg}"
         status, _, html_txt = polite_fetch_text(url, timeout=10)
         if status != 200 or not html_txt:

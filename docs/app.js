@@ -283,6 +283,7 @@
   const CARDS_BATCH_SIZE = 36;
   let lastExplorerScrollTop = 0;
   let forwardListingId = null;
+  let openedListingFromCard = false;
   let isListingFlipActive = false;
   let pendingTranslatedTitle = null;
   let listingTransitionToken = 0;
@@ -4112,12 +4113,12 @@
       listingView.style.pointerEvents = '';
       listingView.style.overflow = '';
       listingView.querySelectorAll(
-        '.listing-reveal-item, .listing-reveal-in, .listing-from-left, .listing-from-right, .listing-topbar-enter, .mosaic-tile-fan, .mosaic-tile-fan-in, .listing-exit-left, .listing-exit-right, .listing-exit-up, .mosaic-tile-tuck'
+        '.listing-reveal-item, .listing-reveal-in, .listing-from-left, .listing-from-right, .listing-topbar-enter, .mosaic-tile-fan, .mosaic-tile-fan-in, .listing-exit-left, .listing-exit-right, .listing-exit-up, .mosaic-tile-tuck, .listing-fade-out'
       ).forEach((el) => {
         el.classList.remove(
           'listing-reveal-item', 'listing-reveal-in', 'listing-from-left', 'listing-from-right',
           'listing-topbar-enter', 'mosaic-tile-fan', 'mosaic-tile-fan-in',
-          'listing-exit-left', 'listing-exit-right', 'listing-exit-up', 'mosaic-tile-tuck'
+          'listing-exit-left', 'listing-exit-right', 'listing-exit-up', 'mosaic-tile-tuck', 'listing-fade-out'
         );
       });
       listingView.querySelectorAll('.mosaic-main img, #listingHeroPrice, #listingTitleHeading').forEach((el) => {
@@ -4151,8 +4152,10 @@
     }
     syncNavChevrons();
 
+    openedListingFromCard = Boolean(sourceCardEl) && state.viewMode !== 'map';
+
     const canAnimate = Boolean(
-      sourceCardEl &&
+      openedListingFromCard &&
       !state.reducedMotion &&
       !$('appView').classList.contains('hidden') &&
       $('cardExpandStage') &&
@@ -4429,15 +4432,37 @@
     const stage = $('cardExpandStage');
     const svg = $('cardExpandSvg');
     const blob = $('cardExpandBlob');
-    const canAnimate = Boolean(
+    const canReverseFlip = Boolean(
       aptId &&
+      openedListingFromCard &&
+      state.viewMode !== 'map' &&
       !state.reducedMotion &&
       !listingView.classList.contains('hidden') &&
-      stage && blob && svg
+      stage && blob && svg &&
+      Boolean($('card-' + aptId))
     );
 
-    if (!canAnimate) {
-      ++listingTransitionToken;
+    if (!canReverseFlip) {
+      const myTok = ++listingTransitionToken;
+      if (!state.reducedMotion && !listingView.classList.contains('hidden')) {
+        listingView.classList.add('listing-fade-out');
+        listingRevealTimers.push(setTimeout(() => {
+          if (myTok !== listingTransitionToken) return;
+          cleanupListingTransitionStage();
+          listingView.classList.add('hidden');
+          $('landingView').classList.add('hidden');
+          appView.classList.remove('hidden', 'view-entering');
+          if (map) { try { map.resize(); } catch {} }
+          const cp = $('cardsPane');
+          if (cp && lastExplorerScrollTop > 0) cp.scrollTop = lastExplorerScrollTop;
+          try { history.pushState(null, '', buildShareableExploreHash()); } catch {}
+          syncNavChevrons();
+          if (window.FLATEU_VEHICLES_3D && isMap3D && state.viewMode !== 'grid') {
+            window.FLATEU_VEHICLES_3D.setEnabled(true);
+          }
+        }, 185));
+        return;
+      }
       cleanupListingTransitionStage();
       enterExplorer(true, false);
       requestAnimationFrame(() => {
