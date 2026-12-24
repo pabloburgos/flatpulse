@@ -377,8 +377,19 @@
 
   <!-- ================= 3. DEDICATED LISTING PAGE ================= -->
   <div id="listingView" class="hidden">
-    <header class="app-topbar listing-topbar">
-      <button type="button" class="ghost-btn" id="backToResultsBtn">← <span id="backToResultsTxt">Volver a resultados</span></button>
+    <header class="app-topbar listing-topbar" id="listingTopbar">
+      <div class="listing-topbar-left">
+        <button type="button" class="brand" id="listBrandBtn" aria-label="FlatEU">
+          <svg width="24" height="24" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <path d="M20 4L35 12.66L20 21.32L5 12.66Z" fill="#5E62F0"/>
+            <path d="M5 15.2L18.8 23.16V26.56L8.1 20.38V26.22L18.8 32.4V35.8L5 27.84Z" fill="currentColor"/>
+            <path fill-rule="evenodd" d="M21.2 23.16L35 15.2V27.84L21.2 35.8ZM23.6 24.77L27.2 22.7V27.9L23.6 29.97ZM29 21.66L32.6 19.58V24.78L29 26.86Z" fill="#8F92FF"/>
+          </svg>
+          <span class="list-brand-txt">FlatEU</span>
+        </button>
+        <button type="button" class="pill-btn listing-back-pill" id="backToResultsBtn">← <span id="backToResultsTxt">Volver a resultados</span></button>
+      </div>
+      <div class="listing-context-pill" id="listingContextPill"></div>
       <div class="nav-actions">
         <div class="menu-anchor">
           <button type="button" class="icon-btn" id="listLangBtn" aria-label="Language" aria-expanded="false"></button>

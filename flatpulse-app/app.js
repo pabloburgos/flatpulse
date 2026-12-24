@@ -4101,6 +4101,13 @@
       listingView.style.opacity = '';
       listingView.style.pointerEvents = '';
       listingView.style.overflow = '';
+      listingView.querySelectorAll('.listing-reveal-item, .listing-reveal-in, .listing-topbar-enter, .mosaic-tile-fan, .mosaic-tile-fan-in').forEach((el) => {
+        el.classList.remove('listing-reveal-item', 'listing-reveal-in', 'listing-topbar-enter', 'mosaic-tile-fan', 'mosaic-tile-fan-in');
+      });
+      listingView.querySelectorAll('.mosaic-main img, #listingHeroPrice, #listingTitleHeading').forEach((el) => {
+        el.style.opacity = '';
+        el.style.visibility = '';
+      });
     }
   }
 
@@ -4135,7 +4142,9 @@
       $('appView').classList.add('hidden');
       if (window.FLATEU_VEHICLES_3D) window.FLATEU_VEHICLES_3D.setEnabled(false);
       $('listingView').classList.remove('hidden');
-      if (pushHash) { try { location.hash = `#/listing/${id}`; } catch {} }
+      if (pushHash) {
+        try { history.pushState(null, '', `#/listing/${id}`); } catch { try { location.hash = `#/listing/${id}`; } catch {} }
+      }
       window.scrollTo({ top: 0, behavior: 'auto' });
       renderListingPage();
       return;
@@ -4164,7 +4173,7 @@
     listingView.style.pointerEvents = 'none';
     listingView.style.overflow = 'hidden';
     listingView.classList.remove('hidden');
-    renderListingPage({ deferMiniMapMs: 1480 });
+    renderListingPage({ deferMiniMapMs: 1180 });
     void listingView.offsetHeight;
 
     const destImg = listingView.querySelector('.mosaic-main img');
@@ -4176,20 +4185,36 @@
     const destPriceCS = destPrice ? getComputedStyle(destPrice) : null;
     const destTitleCS = destTitle ? getComputedStyle(destTitle) : null;
 
-    // Hide the real hero nodes until clones land
-    if (destImg) destImg.style.opacity = '0';
-    if (destPrice) destPrice.style.opacity = '0';
-    if (destTitle) destTitle.style.opacity = '0';
+    // Hide real hero nodes until shared-element clones land seamlessly (ZERO double-ghost!)
+    if (destImg) destImg.style.visibility = 'hidden';
+    if (destPrice) destPrice.style.visibility = 'hidden';
+    if (destTitle) destTitle.style.visibility = 'hidden';
 
-    // Tag secondary sections for staggered materialize reveal
+    // Prepare header glide-down
+    const topbarEl = listingView.querySelector('.listing-topbar');
+    if (topbarEl) {
+      topbarEl.classList.add('listing-topbar-enter');
+      topbarEl.classList.remove('listing-reveal-in');
+    }
+
+    // Prepare secondary mosaic tiles fan-out from behind the main hero photo
+    const fanTiles = Array.from(listingView.querySelectorAll('.mosaic-subgrid .mosaic-tile'));
+    fanTiles.forEach((tile) => {
+      tile.classList.add('mosaic-tile-fan');
+      tile.classList.remove('mosaic-tile-fan-in');
+    });
+
+    // Prepare staggered Bento cards & editorial sections
     const revealEls = [];
     [
-      listingView.querySelector('.listing-topbar'),
-      listingView.querySelector('.mosaic-subgrid'),
       listingView.querySelector('.all-photos-btn'),
-      listingView.querySelector('.listing-sub'),
-      ...Array.from(listingView.querySelectorAll('.listing-sec')),
-      ...Array.from(listingView.querySelectorAll('.listing-summary-card > :not(.listing-price-hdr)'))
+      listingView.querySelector('.listing-meta-pills'),
+      listingView.querySelector('.listing-price-hero-card > .listing-price-toggle-row'),
+      listingView.querySelector('.listing-price-hero-card > .listing-hero-cta'),
+      ...Array.from(listingView.querySelectorAll('.features-grid .feat-item')),
+      listingView.querySelector('.listing-breakdown-card'),
+      ...Array.from(listingView.querySelectorAll('.desc-card')),
+      ...Array.from(listingView.querySelectorAll('.listing-map-sec'))
     ].forEach((el) => {
       if (el) {
         el.classList.add('listing-reveal-item');
@@ -4215,9 +4240,9 @@
     stage.style.transition = '';
     stage.classList.remove('hidden');
 
-    // Animate irregular gray card blob from 0ms -> 780ms
+    // 0ms -> 580ms: Organic irregular gray card blob floods viewport
     const blobStart = performance.now();
-    const blobDur = 780;
+    const blobDur = 580;
     const tickBlob = (now) => {
       if (myTok !== listingTransitionToken) return;
       const t = Math.min(1, (now - blobStart) / blobDur);
@@ -4230,8 +4255,9 @@
     };
     listingBlobRafId = requestAnimationFrame(tickBlob);
 
-    // Mount & animate shared-element FLIP clones (180ms -> ~1360ms)
-    const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    // 60ms -> 860ms: Crisp cohesive glide for hero photo, price & title
+    const ease = 'cubic-bezier(0.16, 1, 0.3, 1)';
+    const destPhotoRadius = fanTiles.length > 0 ? '20px 0 0 20px' : '20px';
     if (imgRect && destImgRect && srcImgUrl) {
       const pClone = document.createElement('img');
       pClone.className = 'flip-clone-photo';
@@ -4256,16 +4282,16 @@
           top: `${destImgRect.top}px`,
           width: `${destImgRect.width}px`,
           height: `${destImgRect.height}px`,
-          borderRadius: '16px 0 0 16px'
+          borderRadius: destPhotoRadius
         }
-      ], { duration: 1120, delay: 160, easing: ease, fill: 'both' });
+      ], { duration: 800, delay: 60, easing: ease, fill: 'both' });
       listingFlipAnims.push(anim);
     }
 
     if (priceRect && destPriceRect && srcPriceCS && destPriceCS) {
       const prClone = document.createElement('div');
       prClone.className = 'flip-clone-price num';
-      prClone.textContent = srcPrice.textContent.trim();
+      prClone.textContent = destPrice.textContent.trim() || srcPrice.textContent.trim();
       prClone.style.left = `${priceRect.left}px`;
       prClone.style.top = `${priceRect.top}px`;
       prClone.style.fontFamily = srcPriceCS.fontFamily;
@@ -4274,15 +4300,15 @@
       prClone.style.color = srcPriceCS.color;
       prClone.style.letterSpacing = srcPriceCS.letterSpacing;
       const srcFs = parseFloat(srcPriceCS.fontSize) || 19;
-      const destFs = parseFloat(destPriceCS.fontSize) || 28;
-      const scale = Math.max(0.7, Math.min(2.2, destFs / srcFs));
+      const destFs = parseFloat(destPriceCS.fontSize) || 30;
+      const scale = Math.max(0.75, Math.min(2.2, destFs / srcFs));
       const dx = destPriceRect.left - priceRect.left;
       const dy = destPriceRect.top - priceRect.top;
       stage.appendChild(prClone);
       const anim = prClone.animate([
         { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
         { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`, opacity: 1 }
-      ], { duration: 1080, delay: 180, easing: ease, fill: 'both' });
+      ], { duration: 780, delay: 80, easing: ease, fill: 'both' });
       listingFlipAnims.push(anim);
     }
 
@@ -4291,7 +4317,7 @@
       tClone.className = 'flip-clone-title';
       tClone.textContent = destTitle.textContent.trim() || srcTitle.textContent.trim();
       const srcFs = parseFloat(srcTitleCS.fontSize) || 15;
-      const destFs = parseFloat(destTitleCS.fontSize) || 28;
+      const destFs = parseFloat(destTitleCS.fontSize) || 30;
       const scale = Math.max(0.75, Math.min(2.8, destFs / srcFs));
       tClone.style.left = `${titleRect.left}px`;
       tClone.style.top = `${titleRect.top}px`;
@@ -4306,13 +4332,13 @@
       const dy = destTitleRect.top - titleRect.top;
       stage.appendChild(tClone);
       const anim = tClone.animate([
-        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 0.92 },
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 0.94 },
         { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`, opacity: 1 }
-      ], { duration: 1120, delay: 190, easing: ease, fill: 'both' });
+      ], { duration: 800, delay: 90, easing: ease, fill: 'both' });
       listingFlipAnims.push(anim);
     }
 
-    // 780ms: Invisible seam swap (blob already covers 100% viewport in exact --bg-card!)
+    // 560ms: Invisible seam swap (use pushState so hashchange NEVER aborts this transition!)
     listingRevealTimers.push(setTimeout(() => {
       if (myTok !== listingTransitionToken) return;
       $('landingView').classList.add('hidden');
@@ -4325,41 +4351,76 @@
       listingView.style.pointerEvents = '';
       listingView.style.overflow = '';
       window.scrollTo({ top: 0, behavior: 'auto' });
-      if (pushHash) { try { location.hash = `#/listing/${id}`; } catch {} }
-    }, 780));
+      if (pushHash) {
+        try { history.pushState(null, '', `#/listing/${id}`); } catch {}
+      }
+    }, 560));
 
-    // 1060ms+: Staggered reveal of secondary listing content
+    // 590ms: Header glides down cleanly
+    listingRevealTimers.push(setTimeout(() => {
+      if (myTok !== listingTransitionToken) return;
+      if (topbarEl) topbarEl.classList.add('listing-reveal-in');
+    }, 590));
+
+    // 620ms+: Secondary mosaic photos fan out from behind hero photo (70ms stagger)
+    fanTiles.forEach((tile, idx) => {
+      listingRevealTimers.push(setTimeout(() => {
+        if (myTok !== listingTransitionToken) return;
+        tile.classList.add('mosaic-tile-fan-in');
+      }, 620 + idx * 70));
+    });
+
+    // 660ms+: Staggered reveal of Bento chips, specs, breakdown, descriptions & map
     revealEls.forEach((el, idx) => {
       listingRevealTimers.push(setTimeout(() => {
         if (myTok !== listingTransitionToken) return;
         el.classList.add('listing-reveal-in');
-      }, 1040 + idx * 45));
+      }, 660 + idx * 38));
     });
 
-    // 1360ms: Reveal real hero nodes behind clones & fade out transition stage
+    // 860ms: Pixel-locked swap to real hero nodes & crisp stage release
     listingRevealTimers.push(setTimeout(() => {
       if (myTok !== listingTransitionToken) return;
-      if (destImg) destImg.style.opacity = '';
-      if (destPrice) destPrice.style.opacity = '';
-      if (destTitle) destTitle.style.opacity = '';
-      stage.style.transition = 'opacity 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+      if (destImg) destImg.style.visibility = '';
+      if (destPrice) destPrice.style.visibility = '';
+      if (destTitle) destTitle.style.visibility = '';
+      stage.style.transition = 'opacity 110ms ease-out';
       stage.style.opacity = '0';
-    }, 1360));
+    }, 860));
 
-    // 1640ms: Clean teardown
+    // 1020ms: Full clean teardown (keep reveal classes only if still animating)
     listingRevealTimers.push(setTimeout(() => {
       if (myTok !== listingTransitionToken) return;
-      revealEls.forEach((el) => el.classList.remove('listing-reveal-item', 'listing-reveal-in'));
+      if (listingBlobRafId !== null) { cancelAnimationFrame(listingBlobRafId); listingBlobRafId = null; }
+      listingFlipAnims.forEach((an) => { try { an.cancel(); } catch {} });
+      listingFlipAnims = [];
+      stage.querySelectorAll('.flip-clone-photo, .flip-clone-price, .flip-clone-title').forEach((el) => el.remove());
+      stage.classList.add('hidden');
+      stage.style.opacity = '';
+      stage.style.transition = '';
+    }, 1020));
+
+    // 1420ms: Full clean teardown
+    listingRevealTimers.push(setTimeout(() => {
+      if (myTok !== listingTransitionToken) return;
       cleanupListingTransitionStage();
-    }, 1640));
+    }, 1420));
   }
   window.__fpOpenListing = (id, pushHash = true) => openListingPage(id, pushHash, null);
 
   function renderListingPage(opts = {}) {
     const apt = FLATS.find((a) => a.id === state.activeListingId);
     if (!apt) return;
-    const gal = apt.gallery && apt.gallery.length ? apt.gallery : [apt.cover];
-    const mosaicPhotos = [0, 1, 2, 3, 4].map((i) => gal[i % gal.length]);
+    const rawGal = apt.gallery && apt.gallery.length ? apt.gallery : [apt.cover];
+    const gal = [];
+    const seenG = new Set();
+    rawGal.forEach((u) => {
+      const cu = String(u || '').trim();
+      if (cu && !seenG.has(cu)) { seenG.add(cu); gal.push(cu); }
+    });
+    if (!gal.length && apt.cover) gal.push(apt.cover);
+    const mosaicCount = Math.min(gal.length, 5);
+    const subPhotos = gal.slice(1, mosaicCount);
     const { days } = stayMonthsAndDays();
     const effPln = effectiveMonthlyPln(apt);
     const stayPln = estTotalStayPln(apt);
@@ -4368,6 +4429,12 @@
     const isComp = state.compareIds.includes(apt.id);
     const flexLabel = state.flexibility === 'exact' ? t('flexExact') : t('flex' + state.flexibility);
     const title = apt.display_title || apt.name;
+    const cityObj = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
+
+    const ctxPill = $('listingContextPill');
+    if (ctxPill) {
+      ctxPill.innerHTML = `${svgFlag(cityObj.cc)}<span>${escapeHtml(getCityDisplayName(cityObj))}</span>${apt.district ? `<span class="listing-context-dot"></span><span>${escapeHtml(apt.district)}</span>` : ''}<span class="listing-context-plat">${escapeHtml(apt.platform_key || '')}</span>`;
+    }
 
     const feePln = getBookingFeePln(apt);
     const feeDisplayText = feePln > 0
@@ -4375,108 +4442,136 @@
           ? `${Number(apt.commission_eur).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
           : fmtMoneyFromPln(feePln, false))
       : (apt.fee_label || '0%');
+    const isZeroFee = feePln <= 0 || /0%|sin comisi/i.test(String(feeDisplayText));
+
+    const ico = {
+      area: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3H3v18h18V3z"/><path d="M3 9h18M9 21V9"/></svg>',
+      rooms: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v9M21 10v9M3 15h18M7 10V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3"/></svg>',
+      metro: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 17l-2 4M16 17l2 4"/><circle cx="8.5" cy="14" r="1"/><circle cx="15.5" cy="14" r="1"/></svg>',
+      appl: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 7h2M14 7h2"/></svg>',
+      fee: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
+      cal: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+      sqm: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>'
+    };
 
     $('listingMainContent').innerHTML = `
-      <div class="mosaic-wrap">
+      <div class="mosaic-wrap mosaic-count-${mosaicCount}">
         <div class="mosaic-main" data-open-lightbox="0">
-          <img src="${mosaicPhotos[0]}" alt="${title}">
+          <img src="${gal[0]}" alt="${escapeHtml(title)}">
         </div>
-        <div class="mosaic-subgrid">
-          ${[1, 2, 3, 4].map((i) => `
-            <div class="mosaic-tile" data-open-lightbox="${i < gal.length ? i : 0}">
-              <img src="${mosaicPhotos[i]}" alt="" loading="lazy">
-            </div>
-          `).join('')}
-        </div>
+        ${subPhotos.length > 0 ? `
+          <div class="mosaic-subgrid">
+            ${subPhotos.map((src, i) => `
+              <div class="mosaic-tile" data-open-lightbox="${i + 1}">
+                <img src="${src}" alt="" loading="lazy">
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
         <button type="button" class="all-photos-btn" data-open-lightbox="0">
-          ${t('allPhotos')} (${gal.length})
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span>${t('allPhotos')} (${gal.length})</span>
         </button>
       </div>
 
       <div class="listing-grid">
-        <div>
-          <h1 class="listing-title" id="listingTitleHeading">${escapeHtml(title)}</h1>
-          <div class="listing-sub">
-            <span>${escapeHtml(apt.address || '')}</span>
-            ${apt.district ? `<span>·</span><span>${escapeHtml(apt.district)}</span>` : ''}
-            <span>·</span>
-            <span class="badge-pill">${apt.platform_key}</span>
+        <div class="listing-left-col">
+          <div class="listing-head-block">
+            <h1 class="listing-title" id="listingTitleHeading">${escapeHtml(title)}</h1>
+            <div class="listing-meta-pills">
+              ${(apt.address || apt.district) ? `<span class="l-meta-pill">📍 ${escapeHtml(apt.address || apt.district)}</span>` : ''}
+              ${(apt.metro_station && apt.metro_walk_min) ? `<span class="l-meta-pill indigo">🚇 ${escapeHtml(apt.metro_station)} · ${apt.metro_walk_min} min</span>` : ''}
+              <span class="l-meta-pill ${isZeroFee ? 'emerald' : ''}">${isZeroFee ? '✓ 0% Comisión' : escapeHtml(feeDisplayText)}</span>
+              <span class="l-meta-pill num">${fmtMoneyPerM2(effPln, apt.area_m2)}</span>
+              <span class="badge-pill">${escapeHtml(apt.platform_key || '')}</span>
+            </div>
           </div>
 
-          <section class="listing-sec">
-            <h2 class="listing-sec-title">${t('featuresTitle')}</h2>
-            <div class="features-grid">
-              <div class="feat-item"><div class="feat-k">${t('areaUnit')}</div><div class="feat-v num">${fmtArea(apt.area_m2)}</div></div>
-              <div class="feat-item"><div class="feat-k">${t('rooms')}</div><div class="feat-v">${apt.rooms} ${t('rooms')}${apt.has_salon ? ' + salón' : ''}</div></div>
-              ${(apt.metro_station && apt.metro_walk_min) ? `<div class="feat-item"><div class="feat-k">${t('metroWalk')}</div><div class="feat-v num">${apt.metro_walk_min} min (${escapeHtml(apt.metro_station)})</div></div>` : ''}
-              ${(apt.dishwasher || apt.washer) ? `<div class="feat-item"><div class="feat-k">Electrodomésticos</div><div class="feat-v">${[apt.dishwasher ? 'Lavavajillas' : '', apt.washer ? 'Lavadora' : ''].filter(Boolean).join(' + ')}</div></div>` : ''}
-              <div class="feat-item"><div class="feat-k">${t('commission')}</div><div class="feat-v">${feeDisplayText}</div></div>
-              <div class="feat-item"><div class="feat-k">${tFallback('availableFromLbl', 'Disponibilidad')}</div><div class="feat-v num">${apt.available_from ? escapeHtml(apt.available_from) : tFallback('availableNow', 'Inmediata')}</div></div>
-              <div class="feat-item"><div class="feat-k">${t('areaUnit')} / precio</div><div class="feat-v num">${fmtMoneyPerM2(effPln, apt.area_m2)}</div></div>
-            </div>
-          </section>
-
-          <section class="listing-sec">
-            <div class="desc-dual-stack">
-              <div class="desc-card desc-card-translated" id="listingDescTranslated">
-                <div class="desc-card-hdr">
-                  <span class="desc-card-title">${tFallback('descTranslatedTitle', 'Descripción traducida')}</span>
-                  <span class="desc-lang-pill">${state.lang.toUpperCase()}</span>
-                </div>
-                <p class="desc-body desc-body-loading" id="listingDescTranslatedBody">${tFallback('translatingMsg', 'Traduciendo descripción…')}</p>
+          <div class="listing-body-sections">
+            <section class="listing-sec">
+              <h2 class="listing-sec-title">${t('featuresTitle')}</h2>
+              <div class="features-grid">
+                <div class="feat-item"><span class="feat-icon">${ico.area}</span><div class="feat-txt"><div class="feat-k">${t('areaUnit')}</div><div class="feat-v num">${fmtArea(apt.area_m2)}</div></div></div>
+                <div class="feat-item"><span class="feat-icon">${ico.rooms}</span><div class="feat-txt"><div class="feat-k">${t('rooms')}</div><div class="feat-v">${apt.rooms} ${t('rooms')}${apt.has_salon ? ' + salón' : ''}</div></div></div>
+                ${(apt.metro_station && apt.metro_walk_min) ? `<div class="feat-item"><span class="feat-icon">${ico.metro}</span><div class="feat-txt"><div class="feat-k">${t('metroWalk')}</div><div class="feat-v num">${apt.metro_walk_min} min · ${escapeHtml(apt.metro_station)}</div></div></div>` : ''}
+                ${(apt.dishwasher || apt.washer) ? `<div class="feat-item"><span class="feat-icon">${ico.appl}</span><div class="feat-txt"><div class="feat-k">Electrodomésticos</div><div class="feat-v">${[apt.dishwasher ? 'Lavavajillas' : '', apt.washer ? 'Lavadora' : ''].filter(Boolean).join(' + ')}</div></div></div>` : ''}
+                <div class="feat-item"><span class="feat-icon">${ico.fee}</span><div class="feat-txt"><div class="feat-k">${t('commission')}</div><div class="feat-v">${escapeHtml(feeDisplayText)}</div></div></div>
+                <div class="feat-item"><span class="feat-icon">${ico.cal}</span><div class="feat-txt"><div class="feat-k">${tFallback('availableFromLbl', 'Disponibilidad')}</div><div class="feat-v num">${apt.available_from ? escapeHtml(apt.available_from) : tFallback('availableNow', 'Inmediata')}</div></div></div>
+                <div class="feat-item"><span class="feat-icon">${ico.sqm}</span><div class="feat-txt"><div class="feat-k">${t('areaUnit')} / precio</div><div class="feat-v num">${fmtMoneyPerM2(effPln, apt.area_m2)}</div></div></div>
               </div>
-              <div class="desc-card desc-card-original" id="listingDescOriginal">
-                <div class="desc-card-hdr">
-                  <span class="desc-card-title">${tFallback('descOriginalTitle', 'Texto original')}</span>
-                </div>
-                <p class="desc-body" id="listingDescOriginalBody">${escapeHtml(apt.description || '')}</p>
-              </div>
-            </div>
-          </section>
+            </section>
 
-          <section class="listing-sec">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-              <h2 class="listing-sec-title" style="margin-bottom:0;">${t('locationTitle')}</h2>
-              <a href="${streetUrl}" target="_blank" rel="noopener noreferrer" class="pill-btn" style="text-decoration:none;">🌍 ${t('streetView')}</a>
-            </div>
-            <div id="listingMiniMap"></div>
-          </section>
+            <section class="listing-sec">
+              <div class="desc-dual-stack">
+                <div class="desc-card desc-card-translated" id="listingDescTranslated">
+                  <div class="desc-card-hdr">
+                    <span class="desc-card-title">${tFallback('descTranslatedTitle', 'Descripción traducida')}</span>
+                    <span class="desc-lang-pill">${state.lang.toUpperCase()}</span>
+                  </div>
+                  <p class="desc-body desc-body-loading" id="listingDescTranslatedBody">${tFallback('translatingMsg', 'Traduciendo descripción…')}</p>
+                </div>
+                <div class="desc-card desc-card-original" id="listingDescOriginal">
+                  <div class="desc-card-hdr">
+                    <span class="desc-card-title">${tFallback('descOriginalTitle', 'Texto original')}</span>
+                  </div>
+                  <p class="desc-body" id="listingDescOriginalBody">${escapeHtml(apt.description || '')}</p>
+                </div>
+              </div>
+            </section>
+
+            <section class="listing-sec listing-map-sec">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                <h2 class="listing-sec-title" style="margin-bottom:0;">${t('locationTitle')}</h2>
+                <a href="${streetUrl}" target="_blank" rel="noopener noreferrer" class="pill-btn" style="text-decoration:none;">🌍 ${t('streetView')}</a>
+              </div>
+              <div id="listingMiniMap"></div>
+            </section>
+          </div>
         </div>
 
-        <aside class="listing-summary-card">
-          <div class="listing-price-hdr" style="display:flex;justify-content:space-between;align-items:flex-start;">
-            <div>
-              <div id="listingHeroPrice" class="num" style="font-size:1.75rem;font-weight:800;color:var(--emerald);letter-spacing:-0.03em;">
-                ${fmtMoneyExactFromPln(effPln, state.perPerson)}
+        <aside class="listing-right-col">
+          <div class="listing-price-hero-card">
+            <div class="listing-price-hdr" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+              <div>
+                <div id="listingHeroPrice" class="num" style="font-size:2rem;font-weight:800;color:var(--emerald);letter-spacing:-0.03em;line-height:1.1;">
+                  ${fmtMoneyExactFromPln(effPln, state.perPerson)}
+                </div>
+                <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:4px;">${state.perPerson ? t('perPerson') : t('entireFlat')} · ${t('proratedHint')}</div>
+                <div class="fee-included-note" style="margin-top:5px;">
+                  <span class="fee-included-dot" aria-hidden="true"></span>
+                  <span>${tFallback('bookingFeeIncluded', 'Comisiones y tasas incluidas')}</span>
+                </div>
               </div>
-              <div style="font-size:0.8rem;color:var(--text-secondary);">${state.perPerson ? t('perPerson') : t('entireFlat')} · ${t('proratedHint')}</div>
-              <div class="fee-included-note" style="margin-top:4px;">
-                <span class="fee-included-dot" aria-hidden="true"></span>
-                <span>${tFallback('bookingFeeIncluded', 'Comisiones y tasas incluidas')}</span>
-              </div>
+              <button type="button" class="heart-btn" aria-label="${t('favorite')}" aria-pressed="${isFav}" data-fav-apt="${apt.id}">${svgHeart(isFav)}</button>
             </div>
-            <button type="button" class="heart-btn" aria-label="${t('favorite')}" aria-pressed="${isFav}" data-fav-apt="${apt.id}">${svgHeart(isFav)}</button>
+
+            <div class="listing-price-toggle-row" role="group" aria-label="Modo de precio">
+              <button type="button" class="listing-price-toggle-btn ${state.perPerson ? 'active' : ''}" data-list-per-person="1">${t('perPerson')}</button>
+              <button type="button" class="listing-price-toggle-btn ${!state.perPerson ? 'active' : ''}" data-list-per-person="0">${t('entireFlat')}</button>
+            </div>
+
+            <a href="${apt.url}" target="_blank" rel="noopener noreferrer" class="sp-cta listing-hero-cta" style="width:100%;margin-left:0;text-decoration:none;justify-content:center;">
+              ${t('openListing')} (${escapeHtml(apt.platform_key || '')}) ↗
+            </a>
           </div>
 
-          <div class="listing-stay-box">
-            <span style="color:var(--text-muted);">${t('stayDuration')}:</span>
-            <strong class="num" style="margin-left:6px;">${fmtShortDate(state.checkIn)} – ${fmtShortDate(state.checkOut)} (${flexLabel})</strong>
+          <div class="listing-breakdown-card">
+            <div class="listing-bd-title">Desglose de costes</div>
+            <div class="listing-stay-box">
+              <span style="color:var(--text-muted);">${t('stayDuration')}:</span>
+              <strong class="num" style="margin-left:6px;">${fmtShortDate(state.checkIn)} – ${fmtShortDate(state.checkOut)} (${flexLabel})</strong>
+            </div>
+            <div>
+              <div class="cost-row"><span>${t('baseRent')}</span><strong class="num">${fmtMoneyFromPln(apt.rent_pln, false)}</strong></div>
+              <div class="cost-row"><span>${t('bills')}</span><strong class="num">${fmtMoneyFromPln(apt.bills_pln, false)}</strong></div>
+              <div class="cost-row"><span>${t('deposit')}</span><strong class="num">${fmtMoneyFromPln(apt.deposit_pln, state.perPerson)}</strong></div>
+              <div class="cost-row"><span>${t('commission')}</span><strong class="num">${escapeHtml(feeDisplayText)}</strong></div>
+              <div class="cost-row"><span>${t('estTotalStay')} (${days} ${t('days')})</span><strong class="num" style="color:var(--emerald);">${fmtMoneyFromPln(stayPln)}</strong></div>
+            </div>
+            <button type="button" class="pill-btn ${isComp ? 'active' : ''}" data-comp-apt="${apt.id}" style="width:100%;justify-content:center;padding:11px;">
+              ${t('compare')}
+            </button>
           </div>
-
-          <div>
-            <div class="cost-row"><span>${t('baseRent')}</span><strong class="num">${fmtMoneyFromPln(apt.rent_pln, false)}</strong></div>
-            <div class="cost-row"><span>${t('bills')}</span><strong class="num">${fmtMoneyFromPln(apt.bills_pln, false)}</strong></div>
-            <div class="cost-row"><span>${t('deposit')}</span><strong class="num">${fmtMoneyFromPln(apt.deposit_pln, state.perPerson)}</strong></div>
-            <div class="cost-row"><span>${t('commission')}</span><strong class="num">${feeDisplayText}</strong></div>
-            <div class="cost-row"><span>${t('estTotalStay')} (${days} ${t('days')})</span><strong class="num" style="color:var(--emerald);">${fmtMoneyFromPln(stayPln)}</strong></div>
-          </div>
-
-          <a href="${apt.url}" target="_blank" rel="noopener noreferrer" class="sp-cta" style="width:100%;margin-left:0;text-decoration:none;justify-content:center;">
-            ${t('openListing')} (${apt.platform_key}) ↗
-          </a>
-          <button type="button" class="pill-btn ${isComp ? 'active' : ''}" data-comp-apt="${apt.id}" style="width:100%;justify-content:center;padding:11px;">
-            ${t('compare')}
-          </button>
         </aside>
       </div>
     `;
@@ -4811,6 +4906,7 @@
   function bindEvents() {
     $('landBrandBtn').onclick = () => backToLanding();
     $('appBrandBtn').onclick = () => backToLanding();
+    if ($('listBrandBtn')) $('listBrandBtn').onclick = () => backToLanding();
     $('heroSearchBtn').onclick = () => enterExplorer(true, true);
     $('backToResultsBtn').onclick = () => {
       ++listingTransitionToken;
@@ -4992,6 +5088,14 @@
         persistPrefs();
         if (!$('appView').classList.contains('hidden')) renderExplorer();
         if (!$('listingView').classList.contains('hidden')) renderListingPage();
+        return;
+      }
+
+      const ppToggle = e.target.closest('[data-list-per-person]');
+      if (ppToggle) {
+        state.perPerson = ppToggle.getAttribute('data-list-per-person') === '1';
+        persistPrefs();
+        applyTranslations();
         return;
       }
 

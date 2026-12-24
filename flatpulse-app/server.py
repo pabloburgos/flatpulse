@@ -308,9 +308,19 @@ def _extract_otodom_search_items(html_txt, cid, cfg, city_match, clat, clng):
         rm_raw = str(it.get("roomsNumber") or "").upper()
         rooms = OTODOM_ROOMS_MAP.get(rm_raw, int(parse_num(rm_raw) or 0))
         tp = it.get("totalPrice") or {}
+        tp_curr = str(tp.get("currency") or "PLN").strip().upper() if isinstance(tp, dict) else "PLN"
         base = parse_num(tp.get("value") if isinstance(tp, dict) else tp)
+        if base and tp_curr in ("EUR", "€"):
+            base = int(round(base / EUR_RATE))
+        elif base and tp_curr in ("USD", "$"):
+            base = int(round(base * 4.0))
         rp = it.get("rentPrice") or {}
+        rp_curr = str(rp.get("currency") or "PLN").strip().upper() if isinstance(rp, dict) else "PLN"
         rent = parse_num(rp.get("value") if isinstance(rp, dict) else rp) or 0
+        if rent and rp_curr in ("EUR", "€"):
+            rent = int(round(rent / EUR_RATE))
+        elif rent and rp_curr in ("USD", "$"):
+            rent = int(round(rent * 4.0))
         m2 = parse_num(it.get("areaInSquareMeters")) or 50
         imgs_raw = it.get("images") or []
         photos = []
@@ -632,7 +642,13 @@ def _extract_olx_search_items(html_txt, city_match):
         m2 = parse_num(_pv("m"))
         rent = parse_num(_pv("rent"))
         pr = ad.get("price") or {}
-        base = parse_num((pr.get("regularPrice") or {}).get("value") if isinstance(pr, dict) else pr)
+        reg_pr = pr.get("regularPrice") if isinstance(pr, dict) else {}
+        pr_curr = str((reg_pr or {}).get("currencyCode") or (pr.get("currencyCode") if isinstance(pr, dict) else "") or "PLN").strip().upper()
+        base = parse_num((reg_pr or {}).get("value") if isinstance(pr, dict) else pr)
+        if base and pr_curr in ("EUR", "€"):
+            base = int(round(base / EUR_RATE))
+        elif base and pr_curr in ("USD", "$"):
+            base = int(round(base * 4.0))
         mp = ad.get("map") or {}
         lat, lng = mp.get("lat"), mp.get("lon")
         photos = []
@@ -748,7 +764,12 @@ def _extract_gratka_search_items(html_txt, cid, cfg, city_match, clat, clng):
             offers = node.get("offers") or {}
             if not isinstance(offers, dict):
                 continue
+            off_curr = str(offers.get("priceCurrency") or "PLN").strip().upper()
             base = parse_num(offers.get("price"))
+            if base and off_curr in ("EUR", "€"):
+                base = int(round(base / EUR_RATE))
+            elif base and off_curr in ("USD", "$"):
+                base = int(round(base * 4.0))
             if not base or base < 1200:
                 continue
             item_off = offers.get("itemOffered") or {}

@@ -434,14 +434,40 @@ def parse_gethome(url):
         return None
     prop = off.get("property") or {}
     price = off.get("price") or {}
-    base = parse_num(price.get("total") if isinstance(price, dict) else price)
+    curr = str((price.get("currency") if isinstance(price, dict) else "") or off.get("currency") or "pln").strip().lower()
+    raw_base = parse_num(price.get("total") if isinstance(price, dict) else price)
+    raw_czynsz = parse_num(prop.get("administrative_fee") or prop.get("rent"))
+    if raw_base:
+        if curr in ("eur", "€"):
+            base = int(round(raw_base / EUR_RATE))
+        elif curr in ("usd", "$"):
+            base = int(round(raw_base * 4.0))
+        else:
+            base = raw_base
+    else:
+        base = raw_base
+    if raw_czynsz and curr in ("eur", "€") and raw_czynsz < 1200:
+        struct_czynsz = int(round(raw_czynsz / EUR_RATE))
+    elif raw_czynsz and curr in ("usd", "$") and raw_czynsz < 1200:
+        struct_czynsz = int(round(raw_czynsz * 4.0))
+    else:
+        struct_czynsz = raw_czynsz
     coords = off.get("coordinates") or {}
     lat = coords.get("lat") or coords.get("latitude")
     lng = coords.get("lon") or coords.get("lng") or coords.get("longitude")
     rooms = parse_num(prop.get("rooms"))
-    m2 = parse_num(prop.get("area"))
-    desc = re.sub(r"<[^>]+>", "\n", str(off.get("description") or ""))
     title = off.get("title") or off.get("name") or ""
+    m2 = parse_num(prop.get("area") or prop.get("usable_area") or prop.get("surface") or off.get("area"))
+    if not m2:
+        m2_m = re.search(r"(\d+(?:[.,]\d+)?)\s*m(?:2|²)", title, re.I)
+        if m2_m:
+            m2 = parse_num(m2_m.group(1))
+    if not m2 and isinstance(price, dict):
+        p_tot = parse_num(price.get("total"))
+        p_sqm = parse_num(price.get("per_sqm"))
+        if p_tot and p_sqm and p_sqm > 0:
+            m2 = round(p_tot / p_sqm, 1)
+    desc = re.sub(r"<[^>]+>", "\n", str(off.get("description") or ""))
     # collect all unique media/ paths from HTML + pictures array
     pics = []
     for p in (off.get("pictures") or []):
@@ -466,7 +492,7 @@ def parse_gethome(url):
         "url": url, "title": title, "district": str(prop.get("location") or ""),
         "street": str(prop.get("street") or ""), "lat": lat, "lng": lng,
         "rooms": rooms, "area_m2": m2, "floor": str(prop.get("floor") or ""),
-        "base_pln": base, "struct_czynsz": parse_num(prop.get("administrative_fee") or prop.get("rent")),
+        "base_pln": base, "struct_czynsz": struct_czynsz,
         "photos": clean_pics[:15], "description": desc, "attrs": attrs
     }
 
