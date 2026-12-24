@@ -1337,6 +1337,27 @@ def _haversine_km(lat1, lng1, lat2, lng2):
     return 2 * r * math.asin(min(1.0, math.sqrt(a)))
 
 
+_PLATFORM_LABEL_RE = re.compile(
+    r"^(vies?|v[ií]as?|voie[s]?|and[eé]n(?:es)?|platforms?|plat\.?|gleis(?:e)?|quais?|binari(?:o|os)?|peron(?:y|s)?|perrong(?:er)?|tracks?|spoor|sporen|n[aá]stupi[sš]t[eě]|v[aá]g[aá]ny|d[aá]rsenas?|stands?|bays?|gates?|kaje?s?|bahnsteig(?:e)?|steig|pl\.?)\s*[:#nº°.]?\s*(?:\d[\dA-Za-z\-/–—&,\.\s]{0,13}|[A-Za-z](?:\s*[-/–—&,]\s*[A-Za-z0-9]){0,3})$",
+    re.I,
+)
+_PURE_DIGITS_RE = re.compile(r"^\d{1,3}(\s*[-/–—&,]\s*\d{1,3})*$")
+_PURE_SHORT_CODE_RE = re.compile(r"^[\dA-Z]{1,3}(\s*[-/–—&,]\s*[\dA-Z]{1,3})*$", re.I)
+
+
+def _tr_is_platform_junk_name(name, mode):
+    s = str(name or "").strip()
+    if not s:
+        return True
+    if _PLATFORM_LABEL_RE.match(s):
+        return True
+    if _PURE_DIGITS_RE.match(s):
+        return True
+    if mode != "bus" and _PURE_SHORT_CODE_RE.match(s):
+        return True
+    return False
+
+
 def _tr_norm_stop_key(name):
     import unicodedata
     s = unicodedata.normalize("NFD", str(name or ""))
@@ -1496,7 +1517,7 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
                 or tags.get("station") == "subway" or tags.get("highway") == "bus_stop" or tags.get("subway") == "yes"
             )
             node_idx[el["id"]] = (lat_v, lng_v, str(name), is_stop_tag)
-            if name and _haversine_km(center_lat, center_lng, lat_v, lng_v) <= max_r:
+            if name and not _tr_is_platform_junk_name(name, mode) and _haversine_km(center_lat, center_lng, lat_v, lng_v) <= max_r:
                 if mode == "metro" and (tags.get("station") == "subway" or (tags.get("railway") == "station" and tags.get("subway") == "yes")):
                     standalone_stations.append({"name": str(name).strip(), "lat": round(lat_v, 5), "lng": round(lng_v, 5)})
                 elif mode == "rail" and tags.get("railway") in ("station", "halt"):
@@ -1535,14 +1556,18 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
             rels_by_line[key] = {"ref": ref, "tags": tags, "rels": []}
         rels_by_line[key]["rels"].append(el)
 
-    ida_grid = 2600
+    ida_grid = 6000  # ~18m cells so ONLY the exact same street/carriageway merges
 
-    def _near_ida(pt, cells):
+    def _near_ida(pt, buckets):
         gx, gy = int(round(pt[0] * ida_grid)), int(round(pt[1] * ida_grid))
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
-                if (gx + dx, gy + dy) in cells:
-                    return True
+                lst = buckets.get((gx + dx, gy + dy))
+                if not lst:
+                    continue
+                for ip in lst:
+                    if _haversine_km(pt[0], pt[1], ip[0], ip[1]) <= 0.018:
+                        return True
         return False
 
     valid_lines = []
@@ -1560,7 +1585,7 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
             "itinerary": [],
             "_stop_keys": set(),
         }
-        ida_cells = set()
+        ida_buckets = {}
         ida_hashes = set()
         ret_hashes = set()
 
@@ -1574,7 +1599,7 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
                 if mt == "way" and isinstance(m.get("geometry"), list) and len(m["geometry"]) >= 2:
                     if "platform" in role.lower():
                         w_info = way_center_idx.get(m.get("ref"))
-                        if w_info and w_info[2] and _haversine_km(center_lat, center_lng, w_info[0], w_info[1]) <= max_r:
+                        if w_info and w_info[2] and not _tr_is_platform_junk_name(w_info[2], mode) and _haversine_km(center_lat, center_lng, w_info[0], w_info[1]) <= max_r:
                             nb = _tr_norm_stop_key(w_info[2])
                             sk = (nb, int(round(w_info[0] * 2800)), int(round(w_info[1] * 2800)))
                             st_obj = {"name": w_info[2].strip(), "lat": round(w_info[0], 5), "lng": round(w_info[1], 5)}
@@ -1602,18 +1627,19 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
                             ida_hashes.add(k1)
                             entry["segments"].append(pts)
                             for p in pts:
-                                ida_cells.add((int(round(p[0] * ida_grid)), int(round(p[1] * ida_grid))))
+                                bk = (int(round(p[0] * ida_grid)), int(round(p[1] * ida_grid)))
+                                ida_buckets.setdefault(bk, []).append(p)
                     else:
                         if k1 in ida_hashes or k2 in ida_hashes or k1 in ret_hashes or k2 in ret_hashes:
                             continue
-                        near_hits = sum(1 for p in pts if _near_ida(p, ida_cells))
-                        if near_hits / len(pts) >= 0.70:
+                        near_hits = sum(1 for p in pts if _near_ida(p, ida_buckets))
+                        if near_hits / len(pts) >= 0.85:
                             continue
                         ret_hashes.add(k1)
                         entry["returnSegments"].append(pts)
                 elif mt == "node":
                     info = node_idx.get(m.get("ref"))
-                    if not info or not info[2]:
+                    if not info or not info[2] or _tr_is_platform_junk_name(info[2], mode):
                         continue
                     role_ok = bool(re.search(r"stop|platform", role, re.I)) or info[3]
                     if not role_ok:

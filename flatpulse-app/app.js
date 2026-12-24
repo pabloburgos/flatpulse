@@ -804,6 +804,8 @@
       if (pop) pop.classList.toggle('hidden', !isOpen);
       if (seg) { seg.classList.toggle('open', isOpen); seg.setAttribute('aria-expanded', String(isOpen)); }
     });
+    const lv = $('landingView');
+    if (lv) lv.classList.toggle('popover-open', Boolean(state.openPopover));
   }
 
   const COUNTRY_SEARCH_TERMS = {
@@ -2124,6 +2126,51 @@
     const gridKey = (pt) => `${Math.round(pt[0] * GRID)},${Math.round(pt[1] * GRID)}`;
     const edgeKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
+    // Stitch contiguous OSM way-segments (~8m tolerance) into continuous polylines so intersections don't pinch
+    const stitchSegments = (segs) => {
+      if (!Array.isArray(segs) || segs.length <= 1) return segs || [];
+      const ptKey = (p) => `${Math.round(p[0] * 12500)},${Math.round(p[1] * 12500)}`;
+      const pool = segs.filter((s) => Array.isArray(s) && s.length >= 2).map((s) => s.slice());
+      const out = [];
+      while (pool.length) {
+        let cur = pool.pop();
+        let extended = true;
+        while (extended) {
+          extended = false;
+          const tailK = ptKey(cur[cur.length - 1]);
+          const headK = ptKey(cur[0]);
+          for (let i = pool.length - 1; i >= 0; i--) {
+            const cand = pool[i];
+            const cHeadK = ptKey(cand[0]);
+            const cTailK = ptKey(cand[cand.length - 1]);
+            if (cHeadK === tailK) {
+              cur = cur.concat(cand.slice(1));
+              pool.splice(i, 1); extended = true; break;
+            } else if (cTailK === tailK) {
+              cur = cur.concat(cand.slice(0, -1).reverse());
+              pool.splice(i, 1); extended = true; break;
+            } else if (cTailK === headK) {
+              cur = cand.slice(0, -1).concat(cur);
+              pool.splice(i, 1); extended = true; break;
+            } else if (cHeadK === headK) {
+              cur = cand.slice(1).reverse().concat(cur);
+              pool.splice(i, 1); extended = true; break;
+            }
+          }
+        }
+        out.push(cur);
+      }
+      return out;
+    };
+
+    const stitchedByKey = new Map();
+    items.forEach((it) => {
+      stitchedByKey.set(it.key, {
+        ida: stitchSegments(it.segments || []),
+        ret: stitchSegments(it.returnSegments || [])
+      });
+    });
+
     // Build undirected corridor -> Set(ribbonKey) counting Ida & divergent Vuelta separately
     const corridorSets = new Map();
     const addToCorridors = (segs, rKey) => {
@@ -2142,8 +2189,9 @@
     };
     items.forEach((it) => {
       if (it.dimmed) return;
-      addToCorridors(it.segments, `${it.key}|0`);
-      addToCorridors(it.returnSegments, `${it.key}|1`);
+      const st = stitchedByKey.get(it.key);
+      addToCorridors(st.ida, `${it.key}|0`);
+      addToCorridors(st.ret, `${it.key}|1`);
     });
 
     const corridorLists = new Map();
@@ -2212,10 +2260,13 @@
           rawOffs.push(off);
         }
 
-        // Smooth out single-edge blips so ribbons never flicker/stripe
+        // Smooth out 1-edge and 2-edge intersection blips so parallel ribbons don't pinch/flicker
         for (let i = 1; i < rawOffs.length - 1; i++) {
           if (rawOffs[i] !== rawOffs[i - 1] && rawOffs[i - 1] === rawOffs[i + 1]) {
             rawOffs[i] = rawOffs[i - 1];
+          } else if (i < rawOffs.length - 2 && rawOffs[i] !== rawOffs[i - 1] && rawOffs[i - 1] === rawOffs[i + 2]) {
+            rawOffs[i] = rawOffs[i - 1];
+            rawOffs[i + 1] = rawOffs[i - 1];
           }
         }
 
@@ -2244,8 +2295,9 @@
     };
 
     sortedItems.forEach((it) => {
-      emitSplit(it, it.segments, it.color, false, `${it.key}|0`);
-      emitSplit(it, it.returnSegments, it.returnColor || it.color, true, `${it.key}|1`);
+      const st = stitchedByKey.get(it.key);
+      emitSplit(it, st.ida, it.color, false, `${it.key}|0`);
+      emitSplit(it, st.ret, it.returnColor || it.color, true, `${it.key}|1`);
     });
 
     return normalFeatures.concat(selectedFeatures);

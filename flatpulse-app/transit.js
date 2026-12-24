@@ -16,7 +16,7 @@
     'https://lz4.overpass-api.de/api/interpreter'
   ];
 
-  const IDB_NAME = 'flateu_transit_idb_v4';
+  const IDB_NAME = 'flateu_transit_idb_v6';
   const IDB_STORE = 'layers';
   const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
   const memCache = new Map();
@@ -270,6 +270,19 @@
       if (!/^#(000|000000|fff|ffffff|808080|333|333333|666|666666)$/i.test(c)) return c;
     }
     return hashColor(ref, mode);
+  }
+
+  const PLATFORM_LABEL_RE = /^(vies?|v[ií]as?|voie[s]?|and[eé]n(?:es)?|platforms?|plat\.?|gleis(?:e)?|quais?|binari(?:o|os)?|peron(?:y|s)?|perrong(?:er)?|tracks?|spoor|sporen|n[aá]stupi[sš]t[eě]|v[aá]g[aá]ny|d[aá]rsenas?|stands?|bays?|gates?|kaje?s?|bahnsteig(?:e)?|steig|pl\.?)\s*[:#nº°.]?\s*(?:\d[\dA-Za-z\-/–—&,\.\s]{0,13}|[A-Za-z](?:\s*[-/–—&,]\s*[A-Za-z0-9]){0,3})$/i;
+  const PURE_DIGITS_RE = /^\d{1,3}(\s*[-/–—&,]\s*\d{1,3})*$/;
+  const PURE_SHORT_CODE_RE = /^[\dA-Z]{1,3}(\s*[-/–—&,]\s*[\dA-Z]{1,3})*$/i;
+
+  function isPlatformJunkName(name, mode) {
+    const s = String(name || '').trim();
+    if (!s) return true;
+    if (PLATFORM_LABEL_RE.test(s)) return true;
+    if (PURE_DIGITS_RE.test(s)) return true;
+    if (mode !== 'bus' && PURE_SHORT_CODE_RE.test(s)) return true;
+    return false;
   }
 
   function normStopKey(name) {
@@ -1184,7 +1197,7 @@ out center tags;`;
           tags.station === 'subway' || tags.highway === 'bus_stop' || tags.subway === 'yes'
         );
         nodeIndex.set(el.id, { lat: el.lat, lng: el.lon, name, isStopTag, tags });
-        if (name && haversineKm(city.lat, city.lng, el.lat, el.lon) <= maxR) {
+        if (name && !isPlatformJunkName(name, mode) && haversineKm(city.lat, city.lng, el.lat, el.lon) <= maxR) {
           if (mode === 'metro' && (tags.station === 'subway' || (tags.railway === 'station' && tags.subway === 'yes'))) {
             standaloneStations.push({ name: String(name).trim(), lat: el.lat, lng: el.lon });
           } else if (mode === 'rail' && (tags.railway === 'station' || tags.railway === 'halt')) {
@@ -1223,13 +1236,17 @@ out center tags;`;
       relsByLine.get(key).rels.push(el);
     });
 
-    const IDA_GRID = 2600; // ~38m spatial grid for Ida vs Vuelta overlap dedup
-    const isNearIda = (pt, idaCells) => {
+    const IDA_GRID = 6000; // ~18m cells so ONLY the exact same street/carriageway merges
+    const isNearIda = (pt, idaBuckets) => {
       const gx = Math.round(pt[0] * IDA_GRID);
       const gy = Math.round(pt[1] * IDA_GRID);
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
-          if (idaCells.has(`${gx + dx}:${gy + dy}`)) return true;
+          const list = idaBuckets.get(`${gx + dx}:${gy + dy}`);
+          if (!list) continue;
+          for (let k = 0; k < list.length; k++) {
+            if (haversineKm(pt[0], pt[1], list[k][0], list[k][1]) <= 0.018) return true;
+          }
         }
       }
       return false;
@@ -1249,7 +1266,7 @@ out center tags;`;
         itinerary: [],
         _stopKeys: new Set()
       };
-      const idaCells = new Set();
+      const idaBuckets = new Map();
       const idaSegHashes = new Set();
       const retSegHashes = new Set();
 
@@ -1262,7 +1279,7 @@ out center tags;`;
           if (m.type === 'way' && Array.isArray(m.geometry) && m.geometry.length >= 2) {
             if (m.role && /platform/i.test(m.role)) {
               const wi = wayCenterIndex.get(m.ref);
-              if (wi && wi.name && haversineKm(city.lat, city.lng, wi.lat, wi.lng) <= maxR) {
+              if (wi && wi.name && !isPlatformJunkName(wi.name, mode) && haversineKm(city.lat, city.lng, wi.lat, wi.lng) <= maxR) {
                 const stObj = { name: String(wi.name).trim(), lat: roundCoord(wi.lat), lng: roundCoord(wi.lng) };
                 const sk = `${normStopKey(wi.name)}:${Math.round(wi.lat * 2800)}:${Math.round(wi.lng * 2800)}`;
                 if (normStopKey(wi.name) && !entry._stopKeys.has(sk)) {
@@ -1291,22 +1308,27 @@ out center tags;`;
               if (!idaSegHashes.has(k1) && !idaSegHashes.has(k2)) {
                 idaSegHashes.add(k1);
                 entry.segments.push(pts);
-                pts.forEach((p) => idaCells.add(`${Math.round(p[0] * IDA_GRID)}:${Math.round(p[1] * IDA_GRID)}`));
+                pts.forEach((p) => {
+                  const bk = `${Math.round(p[0] * IDA_GRID)}:${Math.round(p[1] * IDA_GRID)}`;
+                  let arr = idaBuckets.get(bk);
+                  if (!arr) { arr = []; idaBuckets.set(bk, arr); }
+                  arr.push(p);
+                });
               }
             } else {
               if (idaSegHashes.has(k1) || idaSegHashes.has(k2) || retSegHashes.has(k1) || retSegHashes.has(k2)) return;
               let nearHits = 0;
               for (let i = 0; i < pts.length; i++) {
-                if (isNearIda(pts[i], idaCells)) nearHits++;
+                if (isNearIda(pts[i], idaBuckets)) nearHits++;
               }
-              // Only draw Vuelta segment when it actually diverges onto a different street
-              if (nearHits / pts.length >= 0.70) return;
+              // Only drop Vuelta segment when >=85% runs on the exact same carriageway (<=18m)
+              if (nearHits / pts.length >= 0.85) return;
               retSegHashes.add(k1);
               entry.returnSegments.push(pts);
             }
           } else if (m.type === 'node') {
             const info = nodeIndex.get(m.ref);
-            if (!info || !info.name) return;
+            if (!info || !info.name || isPlatformJunkName(info.name, mode)) return;
             const roleOk = /stop|platform/i.test(m.role || '') || (!m.role && info.isStopTag) || (info.isStopTag);
             if (!roleOk) return;
             if (haversineKm(city.lat, city.lng, info.lat, info.lng) > maxR) return;
