@@ -510,10 +510,41 @@
         ctx.restore();
       }
     }
+    return { targetSx: targetPr.sx, targetSy: targetPr.sy, cssSize };
+  }
+
+  function getTargetScreenPos(canvas, elapsedSec, opts = {}) {
+    ensureGeometry();
+    const cssSize = (canvas && canvas.clientWidth > 0) ? canvas.clientWidth : 290;
+    const targetLat = isFinite(opts.lat) ? Number(opts.lat) : 52.23;
+    const targetLng = isFinite(opts.lng) ? Number(opts.lng) : 21.01;
+    const cx = cssSize / 2;
+    const cy = cssSize / 2;
+    const radius = cssSize * 0.42;
+    const fov = 3.1;
+    const lockT = easeOutCubic(elapsedSec / 1.15);
+    const sway = Math.sin(Math.max(0, elapsedSec - 0.9) * 0.85) * 0.085 * lockT;
+    const targetRotY = -(targetLng * Math.PI) / 180;
+    const startRotY = targetRotY - 1.45;
+    const rotY = startRotY + (targetRotY - startRotY) * lockT + sway;
+    const targetTilt = (targetLat * 0.64 * Math.PI) / 180;
+    const tilt = 0.24 + (targetTilt - 0.24) * lockT;
+    const v = latLngToVec(targetLat, targetLng);
+    const x1 = v.x * Math.cos(rotY) + v.z * Math.sin(rotY);
+    const z1 = -v.x * Math.sin(rotY) + v.z * Math.cos(rotY);
+    const y2 = v.y * Math.cos(tilt) - z1 * Math.sin(tilt);
+    const z2 = v.y * Math.sin(tilt) + z1 * Math.cos(tilt);
+    const scale = fov / (fov - z2);
+    return {
+      targetSx: cx + x1 * radius * scale,
+      targetSy: cy - y2 * radius * scale,
+      cssSize
+    };
   }
 
   window.FlatEUGlobe = {
     ensureGeometry,
-    drawFrame
+    drawFrame,
+    getTargetScreenPos
   };
 })();

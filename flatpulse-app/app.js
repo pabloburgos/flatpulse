@@ -1390,105 +1390,108 @@
 
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const sx = originRect ? (originRect.left + originRect.width * 0.5) : vw * 0.72;
-    const sy = originRect ? (originRect.top + originRect.height * 0.5) : vh * 0.32;
-    const baseSize = 294;
-    const startScale = originRect ? Math.max(0.16, (originRect.width || 46) / baseSize) : 0.18;
-
-    // Measure exact center of #scanGlobeCanvas once overlay is mounted
-    const canvasRect = canvas ? canvas.getBoundingClientRect() : null;
-    const ex = (canvasRect && canvasRect.width > 0) ? (canvasRect.left + canvasRect.width * 0.5) : vw * 0.5;
-    const ey = (canvasRect && canvasRect.height > 0) ? (canvasRect.top + canvasRect.height * 0.5) : vh * 0.43;
-    const targetScale = (canvasRect && canvasRect.width > 0) ? ((canvasRect.width + 4) / baseSize) : 1;
-    const maxDiag = Math.hypot(vw, vh);
+    const sx = originRect ? (originRect.left + originRect.width * 0.5) : vw * 0.78;
+    const sy = originRect ? (originRect.top + originRect.height * 0.5) : vh * 0.5;
+    const baseSize = 220;
+    const startScale = originRect ? Math.max(0.20, (originRect.width || 46) / baseSize) : 0.22;
+    const sweepStartX = Math.min(vw - 36, Math.max(sx, vw * 0.88));
+    const sweepEndX = -48;
+    const sweepY = vh * 0.45;
+    const beam = $('lensSweepBeam');
+    const stage = overlay.querySelector('.scanner-stage');
 
     overlay.classList.add('lens-masked');
-    overlay.style.clipPath = `circle(0px at ${sx.toFixed(1)}px ${sy.toFixed(1)}px)`;
     overlay.style.opacity = '1';
+    overlay.style.clipPath = `inset(0px 0px 0px ${vw}px)`;
+    if (stage) stage.style.transform = 'scale(0.94)';
+    if (landingView) {
+      landingView.classList.add('lens-wiping');
+      landingView.style.clipPath = 'inset(0px 0px 0px 0px)';
+    }
     lensOverlay.classList.remove('hidden');
-    if (landingView) landingView.classList.add('lens-receding');
 
     const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
     const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
     const t0 = performance.now();
-    const totalMs = 820;
+    const totalMs = 880;
 
     return new Promise((resolve) => {
+      const cleanup = () => {
+        overlay.classList.remove('lens-masked');
+        overlay.style.clipPath = '';
+        if (stage) stage.style.transform = '';
+        if (beam) beam.style.opacity = '0';
+        lensOverlay.classList.add('hidden');
+        if (landingView) {
+          landingView.classList.add('hidden');
+          landingView.classList.remove('lens-wiping', 'lens-receding', 'view-leaving');
+          landingView.style.clipPath = '';
+        }
+      };
+
       const step = (now) => {
         if (myToken !== transitionToken) {
-          overlay.classList.remove('lens-masked');
-          overlay.style.clipPath = '';
-          lensOverlay.classList.add('hidden');
-          if (landingView) landingView.classList.remove('lens-receding');
+          cleanup();
           resolve();
           return;
         }
         const elapsed = now - t0;
         const p = Math.min(1, elapsed / totalMs);
 
-        let x, y, sc, rot, rigOp, handleSc, handleOp, clipR, clipCx, clipCy;
-        if (elapsed <= 280) {
-          // Act 1: Lift magnifying glass out of the search button & sweep forward
-          const t = easeOut(elapsed / 280);
-          const midX = (sx + ex) * 0.5 + 32;
-          const midY = (sy + ey) * 0.5 - 24;
-          x = sx + (midX - sx) * t;
-          y = sy + (midY - sy) * t;
-          sc = startScale + (0.64 - startScale) * t;
-          rot = -22 + 12 * t;
-          rigOp = Math.min(1, t * 2.2);
-          handleSc = 0.25 + 0.75 * t;
-          handleOp = Math.min(1, t * 1.6);
-          clipR = 0;
-          clipCx = x;
-          clipCy = y;
-        } else if (elapsed <= 560) {
-          // Act 2: Glide dead-center onto the globe & open dotted Earth inside the lens
-          const t = easeInOut((elapsed - 280) / 280);
-          const midX = (sx + ex) * 0.5 + 32;
-          const midY = (sy + ey) * 0.5 - 24;
-          x = midX + (ex - midX) * t;
-          y = midY + (ey - midY) * t;
-          sc = 0.64 + (targetScale - 0.64) * t;
-          rot = -10 * (1 - t);
+        let x, y, sc, rot, rigOp, handleOp, beamOp = 0, sweepX = vw;
+        if (elapsed <= 210) {
+          // Beat 1: Precision optical loupe lifts straight out of the search button
+          const t = easeOut(elapsed / 210);
+          x = sx + (sweepStartX - sx) * t;
+          y = sy + (sweepY - sy) * t;
+          sc = startScale + (0.82 - startScale) * t;
+          rot = -14 * t;
+          rigOp = Math.min(1, t * 2.4);
+          handleOp = Math.min(1, t * 1.8);
+          sweepX = vw;
+        } else if (elapsed <= 610) {
+          // Beat 2: Right-to-left wipe — erases title + search pill, reveals 3D Earth globe directly behind!
+          const t = easeInOut((elapsed - 210) / 400);
+          x = sweepStartX + (sweepEndX - sweepStartX) * t;
+          y = sweepY + Math.sin(t * Math.PI * 2) * 18;
+          sc = 0.82 + 0.08 * Math.sin(t * Math.PI);
+          rot = -14 + 22 * t;
           rigOp = 1;
-          handleSc = Math.max(0.01, 1 - t * 1.15);
-          handleOp = Math.max(0, 1 - t * 1.45);
-          clipR = (baseSize * 0.5 * sc) * Math.pow(t, 0.75);
-          clipCx = x;
-          clipCy = y;
+          handleOp = 1;
+          sweepX = Math.max(0, Math.min(vw, x));
+          beamOp = Math.sin(t * Math.PI) * 0.72;
+          if (stage) stage.style.transform = `scale(${(0.94 + 0.06 * t).toFixed(4)})`;
         } else {
-          // Act 3: Seamless dissolve of lens rim into atmosphere & reveal full stage
-          const t = easeOut((elapsed - 560) / (totalMs - 560));
-          x = ex;
-          y = ey;
-          sc = targetScale + 0.14 * t;
-          rot = 0;
-          rigOp = Math.max(0, 1 - t * 1.2);
-          handleSc = 0;
-          handleOp = 0;
-          clipR = (baseSize * 0.5 * targetScale) + (maxDiag - baseSize * 0.5 * targetScale) * t;
-          clipCx = ex;
-          clipCy = ey;
+          // Beat 3: Loupe exits gracefully left while the full 3D globe owns the stage
+          const t = easeOut((elapsed - 610) / (totalMs - 610));
+          x = sweepEndX - 110 * t;
+          y = sweepY + 12 * t;
+          sc = 0.82 - 0.24 * t;
+          rot = 8 + 10 * t;
+          rigOp = Math.max(0, 1 - t * 1.3);
+          handleOp = rigOp;
+          sweepX = 0;
+          if (stage) stage.style.transform = 'scale(1)';
         }
 
+        const rightInset = Math.max(0, vw - sweepX);
+        if (landingView) landingView.style.clipPath = `inset(0px ${rightInset.toFixed(1)}px 0px 0px)`;
+        overlay.style.clipPath = `inset(0px 0px 0px ${sweepX.toFixed(1)}px)`;
+
+        if (beam) {
+          beam.style.transform = `translate3d(${sweepX.toFixed(1)}px, 0, 0)`;
+          beam.style.opacity = beamOp.toFixed(3);
+        }
         rig.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
         rig.style.opacity = rigOp.toFixed(3);
-        handle.style.transform = `translateY(${(144 - (1 - handleSc) * 58).toFixed(1)}px) rotate(-42deg) scaleY(${handleSc.toFixed(3)})`;
+        handle.style.transform = 'translateY(112px) rotate(-38deg)';
         handle.style.opacity = handleOp.toFixed(3);
-        overlay.style.clipPath = `circle(${clipR.toFixed(1)}px at ${clipCx.toFixed(1)}px ${clipCy.toFixed(1)}px)`;
 
         if (p < 1) {
           requestAnimationFrame(step);
         } else {
-          overlay.classList.remove('lens-masked');
-          overlay.style.clipPath = '';
-          lensOverlay.classList.add('hidden');
-          if (landingView) {
-            landingView.classList.add('hidden');
-            landingView.classList.remove('lens-receding', 'view-leaving');
-          }
+          cleanup();
           resolve();
         }
       };
@@ -1694,21 +1697,92 @@
       if (myToken === transitionToken) {
         renderExplorer();
         if (!state.reducedMotion) {
-          overlay.classList.add('leaving');
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              appView.classList.remove('view-entering');
-              if (map) setTimeout(() => map.resize(), 120);
-            });
-          });
-          await new Promise((r) => setTimeout(r, 280));
+          // Pre-position MapLibre at an elevated 3D orbital approach angle (only ~3 zooms out -> fast tiles!)
+          if (map) {
+            try {
+              isProgrammaticMapMove = true;
+              map.resize();
+              map.jumpTo({ center: [city.lng, city.lat], zoom: 9.2, pitch: 52, bearing: -22 });
+            } catch {}
+          }
+
+          // Compute exact city beacon pixel offset so the globe dives straight into that city
+          const canvas = $('scanGlobeCanvas');
+          const orbitRing = $('globeOrbitLogos');
+          const textBlk = overlay.querySelector('.scanner-text-block');
+          const elapsedSec = globeStartTs ? (performance.now() - globeStartTs) / 1000 : 1.4;
+          let ox = 0, oy = 0;
+          if (window.FlatEUGlobe && typeof window.FlatEUGlobe.getTargetScreenPos === 'function' && canvas) {
+            const pos = window.FlatEUGlobe.getTargetScreenPos(canvas, elapsedSec, { lat: city.lat, lng: city.lng });
+            ox = (pos.cssSize * 0.5 - pos.targetSx) * 1.4;
+            oy = (pos.cssSize * 0.5 - pos.targetSy) * 1.4;
+          }
+
+          // Orbital Dive Out of the 3D Dotted Earth (pure GPU transform + opacity)
+          if (canvas) {
+            canvas.style.transition = 'transform 380ms cubic-bezier(0.32, 0, 0.2, 1), opacity 340ms ease';
+            canvas.style.transform = `translate3d(${ox.toFixed(1)}px, ${oy.toFixed(1)}px, 0) scale(3.2)`;
+            canvas.style.opacity = '0';
+          }
+          if (orbitRing) {
+            orbitRing.style.transition = 'transform 320ms ease, opacity 260ms ease';
+            orbitRing.style.transform = 'scale(1.08)';
+            orbitRing.style.opacity = '0';
+          }
+          if (textBlk) {
+            textBlk.style.transition = 'transform 260ms ease, opacity 240ms ease';
+            textBlk.style.transform = 'translate3d(0, 12px, 0) scale(0.98)';
+            textBlk.style.opacity = '0';
+          }
+          overlay.style.opacity = '0';
+
+          // Start 3D aerial swoop & staggered card entrance right as the globe melts away
+          const grid = $('cardsGrid');
+          if (grid) {
+            grid.classList.remove('cards-stagger');
+            void grid.offsetWidth;
+            grid.classList.add('cards-stagger');
+            setTimeout(() => grid.classList.remove('cards-stagger'), 750);
+          }
+          appView.classList.remove('view-entering');
+
+          if (map) {
+            try {
+              map.easeTo({
+                center: [city.lng, city.lat],
+                zoom: 12.2,
+                pitch: isMap3D ? 55 : 0,
+                bearing: 0,
+                duration: 920,
+                easing: (t) => 1 - Math.pow(1 - t, 3)
+              });
+              setTimeout(() => {
+                isProgrammaticMapMove = false;
+                if (map) {
+                  try {
+                    state.mapBounds = map.getBounds();
+                    state.mapZoom = map.getZoom();
+                  } catch {}
+                }
+              }, 960);
+            } catch {
+              isProgrammaticMapMove = false;
+            }
+          }
+
+          await new Promise((r) => setTimeout(r, 380));
+          // Reset inline dive styles cleanly for next search
+          if (canvas) { canvas.style.transition = ''; canvas.style.transform = ''; canvas.style.opacity = ''; }
+          if (orbitRing) { orbitRing.style.transition = ''; orbitRing.style.transform = ''; orbitRing.style.opacity = ''; }
+          if (textBlk) { textBlk.style.transition = ''; textBlk.style.transform = ''; textBlk.style.opacity = ''; }
+          overlay.style.opacity = '';
         } else {
           appView.classList.remove('view-entering');
         }
         stopGlobeAnimation();
         overlay.classList.add('hidden');
         overlay.classList.remove('leaving');
-        if (map) setTimeout(() => map.resize(), 60);
+        if (map && state.reducedMotion) setTimeout(() => map.resize(), 60);
       } else {
         stopGlobeAnimation();
         overlay.classList.add('hidden');
@@ -3750,7 +3824,10 @@
     const lensOverlay = $('searchLensOverlay');
     if (lensOverlay) lensOverlay.classList.add('hidden');
     const landingView = $('landingView');
-    if (landingView) landingView.classList.remove('lens-receding');
+    if (landingView) {
+      landingView.classList.remove('lens-receding', 'lens-wiping');
+      landingView.style.clipPath = '';
+    }
     const appView = $('appView');
     appView.classList.add('hidden');
     appView.classList.remove('view-entering');
