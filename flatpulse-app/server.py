@@ -1263,10 +1263,10 @@ TRANSIT_OVERPASS_MIRRORS = [
     "https://lz4.overpass-api.de/api/interpreter",
 ]
 TRANSIT_BUS_PALETTE = [
-    "#0EA5E9", "#F97316", "#10B981", "#EC4899", "#8B5CF6",
-    "#EF4444", "#EAB308", "#14B8A6", "#6366F1", "#84CC16",
-    "#F43F5E", "#06B6D4", "#D946EF", "#F59E0B", "#22C55E",
-    "#3B82F6", "#A855F7", "#FB7185", "#2DD4BF", "#FB923C",
+    "#E11D48", "#2563EB", "#16A34A", "#F59E0B", "#9333EA", "#06B6D4",
+    "#EA580C", "#84CC16", "#DB2777", "#0EA5E9", "#DC2626", "#10B981",
+    "#4F46E5", "#EAB308", "#C026D3", "#0D9488", "#F97316", "#65A30D",
+    "#7C3AED", "#0284C7", "#BE123C", "#14B8A6", "#A855F7", "#FB7185",
 ]
 TRANSIT_MODE_PALETTES = {
     "metro": ["#30A3DC", "#E51937", "#FFD000", "#82C341", "#F7941D", "#993399", "#E36DA9", "#0055A4", "#009966", "#996633"],
@@ -1295,11 +1295,36 @@ TRANSIT_OFFICIAL_COLORS = {
         "L5": "#0072CE", "L6": "#7C6992", "L7": "#A0522D", "L8": "#E47BB2",
         "L9N": "#F77F00", "L9S": "#F77F00", "L10N": "#00A3E0", "L10S": "#00A3E0", "L11": "#84BD00",
     },
+    "burgos": {
+        "L1": "#E11D48", "L01": "#E11D48", "1": "#E11D48",
+        "L2": "#F59E0B", "L02": "#F59E0B", "2": "#F59E0B",
+        "L3": "#84CC16", "L03": "#84CC16", "3": "#84CC16",
+        "L4": "#64748B", "L04": "#64748B", "4": "#64748B",
+        "L5": "#C084FC", "L05": "#C084FC", "5": "#C084FC",
+        "L6": "#86198F", "L06": "#86198F", "6": "#86198F",
+        "L7": "#7C3AED", "L07": "#7C3AED", "7": "#7C3AED",
+        "L8": "#0D9488", "L08": "#0D9488", "8": "#0D9488",
+        "L9": "#38BDF8", "L09": "#38BDF8", "9": "#38BDF8",
+        "L10": "#4F46E5", "10": "#4F46E5",
+        "L11": "#FB7185", "11": "#FB7185",
+        "L12": "#2563EB", "12": "#2563EB",
+        "L13": "#0284C7", "13": "#0284C7",
+        "L14": "#0E7490", "14": "#0E7490",
+        "L15": "#1D4ED8", "15": "#1D4ED8",
+        "L16": "#B45309", "16": "#B45309",
+        "L17": "#4ADE80", "17": "#4ADE80",
+        "L18": "#DB2777", "18": "#DB2777",
+        "L19": "#14B8A6", "19": "#14B8A6",
+        "L20": "#A3E635", "20": "#A3E635",
+        "L21": "#16A34A", "21": "#16A34A",
+        "L22": "#EA580C", "22": "#EA580C", "L22 C1": "#EA580C", "L22 C2": "#EA580C",
+        "L23": "#06B6D4", "23": "#06B6D4",
+    },
     "warsaw": {"M1": "#0066B3", "M2": "#E30613", "S1": "#E30613", "S2": "#009640", "S3": "#FFD000", "S4": "#9333EA"},
 }
 _TRANSIT_LOCK = threading.Lock()
 _TRANSIT_LONG_DIST_RE = re.compile(r"^(ICE|TGV|AVE|AVLO|IRYO|OUIGO|EUROSTAR|THALYS|NIGHTJET|NJ|EC|IC|EN|FRECCIAROSSA|ITALO|MD|LD|ALVIA|EUROMED|INTERCITY|TALGO)\b", re.I)
-_BUS_COACH_RE = re.compile(r"\b(flixbus|blablacar|blablabus|eurolines|alsa|avanza|socibus|damas|monbus|national\s+express|megabus|ouibus|sindbad|regiojet|student\s+agency|ecolines|lux\s+express|marinobus|itabus|long[\s_-]?distance|intercity|coach)\b", re.I)
+_BUS_COACH_RE = re.compile(r"\b(flixbus|blablacar|blablabus|eurolines|alsa|avanza|socibus|damas|monbus|national\s+express|megabus|ouibus|sindbad|regiojet|student\s+agency|ecolines|lux\s+express|marinobus|itabus|long[\s_-]?distance|intercity|coach|vac[\s-]?\d+)\b", re.I)
 _MADRID_CERCANIAS_RE = re.compile(r"^C-?\d+[a-z]?$", re.I)
 
 
@@ -1320,25 +1345,44 @@ def _tr_norm_stop_key(name):
     return re.sub(r"[^a-z0-9]+", " ", s).strip()
 
 
+def _tr_darken_hex(hex_str, amount=0.34):
+    raw = str(hex_str or "").strip()
+    m = re.match(r"^#([0-9a-f]{3}|[0-9a-f]{6})$", raw, re.I)
+    if not m:
+        return raw or "#334155"
+    h = m.group(1)
+    if len(h) == 3:
+        h = "".join(ch * 2 for ch in h)
+    f = max(0.0, min(1.0, 1.0 - amount))
+    r = int(round(int(h[0:2], 16) * f))
+    g = int(round(int(h[2:4], 16) * f))
+    b = int(round(int(h[4:6], 16) * f))
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
 def _tr_hash_color(ref, mode):
     pal = TRANSIT_MODE_PALETTES.get(mode, TRANSIT_MODE_PALETTES["metro"])
-    h = 0
-    for ch in str(ref or "X"):
-        h = ((h << 5) - h + ord(ch)) & 0xFFFFFFFF
-    return pal[abs(h if h < 0x80000000 else h - 0x100000000) % len(pal)]
+    h = 2166136261
+    for ch in str(ref or "X").upper():
+        h = ((h ^ ord(ch)) * 2654435761) & 0xFFFFFFFF
+    h = ((h ^ (h >> 15)) * 2246822519) & 0xFFFFFFFF
+    return pal[h % len(pal)]
 
 
 def _tr_color(raw, city_id, ref, mode):
+    cmap = TRANSIT_OFFICIAL_COLORS.get(city_id) or {}
+    if ref:
+        if ref in cmap:
+            return cmap[ref]
+        up = str(ref).upper().strip()
+        if up in cmap:
+            return cmap[up]
     c = str(raw or "").strip()
     if mode != "bus" and re.match(r"^#([0-9a-f]{3}|[0-9a-f]{6})$", c, re.I):
         return c
     if mode == "bus" and re.match(r"^#([0-9a-f]{3}|[0-9a-f]{6})$", c, re.I):
-        # Use vibrant palette for monochrome grey/black bus tags
         if c.lower() not in ("#000", "#000000", "#fff", "#ffffff", "#808080", "#333333", "#666666"):
             return c
-    cmap = TRANSIT_OFFICIAL_COLORS.get(city_id) or {}
-    if ref and ref in cmap:
-        return cmap[ref]
     return _tr_hash_color(ref, mode)
 
 
@@ -1380,7 +1424,7 @@ def _tr_build_overpass_query(mode, lat, lng):
         return f"""[out:json][timeout:25];
 (relation["route"="subway"]({b});)->.rels;
 .rels out geom;
-(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");node(r.rels:"platform_entry_only");node(r.rels:"platform_exit_only");way(r.rels:"platform"););
+(node(r.rels);way(r.rels:"platform");node["station"="subway"]({b});node["railway"="station"]["subway"="yes"]({b}););
 out center tags;"""
     if mode == "rail":
         return f"""[out:json][timeout:25];
@@ -1390,18 +1434,18 @@ out center tags;"""
   relation["route"="light_rail"]["network"~"Cercan|RER|S-Bahn|Overground|DLR|FGC|Euskotren|Suburbano"]({b});
 )->.rels;
 .rels out geom 120;
-(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");way(r.rels:"platform"););
+(node(r.rels);way(r.rels:"platform");node["railway"~"^(station|halt)$"]({b}););
 out center tags;"""
     if mode == "tram":
         return f"""[out:json][timeout:25];
 (relation["route"~"^(tram|light_rail)$"]({b});)->.rels;
 .rels out geom 120;
-(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");way(r.rels:"platform"););
+(node(r.rels);way(r.rels:"platform");node["railway"="tram_stop"]({b}););
 out center tags;"""
     return f"""[out:json][timeout:25];
 (relation["route"~"^(bus|trolleybus)$"]["tourism"!~"."]["service"!="long_distance"]({b});)->.rels;
 .rels out geom 160;
-(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");way(r.rels:"platform");node["highway"="bus_stop"]({b});node["public_transport"~"^(platform|stop_position)$"]["bus"="yes"]({b}););
+(node(r.rels);way(r.rels:"platform");node["highway"="bus_stop"]({b});node["public_transport"~"^(platform|stop_position)$"]["bus"="yes"]({b}););
 out center tags;"""
 
 
@@ -1438,6 +1482,7 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
 
     node_idx = {}
     way_center_idx = {}
+    standalone_stations = []
     standalone_stops = []
 
     for el in els:
@@ -1446,16 +1491,26 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
         name = tags.get("name") or tags.get("name:es") or tags.get("name:en") or tags.get("official_name") or ""
         if et == "node" and isinstance(el.get("lat"), (int, float)) and isinstance(el.get("lon"), (int, float)):
             lat_v, lng_v = float(el["lat"]), float(el["lon"])
-            node_idx[el["id"]] = (lat_v, lng_v, str(name))
-            if mode == "bus" and name and (tags.get("highway") == "bus_stop" or tags.get("public_transport") in ("platform", "stop_position")):
-                if _haversine_km(center_lat, center_lng, lat_v, lng_v) <= max_r:
+            is_stop_tag = bool(
+                tags.get("public_transport") or tags.get("railway") in ("station", "halt", "subway_entrance", "tram_stop", "stop")
+                or tags.get("station") == "subway" or tags.get("highway") == "bus_stop" or tags.get("subway") == "yes"
+            )
+            node_idx[el["id"]] = (lat_v, lng_v, str(name), is_stop_tag)
+            if name and _haversine_km(center_lat, center_lng, lat_v, lng_v) <= max_r:
+                if mode == "metro" and (tags.get("station") == "subway" or (tags.get("railway") == "station" and tags.get("subway") == "yes")):
+                    standalone_stations.append({"name": str(name).strip(), "lat": round(lat_v, 5), "lng": round(lng_v, 5)})
+                elif mode == "rail" and tags.get("railway") in ("station", "halt"):
+                    standalone_stations.append({"name": str(name).strip(), "lat": round(lat_v, 5), "lng": round(lng_v, 5)})
+                elif mode == "tram" and tags.get("railway") == "tram_stop":
+                    standalone_stations.append({"name": str(name).strip(), "lat": round(lat_v, 5), "lng": round(lng_v, 5)})
+                elif mode == "bus" and (tags.get("highway") == "bus_stop" or tags.get("public_transport") in ("platform", "stop_position")):
                     standalone_stops.append({"name": str(name).strip(), "lat": round(lat_v, 5), "lng": round(lng_v, 5)})
         elif et == "way" and isinstance(el.get("center"), dict):
             c = el["center"]
             if isinstance(c.get("lat"), (int, float)) and isinstance(c.get("lon"), (int, float)):
                 way_center_idx[el["id"]] = (float(c["lat"]), float(c["lon"]), str(name))
 
-    lines_map = {}
+    rels_by_line = {}
     for el in els:
         if el.get("type") != "relation" or not isinstance(el.get("members"), list):
             continue
@@ -1463,7 +1518,7 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
         if mode == "bus":
             if tags.get("tourism") or tags.get("service") == "long_distance" or tags.get("coach") == "yes":
                 continue
-            coach_meta = f"{tags.get('name') or ''} {tags.get('operator') or ''} {tags.get('network') or ''} {tags.get('brand') or ''}"
+            coach_meta = f"{tags.get('ref') or ''} {tags.get('name') or ''} {tags.get('operator') or ''} {tags.get('network') or ''} {tags.get('brand') or ''}"
             if _BUS_COACH_RE.search(coach_meta):
                 continue
         ref = _tr_format_ref(tags, mode)
@@ -1476,72 +1531,141 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
             if city_id == "madrid" and net and not re.search(r"cercan", net, re.I):
                 continue
         key = f"{mode}:{ref.upper()}"
-        entry = lines_map.get(key)
-        if not entry:
-            entry = {
-                "id": ref,
-                "name": str(tags.get("name") or ref),
-                "color": _tr_color(tags.get("colour") or tags.get("color"), city_id, ref, mode),
-                "segments": [],
-                "stops": [],
-                "itinerary": [],
-                "_seg_hashes": set(),
-                "_stop_keys": set(),
-            }
-            lines_map[key] = entry
+        if key not in rels_by_line:
+            rels_by_line[key] = {"ref": ref, "tags": tags, "rels": []}
+        rels_by_line[key]["rels"].append(el)
 
-        rel_itin = []
-        rel_itin_seen = set()
-        for m in el["members"]:
-            mt = m.get("type")
-            role = str(m.get("role") or "")
-            if mt == "way" and isinstance(m.get("geometry"), list) and len(m["geometry"]) >= 2:
-                if "platform" in role.lower():
-                    w_info = way_center_idx.get(m.get("ref"))
-                    if w_info and w_info[2] and _haversine_km(center_lat, center_lng, w_info[0], w_info[1]) <= max_r:
-                        sk = _tr_norm_stop_key(w_info[2])
-                        st_obj = {"name": w_info[2].strip(), "lat": round(w_info[0], 5), "lng": round(w_info[1], 5)}
-                        if sk and sk not in entry["_stop_keys"]:
+    ida_grid = 2600
+
+    def _near_ida(pt, cells):
+        gx, gy = int(round(pt[0] * ida_grid)), int(round(pt[1] * ida_grid))
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                if (gx + dx, gy + dy) in cells:
+                    return True
+        return False
+
+    valid_lines = []
+    for data in rels_by_line.values():
+        ref, tags, rels = data["ref"], data["tags"], data["rels"]
+        base_color = _tr_color(tags.get("colour") or tags.get("color"), city_id, ref, mode)
+        entry = {
+            "id": ref,
+            "name": str(tags.get("name") or ref),
+            "color": base_color,
+            "returnColor": _tr_darken_hex(base_color, 0.34),
+            "segments": [],
+            "returnSegments": [],
+            "stops": [],
+            "itinerary": [],
+            "_stop_keys": set(),
+        }
+        ida_cells = set()
+        ida_hashes = set()
+        ret_hashes = set()
+
+        for rel_idx, rel in enumerate(rels):
+            is_primary = rel_idx == 0
+            rel_itin = []
+            rel_itin_seen = set()
+            for m in rel["members"]:
+                mt = m.get("type")
+                role = str(m.get("role") or "")
+                if mt == "way" and isinstance(m.get("geometry"), list) and len(m["geometry"]) >= 2:
+                    if "platform" in role.lower():
+                        w_info = way_center_idx.get(m.get("ref"))
+                        if w_info and w_info[2] and _haversine_km(center_lat, center_lng, w_info[0], w_info[1]) <= max_r:
+                            nb = _tr_norm_stop_key(w_info[2])
+                            sk = (nb, int(round(w_info[0] * 2800)), int(round(w_info[1] * 2800)))
+                            st_obj = {"name": w_info[2].strip(), "lat": round(w_info[0], 5), "lng": round(w_info[1], 5)}
+                            if nb and sk not in entry["_stop_keys"]:
+                                entry["_stop_keys"].add(sk)
+                                entry["stops"].append(st_obj)
+                            if nb and sk not in rel_itin_seen:
+                                rel_itin_seen.add(sk)
+                                rel_itin.append(st_obj)
+                        continue
+                    raw_pts = [
+                        [round(float(g["lat"]), 5), round(float(g["lon"]), 5)]
+                        for g in m["geometry"]
+                        if isinstance(g.get("lat"), (int, float)) and isinstance(g.get("lon"), (int, float))
+                        and _haversine_km(center_lat, center_lng, float(g["lat"]), float(g["lon"])) <= max_r
+                    ]
+                    pts = _tr_simplify(raw_pts, 0.00022 if mode == "bus" else 0.00015)
+                    if len(pts) < 2:
+                        continue
+                    a, b, mid = pts[0], pts[-1], pts[len(pts) // 2]
+                    k1 = f"{a[0]:.4f},{a[1]:.4f}|{mid[0]:.4f},{mid[1]:.4f}|{b[0]:.4f},{b[1]:.4f}"
+                    k2 = f"{b[0]:.4f},{b[1]:.4f}|{mid[0]:.4f},{mid[1]:.4f}|{a[0]:.4f},{a[1]:.4f}"
+                    if is_primary:
+                        if k1 not in ida_hashes and k2 not in ida_hashes:
+                            ida_hashes.add(k1)
+                            entry["segments"].append(pts)
+                            for p in pts:
+                                ida_cells.add((int(round(p[0] * ida_grid)), int(round(p[1] * ida_grid))))
+                    else:
+                        if k1 in ida_hashes or k2 in ida_hashes or k1 in ret_hashes or k2 in ret_hashes:
+                            continue
+                        near_hits = sum(1 for p in pts if _near_ida(p, ida_cells))
+                        if near_hits / len(pts) >= 0.70:
+                            continue
+                        ret_hashes.add(k1)
+                        entry["returnSegments"].append(pts)
+                elif mt == "node":
+                    info = node_idx.get(m.get("ref"))
+                    if not info or not info[2]:
+                        continue
+                    role_ok = bool(re.search(r"stop|platform", role, re.I)) or info[3]
+                    if not role_ok:
+                        continue
+                    if _haversine_km(center_lat, center_lng, info[0], info[1]) <= max_r:
+                        nb = _tr_norm_stop_key(info[2])
+                        sk = (nb, int(round(info[0] * 2800)), int(round(info[1] * 2800)))
+                        st_obj = {"name": info[2].strip(), "lat": round(info[0], 5), "lng": round(info[1], 5)}
+                        if nb and sk not in entry["_stop_keys"]:
                             entry["_stop_keys"].add(sk)
                             entry["stops"].append(st_obj)
-                        if sk and sk not in rel_itin_seen:
+                        if nb and sk not in rel_itin_seen:
                             rel_itin_seen.add(sk)
                             rel_itin.append(st_obj)
+            if len(rel_itin) > len(entry["itinerary"]):
+                entry["itinerary"] = rel_itin
+
+        if entry["segments"] or entry["returnSegments"]:
+            valid_lines.append(entry)
+
+    if mode != "bus" and standalone_stations and valid_lines:
+        line_cells = []
+        for ln in valid_lines:
+            cs = set()
+            for arr in (ln["segments"], ln["returnSegments"]):
+                for seg in arr:
+                    for p in seg:
+                        cs.add((int(round(p[0] * 1200)), int(round(p[1] * 1200))))
+            line_cells.append(cs)
+        for st in standalone_stations:
+            gx, gy = int(round(st["lat"] * 1200)), int(round(st["lng"] * 1200))
+            sk = (_tr_norm_stop_key(st["name"]), int(round(st["lat"] * 2800)), int(round(st["lng"] * 2800)))
+            for i, ln in enumerate(valid_lines):
+                if sk in ln["_stop_keys"]:
                     continue
-                raw_pts = [
-                    [round(float(g["lat"]), 5), round(float(g["lon"]), 5)]
-                    for g in m["geometry"]
-                    if isinstance(g.get("lat"), (int, float)) and isinstance(g.get("lon"), (int, float))
-                    and _haversine_km(center_lat, center_lng, float(g["lat"]), float(g["lon"])) <= max_r
-                ]
-                pts = _tr_simplify(raw_pts, 0.00022 if mode == "bus" else 0.00015)
-                if len(pts) < 2:
+                cs = line_cells[i]
+                if not any((gx + dx, gy + dy) in cs for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
                     continue
-                a, b, mid = pts[0], pts[-1], pts[len(pts) // 2]
-                k1 = f"{a[0]:.4f},{a[1]:.4f}|{mid[0]:.4f},{mid[1]:.4f}|{b[0]:.4f},{b[1]:.4f}"
-                k2 = f"{b[0]:.4f},{b[1]:.4f}|{mid[0]:.4f},{mid[1]:.4f}|{a[0]:.4f},{a[1]:.4f}"
-                if k1 not in entry["_seg_hashes"] and k2 not in entry["_seg_hashes"]:
-                    entry["_seg_hashes"].add(k1)
-                    entry["segments"].append(pts)
-            elif mt == "node" and (not role or re.search(r"stop|platform", role, re.I)):
-                info = node_idx.get(m.get("ref"))
-                if info and info[2] and _haversine_km(center_lat, center_lng, info[0], info[1]) <= max_r:
-                    st_obj = {"name": info[2].strip(), "lat": round(info[0], 5), "lng": round(info[1], 5)}
-                    sk = _tr_norm_stop_key(info[2])
-                    if sk and sk not in entry["_stop_keys"]:
-                        entry["_stop_keys"].add(sk)
-                        entry["stops"].append(st_obj)
-                    if sk and sk not in rel_itin_seen:
-                        rel_itin_seen.add(sk)
-                        rel_itin.append(st_obj)
-        if len(rel_itin) > len(entry["itinerary"]):
-            entry["itinerary"] = rel_itin
+                min_km = 99.0
+                for arr in (ln["segments"], ln["returnSegments"]):
+                    for seg in arr:
+                        for p in seg:
+                            d = _haversine_km(st["lat"], st["lng"], p[0], p[1])
+                            if d < min_km:
+                                min_km = d
+                if min_km <= 0.095:
+                    ln["_stop_keys"].add(sk)
+                    ln["stops"].append({"name": st["name"], "lat": st["lat"], "lng": st["lng"]})
 
     lines = []
     stop_buckets = {}
-    for ln in lines_map.values():
-        if not ln["segments"]:
-            continue
+    for ln in valid_lines:
         itin = ln["itinerary"] if len(ln["itinerary"]) >= 2 else ln["stops"]
         dist_km = 0.0
         for i in range(1, len(itin)):
@@ -1550,8 +1674,10 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
             "id": ln["id"],
             "name": ln["name"],
             "color": ln["color"],
+            "returnColor": ln["returnColor"],
             "mode": mode,
             "segments": ln["segments"],
+            "returnSegments": ln["returnSegments"],
             "stops": ln["stops"],
             "itinerary": itin,
             "distanceKm": round(dist_km, 1),
@@ -1561,12 +1687,12 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
             kb = _tr_norm_stop_key(st["name"])
             if not kb:
                 continue
-            glat, glng = int(round(st["lat"] * 550)), int(round(st["lng"] * 550))
+            glat, glng = int(round(st["lat"] * 2800)), int(round(st["lng"] * 2800))
             bucket = None
             for dlat in (-1, 0, 1):
                 for dlng in (-1, 0, 1):
                     probe = stop_buckets.get((kb, glat + dlat, glng + dlng))
-                    if probe:
+                    if probe and _haversine_km(st["lat"], st["lng"], probe["lat"], probe["lng"]) <= 0.042:
                         bucket = probe
                         break
                 if bucket:
@@ -1584,11 +1710,11 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
     for b in stop_buckets.values():
         b["lines"].sort(key=lambda x: [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", str(x["id"]))])
         stops.append({"name": b["name"], "lat": b["lat"], "lng": b["lng"], "mode": mode, "lines": b["lines"]})
-        existing_keys.add((_tr_norm_stop_key(b["name"]), int(round(b["lat"] * 500)), int(round(b["lng"] * 500))))
+        existing_keys.add((_tr_norm_stop_key(b["name"]), int(round(b["lat"] * 2800)), int(round(b["lng"] * 2800))))
 
     if mode == "bus":
         for st in standalone_stops:
-            k = (_tr_norm_stop_key(st["name"]), int(round(st["lat"] * 500)), int(round(st["lng"] * 500)))
+            k = (_tr_norm_stop_key(st["name"]), int(round(st["lat"] * 2800)), int(round(st["lng"] * 2800)))
             if k[0] and k not in existing_keys:
                 existing_keys.add(k)
                 stops.append({"name": st["name"], "lat": st["lat"], "lng": st["lng"], "mode": "bus", "lines": []})

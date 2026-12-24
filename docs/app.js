@@ -1910,20 +1910,7 @@
         'line-offset': offsetExpr
       }
     });
-    // Dedicated Focus Layers rendered cleanly on top of all other transit lines
-    addLayerSafe({
-      id: 'flateu-transit-focus-glow',
-      type: 'line',
-      source: 'flateu-transit-lines',
-      filter: ['==', ['get', 'isSelected'], true],
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: {
-        'line-color': ['get', 'color'],
-        'line-width': ['+', ['get', 'weight'], 10],
-        'line-blur': 6,
-        'line-opacity': 0.35
-      }
-    });
+    // Dedicated Focus Layers (crisp, NO glow!) rendered cleanly on top of dimmed lines
     addLayerSafe({
       id: 'flateu-transit-focus-casing',
       type: 'line',
@@ -1931,9 +1918,9 @@
       filter: ['==', ['get', 'isSelected'], true],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': isDark ? '#FFFFFF' : '#111116',
-        'line-width': ['+', ['get', 'weight'], 3.2],
-        'line-opacity': 0.9
+        'line-color': isDark ? '#08080D' : '#FFFFFF',
+        'line-width': ['+', ['get', 'weight'], 2.4],
+        'line-opacity': 0.88
       }
     });
     addLayerSafe({
@@ -1959,6 +1946,19 @@
         'line-width': ['get', 'weight'],
         'line-opacity': 1,
         'line-dasharray': [3.0, 1.6]
+      }
+    });
+    // Wide invisible hit layer for effortless click/hover line selection on the map
+    addLayerSafe({
+      id: 'flateu-transit-hit',
+      type: 'line',
+      source: 'flateu-transit-lines',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#000000',
+        'line-width': 14,
+        'line-opacity': 0,
+        'line-offset': offsetExpr
       }
     });
     addLayerSafe({
@@ -2026,6 +2026,7 @@
     });
 
     applyTransitStopsVisibility();
+    renderActiveLineFocusChip();
 
     if (window.FLATEU_VEHICLES_3D) {
       window.FLATEU_VEHICLES_3D.attach(map);
@@ -2043,47 +2044,90 @@
     }
   }
 
+  function clearTransitFocus() {
+    state.selectedTransitLines.clear();
+    state.activeTransitLineKey = null;
+    state.itineraryLineKey = null;
+    if ($('transitLinesPopover')) $('transitLinesPopover').classList.add('hidden');
+    if (mapActivePopup) mapActivePopup.remove();
+    renderActiveLineFocusChip();
+    renderTransitControls();
+    renderTransitOnMap();
+  }
+
+  function renderActiveLineFocusChip() {
+    const chip = $('activeLineFocusChip');
+    if (!chip) return;
+    const focusKey = state.activeTransitLineKey || (state.selectedTransitLines.size === 1 ? Array.from(state.selectedTransitLines)[0] : null);
+    if (!focusKey) {
+      chip.classList.add('hidden');
+      chip.innerHTML = '';
+      return;
+    }
+    const [fMode, ...fRest] = focusKey.split(':');
+    const fId = fRest.join(':');
+    const data = transitDataByMode[fMode];
+    const ln = data && Array.isArray(data.lines) ? data.lines.find((l) => l.id === fId) : null;
+    const color = (ln && ln.color) || '#5E62F0';
+    const label = ln ? `${ln.id}` : fId;
+    let sub = '';
+    if (ln && ln.name && ln.name !== ln.id) {
+      const parts = String(ln.name).split(/[:–—-]/).map((s) => s.trim()).filter(Boolean);
+      const best = parts.find((p) => p.toUpperCase() !== String(ln.id).toUpperCase() && !/^l[íi]nea\s+\S+$/i.test(p));
+      if (best) sub = ` · ${best.slice(0, 22)}`;
+    }
+    chip.innerHTML = `<span class="alf-dot" style="background:${escapeHtml(color)};"></span><span class="alf-label">${escapeHtml(label)}${escapeHtml(sub)}</span><span class="alf-close" aria-hidden="true">✕</span>`;
+    chip.classList.remove('hidden');
+  }
+
   function computeCorridorFeatures(items, hasLineFilter) {
+    const emitLineSegs = (it, targetArr, color, isReturn, offsetVal) => {
+      const segs = isReturn ? (it.returnSegments || []) : (it.segments || []);
+      if (!segs.length) return;
+      const baseProps = {
+        mode: it.mode,
+        id: it.id,
+        name: it.name,
+        color,
+        weight: it.weight,
+        opacity: it.opacity,
+        isDashed: it.isDashed,
+        dimmed: it.dimmed,
+        isSelected: it.isSelected,
+        isReturn,
+        labelMinZoom: it.labelMinZoom,
+        offsetPx: offsetVal
+      };
+      segs.forEach((pts) => {
+        if (!pts || pts.length < 2) return;
+        targetArr.push({
+          type: 'Feature',
+          geometry: { type: 'LineString', coordinates: pts.map((p) => [p[1], p[0]]) },
+          properties: baseProps
+        });
+      });
+    };
+
     // Fast path when focusing a line: skip edge-splitting so click-to-focus is instant
     if (hasLineFilter) {
       const normalFeatures = [];
       const selectedFeatures = [];
       items.forEach((it) => {
         const targetArr = it.isSelected ? selectedFeatures : normalFeatures;
-        const baseProps = {
-          mode: it.mode,
-          id: it.id,
-          name: it.name,
-          color: it.color,
-          weight: it.weight,
-          opacity: it.opacity,
-          isDashed: it.isDashed,
-          dimmed: it.dimmed,
-          isSelected: it.isSelected,
-          labelMinZoom: it.labelMinZoom,
-          offsetPx: 0
-        };
-        (it.segments || []).forEach((pts) => {
-          if (!pts || pts.length < 2) return;
-          targetArr.push({
-            type: 'Feature',
-            geometry: { type: 'LineString', coordinates: pts.map((p) => [p[1], p[0]]) },
-            properties: baseProps
-          });
-        });
+        emitLineSegs(it, targetArr, it.color, false, 0);
+        emitLineSegs(it, targetArr, it.returnColor || it.color, true, 0);
       });
       return normalFeatures.concat(selectedFeatures);
     }
 
-    const GRID = 4500; // ~22m grid so only exact shared streets fan out side-by-side
+    const GRID = 4000; // ~25m grid for shared road corridors
     const gridKey = (pt) => `${Math.round(pt[0] * GRID)},${Math.round(pt[1] * GRID)}`;
     const edgeKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
-    // Build undirected corridor -> Set(lineKey)
+    // Build undirected corridor -> Set(ribbonKey) counting Ida & divergent Vuelta separately
     const corridorSets = new Map();
-    items.forEach((it) => {
-      if (it.dimmed) return;
-      (it.segments || []).forEach((pts) => {
+    const addToCorridors = (segs, rKey) => {
+      (segs || []).forEach((pts) => {
         if (!pts || pts.length < 2) return;
         for (let i = 1; i < pts.length; i++) {
           const cA = gridKey(pts[i - 1]);
@@ -2092,12 +2136,16 @@
           const ck = edgeKey(cA, cB);
           let set = corridorSets.get(ck);
           if (!set) { set = new Set(); corridorSets.set(ck, set); }
-          set.add(it.key);
+          set.add(rKey);
         }
       });
+    };
+    items.forEach((it) => {
+      if (it.dimmed) return;
+      addToCorridors(it.segments, `${it.key}|0`);
+      addToCorridors(it.returnSegments, `${it.key}|1`);
     });
 
-    // Freeze sorted lineKey arrays per corridor
     const corridorLists = new Map();
     corridorSets.forEach((set, ck) => {
       if (set.size >= 2) {
@@ -2107,23 +2155,25 @@
 
     const normalFeatures = [];
     const selectedFeatures = [];
+    const sortedItems = items.slice().sort((a, b) => a.key.localeCompare(b.key));
 
-    items.forEach((it) => {
+    const emitSplit = (it, segs, color, isReturn, rKey) => {
       const targetArr = it.isSelected ? selectedFeatures : normalFeatures;
       const baseProps = {
         mode: it.mode,
         id: it.id,
         name: it.name,
-        color: it.color,
+        color,
         weight: it.weight,
         opacity: it.opacity,
         isDashed: it.isDashed,
         dimmed: it.dimmed,
         isSelected: it.isSelected,
+        isReturn,
         labelMinZoom: it.labelMinZoom
       };
 
-      (it.segments || []).forEach((pts) => {
+      (segs || []).forEach((pts) => {
         if (!pts || pts.length < 2) return;
         if (it.isSelected) {
           targetArr.push({
@@ -2134,54 +2184,68 @@
           return;
         }
 
-        let runOffset = null;
-        let runCoords = null;
-
-        const flushRun = () => {
-          if (runCoords && runCoords.length >= 2) {
-            targetArr.push({
-              type: 'Feature',
-              geometry: { type: 'LineString', coordinates: runCoords },
-              properties: Object.assign({ offsetPx: runOffset || 0 }, baseProps)
-            });
-          }
-        };
-
+        // Compute raw per-edge offsets using a STABLE geometric axis sign (never flips on diagonals!)
+        const rawOffs = [];
         for (let i = 1; i < pts.length; i++) {
           const p0 = pts[i - 1];
           const p1 = pts[i];
           const cA = gridKey(p0);
           const cB = gridKey(p1);
           let off = 0;
-          if (cA === cB) {
-            off = runOffset !== null ? runOffset : 0;
-          } else {
+          if (cA !== cB) {
             const list = corridorLists.get(edgeKey(cA, cB));
             if (list && list.length >= 2) {
-              const idx = list.indexOf(it.key);
+              const idx = list.indexOf(rKey);
               if (idx >= 0) {
                 const n = list.length;
                 const slot = idx - (n - 1) * 0.5;
-                const stepPx = n <= 3 ? 3.2 : n <= 5 ? 2.6 : 2.1;
-                const dirSign = cA < cB ? 1 : -1;
+                const stepPx = Math.min(2.8, 11.5 / Math.max(2, n));
+                const dLng = p1[1] - p0[1];
+                const dLat = p1[0] - p0[0];
+                const dirSign = Math.abs(dLng) >= Math.abs(dLat) ? (dLng >= 0 ? 1 : -1) : (dLat >= 0 ? 1 : -1);
                 off = Math.round(slot * stepPx * dirSign * 100) / 100;
               }
             }
+          } else if (rawOffs.length > 0) {
+            off = rawOffs[rawOffs.length - 1];
           }
+          rawOffs.push(off);
+        }
 
-          if (runOffset === null) {
-            runOffset = off;
-            runCoords = [[p0[1], p0[0]], [p1[1], p1[0]]];
-          } else if (off === runOffset) {
-            runCoords.push([p1[1], p1[0]]);
+        // Smooth out single-edge blips so ribbons never flicker/stripe
+        for (let i = 1; i < rawOffs.length - 1; i++) {
+          if (rawOffs[i] !== rawOffs[i - 1] && rawOffs[i - 1] === rawOffs[i + 1]) {
+            rawOffs[i] = rawOffs[i - 1];
+          }
+        }
+
+        let runOffset = rawOffs[0] || 0;
+        let runCoords = [[pts[0][1], pts[0][0]], [pts[1][1], pts[1][0]]];
+        const flushRun = () => {
+          if (runCoords.length >= 2) {
+            targetArr.push({
+              type: 'Feature',
+              geometry: { type: 'LineString', coordinates: runCoords },
+              properties: Object.assign({ offsetPx: runOffset }, baseProps)
+            });
+          }
+        };
+        for (let i = 1; i < rawOffs.length; i++) {
+          if (rawOffs[i] === runOffset) {
+            runCoords.push([pts[i + 1][1], pts[i + 1][0]]);
           } else {
             flushRun();
-            runOffset = off;
-            runCoords = [[p0[1], p0[0]], [p1[1], p1[0]]];
+            runOffset = rawOffs[i];
+            runCoords = [[pts[i][1], pts[i][0]], [pts[i + 1][1], pts[i + 1][0]]];
           }
         }
         flushRun();
       });
+    };
+
+    sortedItems.forEach((it) => {
+      emitSplit(it, it.segments, it.color, false, `${it.key}|0`);
+      emitSplit(it, it.returnSegments, it.returnColor || it.color, true, `${it.key}|1`);
     });
 
     return normalFeatures.concat(selectedFeatures);
@@ -2212,11 +2276,13 @@
         const key = `${mode}:${ln.id}`;
         const isSelected = hasLineFilter && isTransitLineSelected(key);
         const dimmed = hasLineFilter && !isSelected;
-        const baseWeight = mode === 'metro' ? 3.8 : mode === 'rail' ? 3.2 : mode === 'tram' ? 2.9 : 2.6;
-        const weight = isSelected ? baseWeight + 2.2 : (dimmed ? Math.max(1.6, baseWeight * 0.72) : baseWeight);
-        const opacity = dimmed ? 0.32 : (isSelected ? 1 : (mode === 'bus' ? 0.88 : 0.94));
+        const baseWeight = mode === 'metro' ? 3.8 : mode === 'rail' ? 3.2 : mode === 'tram' ? 2.9 : 2.7;
+        const weight = isSelected ? baseWeight + 1.0 : (dimmed ? Math.max(1.6, baseWeight * 0.72) : baseWeight);
+        const opacity = dimmed ? 0.18 : (isSelected ? 1 : (mode === 'bus' ? 0.90 : 0.95));
         const isDashed = mode === 'rail' || mode === 'tram';
         const labelMinZoom = isSelected ? 9.5 : (mode === 'metro' || mode === 'rail' ? 11.4 : mode === 'tram' ? 12.2 : 12.8);
+        const hasSegs = (Array.isArray(ln.segments) && ln.segments.length) || (Array.isArray(ln.returnSegments) && ln.returnSegments.length);
+        const retColor = ln.returnColor || ((window.FLATEU_TRANSIT && window.FLATEU_TRANSIT.darkenHex) ? window.FLATEU_TRANSIT.darkenHex(ln.color || '#5E62F0', 0.34) : (ln.color || '#334155'));
 
         if (!dimmed && Array.isArray(ln.segments) && ln.segments.length) {
           vehicleLines.push({
@@ -2230,20 +2296,22 @@
           });
         }
 
-        if (Array.isArray(ln.segments) && ln.segments.length) {
+        if (hasSegs) {
           lineItems.push({
             key,
             mode,
             id: ln.id,
             name: ln.name || ln.id,
             color: ln.color || '#5E62F0',
+            returnColor: retColor,
             weight,
             opacity,
             isDashed,
             dimmed,
             isSelected,
             labelMinZoom,
-            segments: ln.segments
+            segments: ln.segments || [],
+            returnSegments: ln.returnSegments || []
           });
         }
       });
@@ -2312,6 +2380,7 @@
     stopSrc.setData({ type: 'FeatureCollection', features: stopFeatures });
     walkSrc.setData({ type: 'FeatureCollection', features: walkFeatures });
     applyTransitStopsVisibility();
+    renderActiveLineFocusChip();
 
     if (window.FLATEU_VEHICLES_3D) {
       window.FLATEU_VEHICLES_3D.syncRoutes(vehicleLines, { reducedMotion: state.reducedMotion });
@@ -2601,21 +2670,37 @@
         mapActivePopup.setLngLat(coords).setHTML(popupHtml).addTo(map);
       });
 
-      const lineLayers = [
+      window.__fpPickLine = (encodedKey) => {
+        let key = '';
+        try { key = decodeURIComponent(encodedKey || ''); } catch { key = String(encodedKey || ''); }
+        if (mapActivePopup) mapActivePopup.remove();
+        if (!key) return;
+        if (state.selectedTransitLines.size === 1 && state.selectedTransitLines.has(key)) {
+          clearTransitFocus();
+        } else {
+          openLineItinerary(key, true);
+        }
+      };
+
+      const lineHitLayers = [
+        'flateu-transit-hit',
+        'flateu-transit-line-labels',
         'flateu-transit-solid',
         'flateu-transit-rail',
         'flateu-transit-tram',
         'flateu-transit-focus-solid',
         'flateu-transit-focus-dashed'
       ];
-      lineLayers.forEach((layerId) => {
+      lineHitLayers.forEach((layerId) => {
         map.on('mousemove', layerId, (e) => {
           if (hoveringStop || !e.features || !e.features.length) return;
           const props = e.features[0].properties || {};
           map.getCanvas().style.cursor = 'pointer';
+          const isRet = props.isReturn === true || props.isReturn === 'true';
           const isDimmed = props.dimmed === true || props.dimmed === 'true';
-          const hintTxt = isDimmed ? 'Click para enfocar esta línea' : 'Click para enfocar y ver itinerario';
-          const html = `<div class="st-tip-name">${escapeHtml(formatModeLabel(props.mode || 'metro'))} ${escapeHtml(props.id || '')}</div><div style="font-size:0.69rem;color:var(--text-secondary);">${escapeHtml(props.name || '')}</div><div style="font-size:0.65rem;color:var(--brand-indigo-light);margin-top:2px;">${hintTxt}</div>`;
+          const hintTxt = isDimmed ? 'Click para enfocar esta línea' : (props.isSelected === true || props.isSelected === 'true') ? 'Click para mostrar todas' : 'Click para enfocar y ver itinerario';
+          const retTag = isRet ? ' · Vuelta' : '';
+          const html = `<div class="st-tip-name">${escapeHtml(formatModeLabel(props.mode || 'metro'))} ${escapeHtml(props.id || '')}${retTag}</div><div style="font-size:0.69rem;color:var(--text-secondary);">${escapeHtml(props.name || '')}</div><div style="font-size:0.65rem;color:var(--brand-indigo-light);margin-top:2px;">${hintTxt}</div>`;
           mapHoverPopup.setLngLat(e.lngLat).setHTML(html).addTo(map);
         });
         map.on('mouseleave', layerId, () => {
@@ -2624,26 +2709,44 @@
             mapHoverPopup.remove();
           }
         });
-        map.on('click', layerId, (e) => {
-          if (hoveringStop || !e.features || !e.features.length) return;
-          const props = e.features[0].properties || {};
-          const key = `${props.mode || 'metro'}:${props.id || ''}`;
-          openLineItinerary(key, true);
-        });
       });
 
       map.on('click', (e) => {
-        if (!hasTransitLineFilter()) return;
-        const interactiveLayers = ['flateu-stops-circle', ...lineLayers].filter((id) => map.getLayer(id));
-        if (!interactiveLayers.length) return;
-        const hits = map.queryRenderedFeatures(e.point, { layers: interactiveLayers });
-        if (hits && hits.length > 0) return;
-        state.selectedTransitLines.clear();
-        state.activeTransitLineKey = null;
-        state.itineraryLineKey = null;
-        if ($('transitLinesPopover')) $('transitLinesPopover').classList.add('hidden');
-        renderTransitControls();
-        renderTransitOnMap();
+        const stopLayers = map.getLayer('flateu-stops-circle') ? ['flateu-stops-circle'] : [];
+        if (stopLayers.length && map.queryRenderedFeatures(e.point, { layers: stopLayers }).length > 0) return;
+
+        const qLayers = lineHitLayers.filter((id) => map.getLayer(id));
+        const box = [[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]];
+        const hits = qLayers.length ? map.queryRenderedFeatures(box, { layers: qLayers }) : [];
+        if (!hits.length) {
+          if (hasTransitLineFilter()) clearTransitFocus();
+          return;
+        }
+        const seen = new Map();
+        hits.forEach((f) => {
+          const p = f.properties || {};
+          if (!p.id) return;
+          const k = `${p.mode || 'metro'}:${p.id}`;
+          if (!seen.has(k)) {
+            seen.set(k, { key: k, id: p.id, mode: p.mode || 'metro', color: p.color || '#5E62F0', name: p.name || p.id });
+          }
+        });
+        const unique = Array.from(seen.values());
+        if (unique.length === 1) {
+          const k = unique[0].key;
+          if (state.selectedTransitLines.size === 1 && state.selectedTransitLines.has(k)) {
+            clearTransitFocus();
+          } else {
+            openLineItinerary(k, true);
+          }
+        } else if (unique.length >= 2 && mapActivePopup) {
+          const chipsHtml = unique.slice(0, 12).map((ln) => {
+            const ink = isLightColor(ln.color) ? 'dark-ink' : '';
+            return `<button type="button" class="transit-line-chip ${ink}" style="background:${escapeHtml(ln.color)};" onclick="window.__fpPickLine('${encodeURIComponent(ln.key)}')" title="${escapeHtml(ln.name)}">${escapeHtml(ln.id)}</button>`;
+          }).join('');
+          mapHoverPopup.remove();
+          mapActivePopup.setLngLat(e.lngLat).setHTML(`<div class="line-picker-pop"><div class="line-picker-title">Elige una línea</div><div class="line-picker-grid">${chipsHtml}</div></div>`).addTo(map);
+        }
       });
 
       const onMapViewportChange = () => {
@@ -3858,6 +3961,17 @@
         renderExplorer({ fromMapMove: true });
       };
     }
+    if ($('activeLineFocusChip')) {
+      $('activeLineFocusChip').onclick = (e) => {
+        e.stopPropagation();
+        clearTransitFocus();
+      };
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && hasTransitLineFilter() && !$('appView').classList.contains('hidden')) {
+        clearTransitFocus();
+      }
+    });
     if ($('map3dToggleBtn')) {
       $('map3dToggleBtn').onclick = (e) => {
         e.stopPropagation();

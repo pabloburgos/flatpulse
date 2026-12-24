@@ -1162,6 +1162,22 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   white-space: nowrap; box-shadow: var(--shadow-float);
 }
 .walk-radius-chip:hover { background: var(--brand-indigo-hover); }
+.active-line-focus-chip {
+  background: var(--bg-elevated); color: var(--text-primary); border: none; border-radius: 999px;
+  padding: 5px 11px 5px 8px; font-size: 0.74rem; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px; max-width: 240px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: var(--shadow-float);
+  transition: transform 140ms var(--ease-snappy), background-color 140ms var(--ease-snappy);
+}
+.active-line-focus-chip:hover { transform: translateY(-1px); background: var(--bg-card-hover); }
+.active-line-focus-chip .alf-dot {
+  width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+}
+.active-line-focus-chip .alf-label { overflow: hidden; text-overflow: ellipsis; }
+.active-line-focus-chip .alf-close { opacity: 0.7; font-size: 0.85rem; flex-shrink: 0; margin-left: 2px; }
+.line-picker-pop { display: flex; flex-direction: column; gap: 6px; min-width: 190px; }
+.line-picker-title { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); padding-right: 16px; }
+.line-picker-grid { display: flex; flex-wrap: wrap; gap: 5px; }
 
 /* Borderless Station Tooltip & Popup (MapLibre GL) */
 .maplibregl-popup { z-index: 810; }

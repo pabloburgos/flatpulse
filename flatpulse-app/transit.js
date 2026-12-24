@@ -16,7 +16,7 @@
     'https://lz4.overpass-api.de/api/interpreter'
   ];
 
-  const IDB_NAME = 'flateu_transit_idb_v3';
+  const IDB_NAME = 'flateu_transit_idb_v4';
   const IDB_STORE = 'layers';
   const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
   const memCache = new Map();
@@ -34,10 +34,10 @@
     rail:  ['#008B47', '#004A99', '#E30613', '#F5A800', '#8E3A8D', '#52A9DF', '#8CC63F', '#EA580C'],
     tram:  ['#F59E0B', '#14B8A6', '#8B5CF6', '#EC4899', '#06B6D4', '#84CC16'],
     bus:   [
-      '#0EA5E9', '#F97316', '#10B981', '#EC4899', '#8B5CF6',
-      '#EF4444', '#EAB308', '#14B8A6', '#6366F1', '#84CC16',
-      '#F43F5E', '#06B6D4', '#D946EF', '#F59E0B', '#22C55E',
-      '#3B82F6', '#A855F7', '#FB7185', '#2DD4BF', '#FB923C'
+      '#E11D48', '#2563EB', '#16A34A', '#F59E0B', '#9333EA', '#06B6D4',
+      '#EA580C', '#84CC16', '#DB2777', '#0EA5E9', '#DC2626', '#10B981',
+      '#4F46E5', '#EAB308', '#C026D3', '#0D9488', '#F97316', '#65A30D',
+      '#7C3AED', '#0284C7', '#BE123C', '#14B8A6', '#A855F7', '#FB7185'
     ]
   };
 
@@ -205,25 +205,70 @@
       'L5': '#0072CE', 'L6': '#7C6992', 'L7': '#A0522D', 'L8': '#E47BB2',
       'L9N': '#F77F00', 'L9S': '#F77F00', 'L10N': '#00A3E0', 'L10S': '#00A3E0', 'L11': '#84BD00'
     },
+    burgos: {
+      'L1': '#E11D48', 'L01': '#E11D48', '1': '#E11D48',
+      'L2': '#F59E0B', 'L02': '#F59E0B', '2': '#F59E0B',
+      'L3': '#84CC16', 'L03': '#84CC16', '3': '#84CC16',
+      'L4': '#64748B', 'L04': '#64748B', '4': '#64748B',
+      'L5': '#C084FC', 'L05': '#C084FC', '5': '#C084FC',
+      'L6': '#86198F', 'L06': '#86198F', '6': '#86198F',
+      'L7': '#7C3AED', 'L07': '#7C3AED', '7': '#7C3AED',
+      'L8': '#0D9488', 'L08': '#0D9488', '8': '#0D9488',
+      'L9': '#38BDF8', 'L09': '#38BDF8', '9': '#38BDF8',
+      'L10': '#4F46E5', '10': '#4F46E5',
+      'L11': '#FB7185', '11': '#FB7185',
+      'L12': '#2563EB', '12': '#2563EB',
+      'L13': '#0284C7', '13': '#0284C7',
+      'L14': '#0E7490', '14': '#0E7490',
+      'L15': '#1D4ED8', '15': '#1D4ED8',
+      'L16': '#B45309', '16': '#B45309',
+      'L17': '#4ADE80', '17': '#4ADE80',
+      'L18': '#DB2777', '18': '#DB2777',
+      'L19': '#14B8A6', '19': '#14B8A6',
+      'L20': '#A3E635', '20': '#A3E635',
+      'L21': '#16A34A', '21': '#16A34A',
+      'L22': '#EA580C', '22': '#EA580C', 'L22 C1': '#EA580C', 'L22 C2': '#EA580C',
+      'L23': '#06B6D4', '23': '#06B6D4'
+    },
     warsaw: { 'M1': '#0066B3', 'M2': '#E30613', 'S1': '#E30613', 'S2': '#009640', 'S3': '#FFD000', 'S4': '#9333EA' }
   };
 
+  function darkenHex(hex, amount = 0.34) {
+    const raw = String(hex || '').trim();
+    const m = raw.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (!m) return raw || '#334155';
+    let h = m[1];
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    const f = Math.max(0, Math.min(1, 1 - amount));
+    const r = Math.round(parseInt(h.slice(0, 2), 16) * f);
+    const g = Math.round(parseInt(h.slice(2, 4), 16) * f);
+    const b = Math.round(parseInt(h.slice(4, 6), 16) * f);
+    return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+
   function hashColor(str, mode) {
     const pal = MODE_PALETTES[mode] || MODE_PALETTES.metro;
-    let h = 0;
-    const s = String(str || 'X');
-    for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
-    return pal[Math.abs(h) % pal.length];
+    let h = 2166136261 >>> 0;
+    const s = String(str || 'X').toUpperCase();
+    for (let i = 0; i < s.length; i++) {
+      h = Math.imul(h ^ s.charCodeAt(i), 2654435761) >>> 0;
+    }
+    h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+    return pal[h % pal.length];
   }
 
   function normalizeColor(raw, cityId, ref, mode) {
+    const cityMap = OFFICIAL_LINE_COLORS[cityId];
+    if (cityMap && ref) {
+      if (cityMap[ref]) return cityMap[ref];
+      const up = String(ref).toUpperCase().trim();
+      if (cityMap[up]) return cityMap[up];
+    }
     const c = String(raw || '').trim();
     if (mode !== 'bus' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) return c;
     if (mode === 'bus' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) {
       if (!/^#(000|000000|fff|ffffff|808080|333|333333|666|666666)$/i.test(c)) return c;
     }
-    const cityMap = OFFICIAL_LINE_COLORS[cityId];
-    if (cityMap && ref && cityMap[ref]) return cityMap[ref];
     return hashColor(ref, mode);
   }
 
@@ -281,14 +326,16 @@
       const cleanName = String(name).trim();
       const keyBase = normStopKey(cleanName);
       if (!keyBase) return;
-      // Bucket by normalized name + coarse spatial grid (~180m) so interchanges merge cleanly
-      const gLat = Math.round(lat * 550);
-      const gLng = Math.round(lng * 550);
+      // Tighten merge radius (~35m) so distinct street stops (e.g. BCN Urquinaona L1 vs L4) stay on their own line
+      const gLat = Math.round(lat * 2800);
+      const gLng = Math.round(lng * 2800);
       let bucket = null;
       for (let dLat = -1; dLat <= 1 && !bucket; dLat++) {
         for (let dLng = -1; dLng <= 1 && !bucket; dLng++) {
           const probe = stopBuckets.get(`${keyBase}:${gLat + dLat}:${gLng + dLng}`);
-          if (probe) bucket = probe;
+          if (probe && haversineKm(lat, lng, probe.lat, probe.lng) <= 0.042) {
+            bucket = probe;
+          }
         }
       }
       if (!bucket) {
@@ -314,8 +361,10 @@
         id: ln.id,
         name: ln.name || ln.id,
         color: ln.color,
+        returnColor: ln.returnColor || darkenHex(ln.color, 0.34),
         mode,
         segments: ln.segments || [],
+        returnSegments: ln.returnSegments || [],
         stops: ln.stops || [],
         itinerary: itin,
         distanceKm: distKm
@@ -1085,7 +1134,7 @@
       return `[out:json][timeout:25];
 (relation["route"="subway"](${b});)->.rels;
 .rels out geom;
-(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");node(r.rels:"platform_entry_only");node(r.rels:"platform_exit_only");way(r.rels:"platform"););
+(node(r.rels);way(r.rels:"platform");node["station"="subway"](${b});node["railway"="station"]["subway"="yes"](${b}););
 out center tags;`;
     }
     if (mode === 'rail') {
@@ -1096,7 +1145,7 @@ out center tags;`;
   relation["route"="light_rail"]["network"~"Cercan|RER|S-Bahn|Overground|DLR|FGC|Euskotren|Suburbano"](${b});
 )->.rels;
 .rels out geom 120;
-(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");way(r.rels:"platform"););
+(node(r.rels);way(r.rels:"platform");node["railway"~"^(station|halt)$"](${b}););
 out center tags;`;
     }
     if (mode === 'tram') {
@@ -1105,13 +1154,13 @@ out center tags;`;
   relation["route"~"^(tram|light_rail)$"](${b});
 )->.rels;
 .rels out geom 120;
-(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");way(r.rels:"platform"););
+(node(r.rels);way(r.rels:"platform");node["railway"="tram_stop"](${b}););
 out center tags;`;
     }
     return `[out:json][timeout:25];
 (relation["route"~"^(bus|trolleybus)$"]["tourism"!~"."]["service"!="long_distance"](${b});)->.rels;
 .rels out geom 160;
-(node(r.rels:"stop");node(r.rels:"stop_entry_only");node(r.rels:"stop_exit_only");node(r.rels:"platform");way(r.rels:"platform");node["highway"="bus_stop"](${b});node["public_transport"~"^(platform|stop_position)$"]["bus"="yes"](${b}););
+(node(r.rels);way(r.rels:"platform");node["highway"="bus_stop"](${b});node["public_transport"~"^(platform|stop_position)$"]["bus"="yes"](${b}););
 out center tags;`;
   }
 
@@ -1122,15 +1171,27 @@ out center tags;`;
     const els = Array.isArray(json && json.elements) ? json.elements : [];
     const nodeIndex = new Map();
     const wayCenterIndex = new Map();
+    const standaloneStations = [];
     const standaloneBusStops = [];
 
     els.forEach((el) => {
       const tags = el.tags || {};
       const name = tags.name || tags['name:es'] || tags['name:en'] || tags.official_name || '';
       if (el.type === 'node' && isFinite(el.lat) && isFinite(el.lon)) {
-        nodeIndex.set(el.id, { lat: el.lat, lng: el.lon, name });
-        if (mode === 'bus' && name && (tags.highway === 'bus_stop' || tags.public_transport === 'platform' || tags.public_transport === 'stop_position')) {
-          if (haversineKm(city.lat, city.lng, el.lat, el.lon) <= maxR) {
+        const isStopTag = Boolean(
+          tags.public_transport || tags.railway === 'station' || tags.railway === 'halt' ||
+          tags.railway === 'subway_entrance' || tags.railway === 'tram_stop' || tags.railway === 'stop' ||
+          tags.station === 'subway' || tags.highway === 'bus_stop' || tags.subway === 'yes'
+        );
+        nodeIndex.set(el.id, { lat: el.lat, lng: el.lon, name, isStopTag, tags });
+        if (name && haversineKm(city.lat, city.lng, el.lat, el.lon) <= maxR) {
+          if (mode === 'metro' && (tags.station === 'subway' || (tags.railway === 'station' && tags.subway === 'yes'))) {
+            standaloneStations.push({ name: String(name).trim(), lat: el.lat, lng: el.lon });
+          } else if (mode === 'rail' && (tags.railway === 'station' || tags.railway === 'halt')) {
+            standaloneStations.push({ name: String(name).trim(), lat: el.lat, lng: el.lon });
+          } else if (mode === 'tram' && tags.railway === 'tram_stop') {
+            standaloneStations.push({ name: String(name).trim(), lat: el.lat, lng: el.lon });
+          } else if (mode === 'bus' && (tags.highway === 'bus_stop' || tags.public_transport === 'platform' || tags.public_transport === 'stop_position')) {
             standaloneBusStops.push({ name: String(name).trim(), lat: el.lat, lng: el.lon });
           }
         }
@@ -1139,16 +1200,16 @@ out center tags;`;
       }
     });
 
-    const linesMap = new Map();
+    const relsByLine = new Map();
     const LONG_DIST_RE = /^(ICE|TGV|AVE|AVLO|IRYO|OUIGO|EUROSTAR|THALYS|NIGHTJET|NJ|EC|IC|EN|FRECCIAROSSA|ITALO|MD|LD|ALVIA|EUROMED|INTERCITY|TALGO)\b/i;
-    const BUS_COACH_RE = /\b(flixbus|blablacar|blablabus|eurolines|alsa|avanza|socibus|damas|monbus|national\s+express|megabus|ouibus|sindbad|regiojet|student\s+agency|ecolines|lux\s+express|marinobus|itabus|long[\s_-]?distance|intercity|coach)\b/i;
+    const BUS_COACH_RE = /\b(flixbus|blablacar|blablabus|eurolines|alsa|avanza|socibus|damas|monbus|national\s+express|megabus|ouibus|sindbad|regiojet|student\s+agency|ecolines|lux\s+express|marinobus|itabus|long[\s_-]?distance|intercity|coach|vac[\s-]?\d+)\b/i;
 
     els.forEach((el) => {
       if (el.type !== 'relation' || !Array.isArray(el.members)) return;
       const tags = el.tags || {};
       if (mode === 'bus') {
         if (tags.tourism || tags.service === 'long_distance' || tags.coach === 'yes') return;
-        const coachMeta = `${tags.name || ''} ${tags.operator || ''} ${tags.network || ''} ${tags.brand || ''}`;
+        const coachMeta = `${tags.ref || ''} ${tags.name || ''} ${tags.operator || ''} ${tags.network || ''} ${tags.brand || ''}`;
         if (BUS_COACH_RE.test(coachMeta)) return;
       }
       const ref = formatLineRef(tags, mode);
@@ -1157,87 +1218,172 @@ out center tags;`;
         if (profile.railRefRegex && !profile.railRefRegex.test(ref)) return;
         if (cityId === 'madrid' && tags.network && !/cercan/i.test(tags.network)) return;
       }
-
       const key = `${mode}:${ref.toUpperCase()}`;
-      let entry = linesMap.get(key);
-      if (!entry) {
-        entry = {
-          id: ref,
-          name: tags.name || ref,
-          color: normalizeColor(tags.colour || tags.color, cityId, ref, mode),
-          segments: [],
-          stops: [],
-          itinerary: [],
-          _segHashes: new Set(),
-          _stopKeys: new Set()
-        };
-        linesMap.set(key, entry);
+      if (!relsByLine.has(key)) relsByLine.set(key, { ref, tags, rels: [] });
+      relsByLine.get(key).rels.push(el);
+    });
+
+    const IDA_GRID = 2600; // ~38m spatial grid for Ida vs Vuelta overlap dedup
+    const isNearIda = (pt, idaCells) => {
+      const gx = Math.round(pt[0] * IDA_GRID);
+      const gy = Math.round(pt[1] * IDA_GRID);
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          if (idaCells.has(`${gx + dx}:${gy + dy}`)) return true;
+        }
       }
+      return false;
+    };
 
-      const relItin = [];
-      const relItinSeen = new Set();
+    const validLines = [];
+    relsByLine.forEach(({ ref, tags, rels }) => {
+      const baseColor = normalizeColor(tags.colour || tags.color, cityId, ref, mode);
+      const entry = {
+        id: ref,
+        name: tags.name || ref,
+        color: baseColor,
+        returnColor: darkenHex(baseColor, 0.34),
+        segments: [],
+        returnSegments: [],
+        stops: [],
+        itinerary: [],
+        _stopKeys: new Set()
+      };
+      const idaCells = new Set();
+      const idaSegHashes = new Set();
+      const retSegHashes = new Set();
 
-      el.members.forEach((m) => {
-        if (m.type === 'way' && Array.isArray(m.geometry) && m.geometry.length >= 2) {
-          if (m.role && /platform/i.test(m.role)) {
-            const wi = wayCenterIndex.get(m.ref);
-            if (wi && wi.name && haversineKm(city.lat, city.lng, wi.lat, wi.lng) <= maxR) {
-              const stObj = { name: String(wi.name).trim(), lat: roundCoord(wi.lat), lng: roundCoord(wi.lng) };
-              const sk = normStopKey(wi.name);
-              if (sk && !entry._stopKeys.has(sk)) {
-                entry._stopKeys.add(sk);
-                entry.stops.push(stObj);
+      rels.forEach((rel, relIdx) => {
+        const isPrimary = relIdx === 0;
+        const relItin = [];
+        const relItinSeen = new Set();
+
+        rel.members.forEach((m) => {
+          if (m.type === 'way' && Array.isArray(m.geometry) && m.geometry.length >= 2) {
+            if (m.role && /platform/i.test(m.role)) {
+              const wi = wayCenterIndex.get(m.ref);
+              if (wi && wi.name && haversineKm(city.lat, city.lng, wi.lat, wi.lng) <= maxR) {
+                const stObj = { name: String(wi.name).trim(), lat: roundCoord(wi.lat), lng: roundCoord(wi.lng) };
+                const sk = `${normStopKey(wi.name)}:${Math.round(wi.lat * 2800)}:${Math.round(wi.lng * 2800)}`;
+                if (normStopKey(wi.name) && !entry._stopKeys.has(sk)) {
+                  entry._stopKeys.add(sk);
+                  entry.stops.push(stObj);
+                }
+                if (normStopKey(wi.name) && !relItinSeen.has(sk)) {
+                  relItinSeen.add(sk);
+                  relItin.push(stObj);
+                }
               }
-              if (sk && !relItinSeen.has(sk)) {
-                relItinSeen.add(sk);
-                relItin.push(stObj);
-              }
+              return;
             }
-            return;
-          }
-          const rawPts = m.geometry
-            .filter((g) => isFinite(g.lat) && isFinite(g.lon) && haversineKm(city.lat, city.lng, g.lat, g.lon) <= maxR)
-            .map((g) => [roundCoord(g.lat), roundCoord(g.lon)]);
-          const pts = simplifyCoords(rawPts, mode === 'bus' ? 0.00022 : 0.00014);
-          if (pts.length < 2) return;
-          const a = pts[0];
-          const b = pts[pts.length - 1];
-          const mid = pts[Math.floor(pts.length / 2)];
-          const k1 = `${a[0].toFixed(4)},${a[1].toFixed(4)}|${mid[0].toFixed(4)},${mid[1].toFixed(4)}|${b[0].toFixed(4)},${b[1].toFixed(4)}`;
-          const k2 = `${b[0].toFixed(4)},${b[1].toFixed(4)}|${mid[0].toFixed(4)},${mid[1].toFixed(4)}|${a[0].toFixed(4)},${a[1].toFixed(4)}`;
-          if (!entry._segHashes.has(k1) && !entry._segHashes.has(k2)) {
-            entry._segHashes.add(k1);
-            entry.segments.push(pts);
-          }
-        } else if (m.type === 'node' && (!m.role || /stop|platform/i.test(m.role))) {
-          const info = nodeIndex.get(m.ref);
-          if (info && info.name && haversineKm(city.lat, city.lng, info.lat, info.lng) <= maxR) {
+            const rawPts = m.geometry
+              .filter((g) => isFinite(g.lat) && isFinite(g.lon) && haversineKm(city.lat, city.lng, g.lat, g.lon) <= maxR)
+              .map((g) => [roundCoord(g.lat), roundCoord(g.lon)]);
+            const pts = simplifyCoords(rawPts, mode === 'bus' ? 0.00022 : 0.00014);
+            if (pts.length < 2) return;
+            const a = pts[0];
+            const b = pts[pts.length - 1];
+            const mid = pts[Math.floor(pts.length / 2)];
+            const k1 = `${a[0].toFixed(4)},${a[1].toFixed(4)}|${mid[0].toFixed(4)},${mid[1].toFixed(4)}|${b[0].toFixed(4)},${b[1].toFixed(4)}`;
+            const k2 = `${b[0].toFixed(4)},${b[1].toFixed(4)}|${mid[0].toFixed(4)},${mid[1].toFixed(4)}|${a[0].toFixed(4)},${a[1].toFixed(4)}`;
+
+            if (isPrimary) {
+              if (!idaSegHashes.has(k1) && !idaSegHashes.has(k2)) {
+                idaSegHashes.add(k1);
+                entry.segments.push(pts);
+                pts.forEach((p) => idaCells.add(`${Math.round(p[0] * IDA_GRID)}:${Math.round(p[1] * IDA_GRID)}`));
+              }
+            } else {
+              if (idaSegHashes.has(k1) || idaSegHashes.has(k2) || retSegHashes.has(k1) || retSegHashes.has(k2)) return;
+              let nearHits = 0;
+              for (let i = 0; i < pts.length; i++) {
+                if (isNearIda(pts[i], idaCells)) nearHits++;
+              }
+              // Only draw Vuelta segment when it actually diverges onto a different street
+              if (nearHits / pts.length >= 0.70) return;
+              retSegHashes.add(k1);
+              entry.returnSegments.push(pts);
+            }
+          } else if (m.type === 'node') {
+            const info = nodeIndex.get(m.ref);
+            if (!info || !info.name) return;
+            const roleOk = /stop|platform/i.test(m.role || '') || (!m.role && info.isStopTag) || (info.isStopTag);
+            if (!roleOk) return;
+            if (haversineKm(city.lat, city.lng, info.lat, info.lng) > maxR) return;
             const stObj = { name: String(info.name).trim(), lat: roundCoord(info.lat), lng: roundCoord(info.lng) };
-            const sk = normStopKey(info.name);
-            if (sk && !entry._stopKeys.has(sk)) {
+            const sk = `${normStopKey(info.name)}:${Math.round(info.lat * 2800)}:${Math.round(info.lng * 2800)}`;
+            if (normStopKey(info.name) && !entry._stopKeys.has(sk)) {
               entry._stopKeys.add(sk);
               entry.stops.push(stObj);
             }
-            if (sk && !relItinSeen.has(sk)) {
+            if (normStopKey(info.name) && !relItinSeen.has(sk)) {
               relItinSeen.add(sk);
               relItin.push(stObj);
             }
           }
+        });
+
+        if (relItin.length > entry.itinerary.length) {
+          entry.itinerary = relItin;
         }
       });
 
-      if (relItin.length > entry.itinerary.length) {
-        entry.itinerary = relItin;
+      if (entry.segments.length > 0 || entry.returnSegments.length > 0) {
+        validLines.push(entry);
       }
     });
 
-    const validLines = Array.from(linesMap.values()).filter((ln) => ln.segments.length > 0);
+    // Attach any unlinked standalone metro/rail/tram stations to lines passing within 95m
+    if (mode !== 'bus' && standaloneStations.length && validLines.length) {
+      const lineCellIdx = validLines.map((ln) => {
+        const s = new Set();
+        const addPts = (arr) => arr.forEach((seg) => seg.forEach((p) => s.add(`${Math.round(p[0] * 1200)}:${Math.round(p[1] * 1200)}`)));
+        addPts(ln.segments);
+        addPts(ln.returnSegments);
+        return s;
+      });
+      standaloneStations.forEach((st) => {
+        const gx = Math.round(st.lat * 1200);
+        const gy = Math.round(st.lng * 1200);
+        const sk = `${normStopKey(st.name)}:${Math.round(st.lat * 2800)}:${Math.round(st.lng * 2800)}`;
+        for (let i = 0; i < validLines.length; i++) {
+          const ln = validLines[i];
+          if (ln._stopKeys.has(sk)) continue;
+          const cells = lineCellIdx[i];
+          let close = false;
+          for (let dx = -1; dx <= 1 && !close; dx++) {
+            for (let dy = -1; dy <= 1 && !close; dy++) {
+              if (cells.has(`${gx + dx}:${gy + dy}`)) close = true;
+            }
+          }
+          if (!close) continue;
+          // Exact 95m check against segment points
+          let minKm = 99;
+          const checkArr = (arr) => {
+            for (let s = 0; s < arr.length && minKm > 0.095; s++) {
+              const seg = arr[s];
+              for (let k = 0; k < seg.length; k++) {
+                const d = haversineKm(st.lat, st.lng, seg[k][0], seg[k][1]);
+                if (d < minKm) minKm = d;
+              }
+            }
+          };
+          checkArr(ln.segments);
+          checkArr(ln.returnSegments);
+          if (minKm <= 0.095) {
+            ln._stopKeys.add(sk);
+            ln.stops.push({ name: st.name, lat: roundCoord(st.lat), lng: roundCoord(st.lng) });
+          }
+        }
+      });
+    }
+
     const result = buildNormalizedResult(validLines, mode, 'osm');
 
     if (mode === 'bus' && standaloneBusStops.length) {
-      const existing = new Set(result.stops.map((s) => `${normStopKey(s.name)}:${Math.round(s.lat * 500)}:${Math.round(s.lng * 500)}`));
+      const existing = new Set(result.stops.map((s) => `${normStopKey(s.name)}:${Math.round(s.lat * 2800)}:${Math.round(s.lng * 2800)}`));
       standaloneBusStops.forEach((st) => {
-        const k = `${normStopKey(st.name)}:${Math.round(st.lat * 500)}:${Math.round(st.lng * 500)}`;
+        const k = `${normStopKey(st.name)}:${Math.round(st.lat * 2800)}:${Math.round(st.lng * 2800)}`;
         if (!existing.has(k)) {
           existing.add(k);
           result.stops.push({ name: st.name, lat: roundCoord(st.lat), lng: roundCoord(st.lng), mode: 'bus', lines: [] });
@@ -1338,6 +1484,7 @@ out center tags;`;
 
   window.FLATEU_TRANSIT = {
     MODES: MODE_META,
+    darkenHex,
     getCityTransitProfile,
     getFallbackData,
     fetchTransitLayer,
