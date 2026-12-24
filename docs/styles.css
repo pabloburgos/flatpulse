@@ -1583,6 +1583,20 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   transition: background-color 160ms var(--ease-snappy), transform 160ms var(--ease-snappy);
 }
 .all-photos-btn:hover { background: var(--brand-indigo); border-color: var(--brand-indigo); transform: translateY(-1px); }
+.photo-login-gate-pill {
+  position: absolute; bottom: 16px; left: 16px;
+  display: inline-flex; align-items: center; gap: 7px;
+  max-width: calc(100% - 190px);
+  background: rgba(12, 12, 18, 0.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  color: #F5F5F7; border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px; padding: 8px 14px; font-size: 0.76rem; font-weight: 600;
+  text-decoration: none; box-shadow: var(--shadow-float);
+  transition: background-color 160ms var(--ease-snappy), border-color 160ms var(--ease-snappy), transform 160ms var(--ease-snappy);
+}
+.photo-login-gate-pill:hover { background: var(--brand-indigo); border-color: var(--brand-indigo); color: #FFFFFF; transform: translateY(-1px); }
+@media (max-width: 640px) {
+  .photo-login-gate-pill { bottom: 58px; left: 12px; right: 12px; max-width: none; font-size: 0.72rem; }
+}
 
 /* Editorial Two-Column Desktop / Price-First Mobile Grid */
 .listing-grid {

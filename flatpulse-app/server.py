@@ -219,13 +219,40 @@ def _translate_chunk_online(chunk, target):
     return None, "auto", "none"
 
 
+def _split_line_prefix(line):
+    """Separate optional bullet / list numbering prefix so formatting stays verbatim."""
+    m = re.match(r"^([*\-•▪‣–—]+|\d+[.)])\s+(.*)$", line)
+    if m:
+        return m.group(1) + " ", m.group(2)
+    return "", line
+
+
+def _restore_line_casing(orig_body, tr_body):
+    """Mirror ALL-CAPS headings and leading capitalization from original line."""
+    if not orig_body or not tr_body:
+        return tr_body
+    orig_alpha = [c for c in orig_body if c.isalpha()]
+    if len(orig_alpha) >= 3 and all(c.isupper() for c in orig_alpha):
+        return tr_body.upper()
+    first_orig = orig_alpha[0] if orig_alpha else ""
+    if first_orig and first_orig.isupper():
+        chars = list(tr_body)
+        for i, ch in enumerate(chars):
+            if ch.isalpha():
+                if ch.islower():
+                    chars[i] = ch.upper()
+                break
+        return "".join(chars)
+    return tr_body
+
+
 def translate_text(text, target="es"):
     import hashlib
-    clean = str(text or "").strip()
+    clean = str(text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     tl = re.sub(r"[^a-zA-Z-]", "", str(target or "es")).lower()[:5] or "es"
     if not clean:
         return {"ok": True, "translated": "", "source_lang": "auto", "target": tl, "provider": "none", "cached": True}
-    cache_key = f"{tl}:{hashlib.sha1(clean.encode('utf-8')).hexdigest()}"
+    cache_key = f"v2:{tl}:{hashlib.sha1(clean.encode('utf-8')).hexdigest()}"
     with _TRANS_LOCK:
         _load_trans_cache_locked()
         if cache_key in _TRANS_CACHE:
@@ -233,14 +260,80 @@ def translate_text(text, target="es"):
             entry["cached"] = True
             return entry
 
-    # Chunk at <=420 chars so MyMemory and Google both return 100% complete untruncated translations
-    chunks = _chunk_text_sentences(clean, max_len=420)
-    translated_parts = []
+    # Preserve every blank line, bullet prefix, capitalization and paragraph structure 1:1
+    raw_lines = clean.split("\n")
+    parsed = []  # (idx, prefix, orig_body, is_blank)
+    for idx, ln in enumerate(raw_lines):
+        stripped = ln.strip()
+        if not stripped:
+            parsed.append((idx, "", "", True))
+        else:
+            pref, body = _split_line_prefix(stripped)
+            parsed.append((idx, pref, body, False))
+
+    out_lines = [""] * len(raw_lines)
     detected = "auto"
     used_provider = "none"
-    for ch in chunks:
-        tr, sl, prov = _translate_chunk_online(ch, tl)
-        if not tr:
+
+    # Build batches of consecutive non-blank line bodies joined by '\n' (<= 360 chars)
+    batches = []
+    cur_batch = []
+    cur_len = 0
+    for item in parsed:
+        idx, pref, body, is_blank = item
+        if is_blank:
+            if cur_batch:
+                batches.append(cur_batch)
+                cur_batch = []
+                cur_len = 0
+            out_lines[idx] = ""
+            continue
+        if not body or not any(c.isalpha() for c in body):
+            if cur_batch:
+                batches.append(cur_batch)
+                cur_batch = []
+                cur_len = 0
+            out_lines[idx] = f"{pref}{body}"
+            continue
+        add_len = len(body) + (1 if cur_batch else 0)
+        if cur_batch and cur_len + add_len > 360:
+            batches.append(cur_batch)
+            cur_batch = [item]
+            cur_len = len(body)
+        else:
+            cur_batch.append(item)
+            cur_len += add_len
+    if cur_batch:
+        batches.append(cur_batch)
+
+    for batch in batches:
+        # Single long line (>360 chars) -> sentence-chunk cleanly
+        if len(batch) == 1 and len(batch[0][2]) > 360:
+            idx, pref, body, _ = batch[0]
+            sub_chunks = _chunk_text_sentences(body, max_len=360)
+            tr_parts = []
+            for sc in sub_chunks:
+                tr_s, sl, prov = _translate_chunk_online(sc, tl)
+                if not tr_s:
+                    return {
+                        "ok": False,
+                        "translated": clean,
+                        "source_lang": detected,
+                        "target": tl,
+                        "provider": "fallback",
+                        "cached": False,
+                    }
+                tr_parts.append(tr_s)
+                if detected == "auto" and sl:
+                    detected = sl
+                used_provider = prov
+            joined_tr = " ".join(tr_parts).strip()
+            out_lines[idx] = f"{pref}{_restore_line_casing(body, joined_tr)}"
+            continue
+
+        batch_text = "\n".join(it[2] for it in batch)
+        tr_batch, sl, prov = _translate_chunk_online(batch_text, tl)
+        if not tr_batch:
             return {
                 "ok": False,
                 "translated": clean,
@@ -249,14 +342,28 @@ def translate_text(text, target="es"):
                 "provider": "fallback",
                 "cached": False,
             }
-        translated_parts.append(tr)
         if detected == "auto" and sl:
             detected = sl
         used_provider = prov
 
+        tr_lines = tr_batch.replace("\r\n", "\n").split("\n")
+        if len(tr_lines) == len(batch):
+            for (idx, pref, body, _), tr_ln in zip(batch, tr_lines):
+                out_lines[idx] = f"{pref}{_restore_line_casing(body, tr_ln.strip())}"
+        else:
+            # Provider merged or split lines -> translate each line individually to guarantee 1:1 formatting!
+            for idx, pref, body, _ in batch:
+                tr_one, sl1, prov1 = _translate_chunk_online(body, tl)
+                final_body = tr_one.strip() if tr_one else body
+                if detected == "auto" and sl1:
+                    detected = sl1
+                if prov1 and prov1 != "none":
+                    used_provider = prov1
+                out_lines[idx] = f"{pref}{_restore_line_casing(body, final_body)}"
+
     result = {
         "ok": True,
-        "translated": " ".join(translated_parts).strip(),
+        "translated": "\n".join(out_lines).strip(),
         "source_lang": detected,
         "target": tl,
         "provider": used_provider,
@@ -1670,33 +1777,337 @@ def _extract_full_description_from_html(url, html_txt):
     return best_desc
 
 
+_BAD_IMG_RX = re.compile(
+    r"(logo|avatar|agent|broker|agency|icon|sprite|placeholder|favicon|badge|watermark|banner|\.svg(\?|$)|1x1|blank\.|pixel)",
+    re.I,
+)
+
+
+def _img_dedupe_key(url):
+    u = str(url or "").strip()
+    if not u:
+        return ""
+    base = u.split("?")[0].split("#")[0].lower()
+    # Normalize Kleinanzeigen image UUID regardless of $_XX size suffix
+    m_ka = re.search(r"/prod-ads/images/[a-z0-9]+/([a-z0-9\-]+)", base)
+    if m_ka:
+        return f"ka:{m_ka.group(1)}"
+    # Normalize Gethome basename hash
+    if "gethome.pl" in base:
+        return f"gh:{base.rsplit('/', 1)[-1]}"
+    # Normalize Otodom/OLX/Oreo CDN image id using the FULL token before /image (JWTs share the eyJ header!)
+    m_v1 = re.search(r"/v1/files/([^/]+)", base)
+    if m_v1:
+        return f"v1:{m_v1.group(1)}"
+    m_ot = re.search(r"/image/(\d+)", base)
+    if m_ot and "otodom" in base:
+        return f"ot:{m_ot.group(1)}"
+    return base
+
+
+def _push_unique_img(out, seen, raw_url):
+    u = str(raw_url or "").strip().replace("\\u002F", "/").replace("\\/", "/")
+    if not u.startswith("http") or _BAD_IMG_RX.search(u):
+        return
+    if "{width}" in u or "{height}" in u:
+        u = u.replace("{width}", "1200").replace("{height}", "900")
+    k = _img_dedupe_key(u)
+    if not k or k in seen:
+        return
+    seen.add(k)
+    out.append(u)
+
+
+def _extract_images_from_obj(obj, out, seen, max_depth=7):
+    stack = [(obj, 0)]
+    visited = set()
+    while stack and len(out) < 30:
+        cur, depth = stack.pop()
+        if depth > max_depth or cur is None:
+            continue
+        oid = id(cur)
+        if oid in visited:
+            continue
+        visited.add(oid)
+        if isinstance(cur, dict):
+            for k, v in cur.items():
+                kl = str(k).lower()
+                if kl in ("large", "original", "full", "url", "src", "contenturl", "medium") and isinstance(v, str):
+                    if v.startswith("http") and re.search(r"\.(jpg|jpeg|webp|png)|/image/|/images/|/files/", v, re.I):
+                        _push_unique_img(out, seen, v)
+                elif kl in ("images", "photos", "gallery", "pictures", "media", "medias") and isinstance(v, (list, dict)):
+                    stack.append((v, depth + 1))
+                elif isinstance(v, (dict, list)) and kl in ("ad", "listing", "offer", "property", "realestate", "data", "pageprops"):
+                    stack.append((v, depth + 1))
+        elif isinstance(cur, list):
+            for item in cur[:40]:
+                if isinstance(item, str) and item.startswith("http") and re.search(r"\.(jpg|jpeg|webp|png)|/image/|/images/|/files/", item, re.I):
+                    _push_unique_img(out, seen, item)
+                elif isinstance(item, (dict, list)):
+                    stack.append((item, depth + 1))
+
+
+def _extract_gallery_from_html(url, html_txt):
+    """Extract all unique high-resolution public photos from a listing detail page."""
+    if not html_txt:
+        return []
+    u_low = str(url or "").lower()
+    out, seen = [], set()
+
+    # 1. Otodom __NEXT_DATA__ -> props.pageProps.ad.images (typically 10-30 photos!)
+    if "otodom.pl" in u_low:
+        m = re.search(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', html_txt, re.S)
+        if m:
+            try:
+                data = json.loads(m.group(1))
+                ad = ((data.get("props") or {}).get("pageProps") or {}).get("ad") or {}
+                for img in (ad.get("images") or []):
+                    if isinstance(img, dict):
+                        u = img.get("large") or img.get("medium") or img.get("thumbnail") or img.get("url")
+                        _push_unique_img(out, seen, u)
+                    elif isinstance(img, str):
+                        _push_unique_img(out, seen, img)
+            except Exception:
+                pass
+        if out:
+            return out[:30]
+
+    # 2. OLX __PRERENDERED_STATE__ -> ad.ad.photos
+    if "olx.pl" in u_low:
+        m = re.search(r'window\.__PRERENDERED_STATE__\s*=\s*"((?:\\.|[^"\\])*)"', html_txt)
+        if m:
+            try:
+                sd = json.loads(json.loads('"' + m.group(1) + '"'))
+                ad = ((sd.get("ad") or {}).get("ad")) or {}
+                for ph in (ad.get("photos") or []):
+                    if isinstance(ph, str):
+                        _push_unique_img(out, seen, ph)
+                    elif isinstance(ph, dict):
+                        _push_unique_img(out, seen, ph.get("link") or ph.get("url"))
+            except Exception:
+                pass
+        if out:
+            return out[:30]
+
+    # 3. Gratka / Morizon __NUXT_DATA__ + regex fallback
+    if "gratka.pl" in u_low or "morizon.pl" in u_low:
+        m = re.search(r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', html_txt, re.S)
+        if m:
+            try:
+                arr = json.loads(m.group(1))
+                if isinstance(arr, list):
+                    for item in arr:
+                        if isinstance(item, dict):
+                            for key in ("photos", "images", "gallery"):
+                                if key in item:
+                                    val = resolve_nuxt(arr, item.get(key), 0)
+                                    if isinstance(val, list):
+                                        for el in val:
+                                            if isinstance(el, str):
+                                                if el.startswith("http"):
+                                                    _push_unique_img(out, seen, el)
+                                                else:
+                                                    dec = decode_morizon_photo_id(el)
+                                                    if dec:
+                                                        _push_unique_img(out, seen, dec)
+                                            elif isinstance(el, dict):
+                                                raw_u = el.get("url") or el.get("src") or el.get("large") or el.get("original")
+                                                if raw_u:
+                                                    _push_unique_img(out, seen, raw_u)
+                                                elif el.get("id"):
+                                                    dec = decode_morizon_photo_id(str(el["id"]))
+                                                    if dec:
+                                                        _push_unique_img(out, seen, dec)
+            except Exception:
+                pass
+        for rx in (
+            r'https://d-art\.ppstatic\.pl/[^\s"\'<>]+?(?:\.jpg|\.jpeg|\.webp)',
+            r'https://img\d*\.morizon\.pl/[^\s"\'<>]+?(?:\.jpg|\.jpeg|\.webp)',
+        ):
+            for mu in re.findall(rx, html_txt, re.I):
+                if re.search(r"/\d+x\d+/", mu) and ("/100x" in mu or "/200x" in mu or "/320x" in mu):
+                    continue
+                _push_unique_img(out, seen, mu)
+        if out:
+            return out[:30]
+
+    # 4. Gethome window.__INITIAL_STATE__
+    if "gethome.pl" in u_low:
+        st_obj = _extract_balanced_json_after(html_txt, "window.__INITIAL_STATE__")
+        if isinstance(st_obj, dict):
+            off = ((st_obj.get("offer") or {}).get("offer")) or {}
+            for p in (off.get("pictures") or []):
+                if isinstance(p, str):
+                    _push_unique_img(out, seen, p)
+                elif isinstance(p, dict):
+                    _push_unique_img(out, seen, p.get("original") or p.get("large") or p.get("url"))
+        for mp in re.findall(r'https://media\.gethome\.pl/[^"\'\s>]+|https://thumbs\.gethome\.pl/[^"\'\s>]*500x0/[^"\'\s>]+', html_txt):
+            _push_unique_img(out, seen, mp)
+        if out:
+            return out[:30]
+
+    # 5. Adresowo static.adresowo.pl (exclude tiny /s/ thumbnails)
+    if "adresowo.pl" in u_low:
+        for mp in re.findall(r'https://static\.adresowo\.pl/[^"\'\s>]+\.(?:jpg|jpeg|webp)', html_txt, re.I):
+            if "/s/" in mp or "thumb" in mp.lower():
+                continue
+            _push_unique_img(out, seen, mp)
+        if out:
+            return out[:30]
+
+    # 6. Kleinanzeigen data-imgsrc + prod-ads/images UUID-dedup preferring high-res $_59/$_57
+    if "kleinanzeigen.de" in u_low:
+        for mp in re.findall(r'data-imgsrc="(https://img\.kleinanzeigen\.de/[^"]+)"', html_txt, re.I):
+            _push_unique_img(out, seen, re.sub(r"_\d+\.", "_59.", mp))
+        for mp in re.findall(r'https://img\.kleinanzeigen\.de/api/v1/prod-ads/images/[^\s"\'<>]+', html_txt, re.I):
+            if "$_2." in mp or "$_1." in mp:
+                mp = re.sub(r"\$_\d+\.", "$_59.", mp)
+            _push_unique_img(out, seen, mp)
+        if out:
+            return out[:30]
+
+    # 7. Wunderflats data-hydrant -> pageData.listing.pictures / images
+    if "wunderflats.com" in u_low:
+        m = re.search(r'<script[^>]*id=["\']data-hydrant["\'][^>]*>(.*?)</script>', html_txt, re.S)
+        if m:
+            try:
+                hyd = json.loads(m.group(1))
+                listing = ((hyd.get("pageData") or {}).get("listing")) or hyd.get("listing") or {}
+                for key in ("images", "pictures"):
+                    for item in (listing.get(key) or []):
+                        if isinstance(item, str):
+                            _push_unique_img(out, seen, item)
+                        elif isinstance(item, dict):
+                            urls_obj = item.get("urls") if isinstance(item.get("urls"), dict) else {}
+                            _push_unique_img(
+                                out, seen,
+                                urls_obj.get("original") or urls_obj.get("large") or urls_obj.get("medium")
+                                or item.get("original") or item.get("large") or item.get("url") or item.get("src")
+                            )
+            except Exception:
+                pass
+        if out:
+            return out[:30]
+
+    # 8. Pisos.com / Fotocasa
+    if "fotocasa.es" in u_low:
+        m = re.search(r'<script[^>]*id="__initial_props__"[^>]*>(.*?)</script>', html_txt, re.S)
+        if m:
+            try:
+                props = json.loads(m.group(1))
+                re_obj = ((props.get("initialDetail") or {}).get("realEstate")) or {}
+                for item in (re_obj.get("multimedia") or []):
+                    if isinstance(item, dict) and item.get("url"):
+                        _push_unique_img(out, seen, item["url"])
+            except Exception:
+                pass
+    if "pisos.com" in u_low:
+        for mp in re.findall(r'https://fotos\.imghs\.net/[^\s"\'<>]+?(?:\.jpg|\.jpeg|\.webp)', html_txt, re.I):
+            _push_unique_img(out, seen, mp)
+
+    # 9. Generic __NEXT_DATA__ deep image extractor
+    m_nd = re.search(r'<script[^>]*id=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>', html_txt, re.S)
+    if m_nd:
+        try:
+            nd_obj = json.loads(m_nd.group(1))
+            pp = (nd_obj.get("props") or {}).get("pageProps") or nd_obj
+            _extract_images_from_obj(pp, out, seen)
+        except Exception:
+            pass
+
+    # 10. JSON-LD image fallback
+    if len(out) < 2:
+        for ld_raw in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', html_txt, re.S):
+            try:
+                ld = json.loads(ld_raw)
+            except Exception:
+                continue
+            objs = ld if isinstance(ld, list) else [ld]
+            for obj in objs:
+                if not isinstance(obj, dict):
+                    continue
+                nodes = obj.get("@graph") if isinstance(obj.get("@graph"), list) else [obj]
+                for n in nodes:
+                    if not isinstance(n, dict):
+                        continue
+                    im = n.get("image")
+                    if isinstance(im, str):
+                        _push_unique_img(out, seen, im)
+                    elif isinstance(im, dict):
+                        _push_unique_img(out, seen, im.get("url") or im.get("contentUrl"))
+                    elif isinstance(im, list):
+                        for el in im[:30]:
+                            if isinstance(el, str):
+                                _push_unique_img(out, seen, el)
+                            elif isinstance(el, dict):
+                                _push_unique_img(out, seen, el.get("url") or el.get("contentUrl"))
+    return out[:30]
+
+
+_LOGIN_GATE_PHOTO_RX = re.compile(
+    r"(zaloguj\s+si[ęe].{0,40}zdj[ęe]|zarejestruj\s+si[ęe].{0,40}zdj[ęe]|poka[żz]\s+wszystkie\s+zdj[ęe]cia|sign\s+in\s+to\s+(?:view|see)\s+(?:all\s+)?photos|log\s+in\s+to\s+(?:view|see)\s+(?:all\s+)?photos|inicia\s+sesi[óo]n\s+para\s+ver)",
+    re.I | re.S,
+)
+
+
+def _detect_photos_login_gated(url, html_txt, gallery):
+    if len(gallery or []) > 1:
+        return False
+    u_low = str(url or "").lower()
+    if html_txt and _LOGIN_GATE_PHOTO_RX.search(html_txt):
+        return True
+    if any(dom in u_low for dom in ("adresowo.pl", "immowelt.de", "fotocasa.es")):
+        return True
+    return False
+
+
 def fetch_listing_detail(url, target="es", title=""):
     raw_u = str(url or "").strip()
     if not raw_u.startswith("http"):
-        return {"ok": False, "error": "Invalid URL", "description": "", "original_description": "", "translated_description": ""}
+        return {
+            "ok": False, "error": "Invalid URL", "description": "", "original_description": "",
+            "translated_description": "", "gallery": [], "photos_login_gated": False,
+        }
     uk = _normalize_url_key(raw_u)
     full_desc = None
+    gallery = []
+    photos_login_gated = False
+    detail_cached = False
+
     if hasattr(_cache_db_mod, "get_cached_detail"):
         try:
-            full_desc = _cache_db_mod.get_cached_detail(uk, ttl=86400)
+            raw_cached = _cache_db_mod.get_cached_detail(uk, ttl=86400)
+            if raw_cached and str(raw_cached).lstrip().startswith("{"):
+                env = json.loads(raw_cached)
+                if isinstance(env, dict) and env.get("v") == 2:
+                    full_desc = str(env.get("desc") or "").strip()
+                    gallery = [str(u) for u in (env.get("gallery") or []) if str(u).startswith("http")]
+                    photos_login_gated = bool(env.get("photos_login_gated"))
+                    detail_cached = bool(full_desc or gallery)
         except Exception:
-            full_desc = None
-    detail_cached = bool(full_desc)
-    if not full_desc:
+            detail_cached = False
+
+    if not detail_cached:
         st, _, html_txt = polite_fetch_text(raw_u, timeout=12, headers={"Accept-Language": _accept_lang_for_url(raw_u)})
         if st == 200 and html_txt:
             full_desc = _extract_full_description_from_html(raw_u, html_txt)
-            if full_desc and hasattr(_cache_db_mod, "set_cached_detail"):
+            gallery = _extract_gallery_from_html(raw_u, html_txt)
+            photos_login_gated = _detect_photos_login_gated(raw_u, html_txt, gallery)
+            if (full_desc or gallery) and hasattr(_cache_db_mod, "set_cached_detail"):
                 try:
-                    _cache_db_mod.set_cached_detail(uk, full_desc)
+                    env = {"v": 2, "desc": full_desc or "", "gallery": gallery, "photos_login_gated": photos_login_gated}
+                    _cache_db_mod.set_cached_detail(uk, json.dumps(env, ensure_ascii=False))
                 except Exception:
                     pass
+        elif any(dom in raw_u.lower() for dom in ("adresowo.pl", "immowelt.de")):
+            photos_login_gated = True
+
     full_desc = str(full_desc or "").strip()
     tr_desc_res = translate_text(full_desc, target=target) if full_desc else {"translated": "", "source_lang": "auto", "provider": "none", "cached": True}
     tr_title_res = translate_text(title, target=target) if str(title or "").strip() else {"translated": ""}
     tr_desc = tr_desc_res.get("translated", full_desc)
     return {
-        "ok": bool(full_desc),
+        "ok": bool(full_desc or gallery),
         "url": raw_u,
         "cached": detail_cached,
         "target": target,
@@ -1708,6 +2119,8 @@ def fetch_listing_detail(url, target="es", title=""):
         "translated_description": tr_desc,
         "original_title": str(title or "").strip(),
         "translated_title": tr_title_res.get("translated", str(title or "").strip()),
+        "gallery": gallery,
+        "photos_login_gated": bool(photos_login_gated),
     }
 
 

@@ -4408,19 +4408,58 @@
   }
   window.__fpOpenListing = (id, pushHash = true) => openListingPage(id, pushHash, null);
 
+  function dedupeGalleryUrls(rawList, fallbackCover) {
+    const out = [];
+    const seen = new Set();
+    const list = Array.isArray(rawList) ? rawList.slice() : [];
+    if (fallbackCover && !list.length) list.push(fallbackCover);
+    list.forEach((u) => {
+      const cu = String(u || '').trim();
+      if (!cu || !/^https?:\/\//i.test(cu)) return;
+      if (seen.has(cu)) return;
+      seen.add(cu);
+      out.push(cu);
+    });
+    return out;
+  }
+
+  function renderListingMosaicHTML(apt, rawGal, title) {
+    const gal = dedupeGalleryUrls(rawGal, apt.cover);
+    const mosaicCount = Math.min(gal.length, 5);
+    const subPhotos = gal.slice(1, mosaicCount);
+    const showGatePill = gal.length <= 1 && Boolean(apt._photosLoginGated);
+    return `
+      <div class="mosaic-wrap mosaic-count-${Math.max(1, mosaicCount)}">
+        <div class="mosaic-main" data-open-lightbox="0">
+          <img src="${gal[0] || apt.cover}" alt="${escapeHtml(title)}">
+        </div>
+        ${subPhotos.length > 0 ? `
+          <div class="mosaic-subgrid">
+            ${subPhotos.map((src, i) => `
+              <div class="mosaic-tile" data-open-lightbox="${i + 1}">
+                <img src="${src}" alt="" loading="lazy">
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+        ${showGatePill ? `
+          <a href="${escapeHtml(apt.url || '#')}" target="_blank" rel="noopener noreferrer" class="photo-login-gate-pill">
+            <span>🔒 Más fotos en ${escapeHtml(apt.platform_key || 'el portal')} (requiere iniciar sesión) ↗</span>
+          </a>
+        ` : ''}
+        <button type="button" class="all-photos-btn" data-open-lightbox="0">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span>${t('allPhotos')} (${gal.length})</span>
+        </button>
+      </div>
+    `;
+  }
+
   function renderListingPage(opts = {}) {
     const apt = FLATS.find((a) => a.id === state.activeListingId);
     if (!apt) return;
-    const rawGal = apt.gallery && apt.gallery.length ? apt.gallery : [apt.cover];
-    const gal = [];
-    const seenG = new Set();
-    rawGal.forEach((u) => {
-      const cu = String(u || '').trim();
-      if (cu && !seenG.has(cu)) { seenG.add(cu); gal.push(cu); }
-    });
-    if (!gal.length && apt.cover) gal.push(apt.cover);
-    const mosaicCount = Math.min(gal.length, 5);
-    const subPhotos = gal.slice(1, mosaicCount);
+    const gal = dedupeGalleryUrls(apt.gallery, apt.cover);
+    if (gal.length) apt.gallery = gal;
     const { days } = stayMonthsAndDays();
     const effPln = effectiveMonthlyPln(apt);
     const stayPln = estTotalStayPln(apt);
@@ -4455,24 +4494,7 @@
     };
 
     $('listingMainContent').innerHTML = `
-      <div class="mosaic-wrap mosaic-count-${mosaicCount}">
-        <div class="mosaic-main" data-open-lightbox="0">
-          <img src="${gal[0]}" alt="${escapeHtml(title)}">
-        </div>
-        ${subPhotos.length > 0 ? `
-          <div class="mosaic-subgrid">
-            ${subPhotos.map((src, i) => `
-              <div class="mosaic-tile" data-open-lightbox="${i + 1}">
-                <img src="${src}" alt="" loading="lazy">
-              </div>
-            `).join('')}
-          </div>
-        ` : ''}
-        <button type="button" class="all-photos-btn" data-open-lightbox="0">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-          <span>${t('allPhotos')} (${gal.length})</span>
-        </button>
-      </div>
+      <div id="listingMosaicMount">${renderListingMosaicHTML(apt, gal, title)}</div>
 
       <div class="listing-grid">
         <div class="listing-left-col">
@@ -4614,7 +4636,19 @@
     const needsFullDetail = Boolean(apt.url) && hasLiveBackend() && !apt._fullDescLoaded;
     const transBody = $('listingDescTranslatedBody');
     if (transBody) {
-      const detailKey = `detail:${targetLang}:${apt.url || reqAptId}`;
+      const detailKey = `detail_v2:${targetLang}:${apt.url || reqAptId}`;
+      const applyGalleryEnrichment = (newGal, gatedFlag) => {
+        const merged = dedupeGalleryUrls([...(apt.gallery || []), ...(Array.isArray(newGal) ? newGal : [])], apt.cover);
+        const prevLen = (apt.gallery || []).length;
+        const prevGate = Boolean(apt._photosLoginGated);
+        if (merged.length > prevLen) apt.gallery = merged;
+        if (gatedFlag && apt.gallery.length <= 1) apt._photosLoginGated = true;
+        else if (apt.gallery.length > 1) apt._photosLoginGated = false;
+        if ((apt.gallery.length !== prevLen || Boolean(apt._photosLoginGated) !== prevGate) && $('listingMosaicMount')) {
+          $('listingMosaicMount').innerHTML = renderListingMosaicHTML(apt, apt.gallery, title);
+        }
+      };
+
       if (needsFullDetail && translationCache.has(detailKey)) {
         try {
           const cached = JSON.parse(translationCache.get(detailKey));
@@ -4628,6 +4662,7 @@
           if (cached.title && $('listingTitleHeading')) {
             $('listingTitleHeading').textContent = cached.title;
           }
+          applyGalleryEnrichment(cached.gallery, cached.photos_login_gated);
           return;
         } catch {}
       }
@@ -4652,8 +4687,11 @@
               : (data && typeof data.translated === 'string' && data.translated.trim() ? data.translated.trim() : '');
             const transTitle = (data && typeof data.translated_title === 'string' && data.translated_title.trim())
               ? data.translated_title.trim() : '';
+            const detGallery = (data && Array.isArray(data.gallery)) ? data.gallery : [];
+            const detGated = Boolean(data && data.photos_login_gated);
             const bestOrig = (fullOrig && fullOrig.length >= rawDesc.length) ? fullOrig : rawDesc;
             apt._fullDescLoaded = true;
+            applyGalleryEnrichment(detGallery, detGated);
             if (bestOrig && $('listingDescOriginalBody')) {
               $('listingDescOriginalBody').textContent = bestOrig;
               if (bestOrig.length >= rawDesc.length) apt.description = bestOrig;
@@ -4665,7 +4703,13 @@
               const node = $('listingDescTranslatedBody');
               node.classList.remove('desc-body-loading');
               node.textContent = fullTrans;
-              translationCache.set(detailKey, JSON.stringify({ original: bestOrig, translated: fullTrans, title: transTitle }));
+              translationCache.set(detailKey, JSON.stringify({
+                original: bestOrig,
+                translated: fullTrans,
+                title: transTitle,
+                gallery: apt.gallery || [],
+                photos_login_gated: Boolean(apt._photosLoginGated)
+              }));
               saveTranslationCache();
               return;
             }
