@@ -16,7 +16,7 @@
     'https://lz4.overpass-api.de/api/interpreter'
   ];
 
-  const IDB_NAME = 'flateu_transit_idb_v6';
+  const IDB_NAME = 'flateu_transit_idb_v7';
   const IDB_STORE = 'layers';
   const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
   const memCache = new Map();
@@ -330,30 +330,120 @@
     return ref;
   }
 
+  function findLineCrossingNear(lat, lng, lineA, lineB, maxKm) {
+    if (!lineA || !lineB) return null;
+    const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+    const toXY = (pt) => [(pt[1] - lng) * 111.32 * cosLat, (pt[0] - lat) * 110.574];
+    const collectSegs = (ln) => {
+      const out = [];
+      const pushArr = (arr) => {
+        if (!Array.isArray(arr)) return;
+        for (let s = 0; s < arr.length; s++) {
+          const seg = arr[s];
+          if (!Array.isArray(seg) || seg.length < 2) continue;
+          for (let i = 1; i < seg.length; i++) {
+            const p1 = toXY(seg[i - 1]);
+            const p2 = toXY(seg[i]);
+            const minX = Math.min(p1[0], p2[0]);
+            const maxX = Math.max(p1[0], p2[0]);
+            const minY = Math.min(p1[1], p2[1]);
+            const maxY = Math.max(p1[1], p2[1]);
+            if (maxX < -maxKm || minX > maxKm || maxY < -maxKm || minY > maxKm) continue;
+            out.push([p1[0], p1[1], p2[0], p2[1], minX, maxX, minY, maxY]);
+          }
+        }
+      };
+      pushArr(ln.segments);
+      pushArr(ln.returnSegments);
+      return out;
+    };
+    const segsA = collectSegs(lineA);
+    const segsB = collectSegs(lineB);
+    if (!segsA.length || !segsB.length) return null;
+
+    let bestIx = null;
+    let bestIxD = Infinity;
+    let bestMid = null;
+    let bestMidD = Infinity;
+
+    for (let i = 0; i < segsA.length; i++) {
+      const a = segsA[i];
+      const rx = a[2] - a[0];
+      const ry = a[3] - a[1];
+      for (let j = 0; j < segsB.length; j++) {
+        const b = segsB[j];
+        if (a[5] >= b[4] - 0.04 && a[4] <= b[5] + 0.04 && a[7] >= b[6] - 0.04 && a[6] <= b[7] + 0.04) {
+          const sx = b[2] - b[0];
+          const sy = b[3] - b[1];
+          const denom = rx * sy - ry * sx;
+          if (Math.abs(denom) > 1e-10) {
+            const qpx = b[0] - a[0];
+            const qpy = b[1] - a[1];
+            const t = (qpx * sy - qpy * sx) / denom;
+            const u = (qpx * ry - qpy * rx) / denom;
+            if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+              const ix = a[0] + t * rx;
+              const iy = a[1] + t * ry;
+              const dOrigin = Math.hypot(ix, iy);
+              if (dOrigin <= maxKm && dOrigin < bestIxD) {
+                bestIxD = dOrigin;
+                bestIx = [lat + iy / 110.574, lng + ix / (111.32 * cosLat)];
+              }
+            }
+          }
+        }
+        // Track closest midpoint between endpoints if no exact intersection
+        if (bestIx === null) {
+          const ptsA = [[a[0], a[1]], [a[2], a[3]]];
+          const ptsB = [[b[0], b[1]], [b[2], b[3]]];
+          for (let pa = 0; pa < 2; pa++) {
+            for (let pb = 0; pb < 2; pb++) {
+              const d = Math.hypot(ptsA[pa][0] - ptsB[pb][0], ptsA[pa][1] - ptsB[pb][1]);
+              if (d < bestMidD) {
+                bestMidD = d;
+                const mx = (ptsA[pa][0] + ptsB[pb][0]) * 0.5;
+                const my = (ptsA[pa][1] + ptsB[pb][1]) * 0.5;
+                bestMid = [lat + my / 110.574, lng + mx / (111.32 * cosLat)];
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (bestIx) return [roundCoord(bestIx[0]), roundCoord(bestIx[1])];
+    if (bestMid && bestMidD <= 0.035) return [roundCoord(bestMid[0]), roundCoord(bestMid[1])];
+    return null;
+  }
+
   function buildNormalizedResult(linesInput, mode, source) {
     const lines = [];
-    const stopBuckets = new Map();
+    const lineById = new Map();
+    const bucketsByKey = new Map();
 
     const addStop = (name, lat, lng, lineObj) => {
       if (!name || !isFinite(lat) || !isFinite(lng)) return;
       const cleanName = String(name).trim();
       const keyBase = normStopKey(cleanName);
       if (!keyBase) return;
-      // Tighten merge radius (~35m) so distinct street stops (e.g. BCN Urquinaona L1 vs L4) stay on their own line
-      const gLat = Math.round(lat * 2800);
-      const gLng = Math.round(lng * 2800);
+      let list = bucketsByKey.get(keyBase);
+      if (!list) {
+        list = [];
+        bucketsByKey.set(keyBase, list);
+      }
       let bucket = null;
-      for (let dLat = -1; dLat <= 1 && !bucket; dLat++) {
-        for (let dLng = -1; dLng <= 1 && !bucket; dLng++) {
-          const probe = stopBuckets.get(`${keyBase}:${gLat + dLat}:${gLng + dLng}`);
-          if (probe && haversineKm(lat, lng, probe.lat, probe.lng) <= 0.042) {
-            bucket = probe;
-          }
+      for (let i = 0; i < list.length; i++) {
+        const probe = list[i];
+        const d = haversineKm(lat, lng, probe.lat, probe.lng);
+        // Merge within 42m (any lines), or within 280m when it's a duplicate stop on the SAME line
+        if (d <= 0.042 || (lineObj && d <= 0.28 && probe._lineIds.has(lineObj.id))) {
+          bucket = probe;
+          break;
         }
       }
       if (!bucket) {
-        bucket = { name: cleanName, lat: roundCoord(lat), lng: roundCoord(lng), lines: [], _lineIds: new Set() };
-        stopBuckets.set(`${keyBase}:${gLat}:${gLng}`, bucket);
+        bucket = { keyBase, name: cleanName, lat: roundCoord(lat), lng: roundCoord(lng), lines: [], _lineIds: new Set() };
+        list.push(bucket);
       }
       if (lineObj && !bucket._lineIds.has(lineObj.id)) {
         bucket._lineIds.add(lineObj.id);
@@ -374,22 +464,72 @@
         id: ln.id,
         name: ln.name || ln.id,
         color: ln.color,
-        returnColor: ln.returnColor || darkenHex(ln.color, 0.34),
+        returnColor: mode === 'metro' ? ln.color : (ln.returnColor || darkenHex(ln.color, 0.34)),
         mode,
         segments: ln.segments || [],
-        returnSegments: ln.returnSegments || [],
+        returnSegments: mode === 'metro' ? [] : (ln.returnSegments || []),
         stops: ln.stops || [],
         itinerary: itin,
         distanceKm: distKm
       };
       lines.push(lineObj);
+      lineById.set(lineObj.id, lineObj);
       lineObj.stops.forEach((st) => addStop(st.name, st.lat, st.lng, lineObj));
     });
 
+    // For metro interchanges, merge same-name buckets <=160m apart when their lines actually cross nearby
+    if (mode === 'metro') {
+      bucketsByKey.forEach((list) => {
+        if (list.length < 2) return;
+        for (let i = 0; i < list.length; i++) {
+          if (list[i]._merged) continue;
+          for (let j = i + 1; j < list.length; j++) {
+            if (list[j]._merged) continue;
+            const a = list[i];
+            const b = list[j];
+            if (haversineKm(a.lat, a.lng, b.lat, b.lng) > 0.16) continue;
+            let sharesLine = false;
+            a._lineIds.forEach((id) => { if (b._lineIds.has(id)) sharesLine = true; });
+            if (sharesLine) continue;
+            const lnA = lineById.get(a.lines[0].id);
+            const lnB = lineById.get(b.lines[0].id);
+            const midLat = (a.lat + b.lat) * 0.5;
+            const midLng = (a.lng + b.lng) * 0.5;
+            const cross = findLineCrossingNear(midLat, midLng, lnA, lnB, 0.20);
+            if (cross) {
+              b.lines.forEach((lo) => {
+                if (!a._lineIds.has(lo.id)) {
+                  a._lineIds.add(lo.id);
+                  a.lines.push(lo);
+                }
+              });
+              a.lat = cross[0];
+              a.lng = cross[1];
+              b._merged = true;
+            }
+          }
+        }
+      });
+    }
+
     lines.sort((a, b) => naturalCompare(a.id, b.id));
-    const stops = Array.from(stopBuckets.values()).map((b) => {
-      b.lines.sort((a, c) => naturalCompare(a.id, c.id));
-      return { name: b.name, lat: b.lat, lng: b.lng, mode, lines: b.lines };
+    const maxCrossKm = mode === 'bus' ? 0.09 : 0.22;
+    const stops = [];
+    bucketsByKey.forEach((list) => {
+      list.forEach((b) => {
+        if (b._merged) return;
+        b.lines.sort((a, c) => naturalCompare(a.id, c.id));
+        let lat = b.lat;
+        let lng = b.lng;
+        if (b.lines.length >= 2) {
+          const cross = findLineCrossingNear(lat, lng, lineById.get(b.lines[0].id), lineById.get(b.lines[1].id), maxCrossKm);
+          if (cross) {
+            lat = cross[0];
+            lng = cross[1];
+          }
+        }
+        stops.push({ name: b.name, lat, lng, mode, lines: b.lines });
+      });
     });
     return { source, mode, lines, stops };
   }
@@ -1316,6 +1456,8 @@ out center tags;`;
                 });
               }
             } else {
+              // Metro lines ALWAYS draw 1 single line (no parallel return track)
+              if (mode === 'metro') return;
               if (idaSegHashes.has(k1) || idaSegHashes.has(k2) || retSegHashes.has(k1) || retSegHashes.has(k2)) return;
               let nearHits = 0;
               for (let i = 0; i < pts.length; i++) {

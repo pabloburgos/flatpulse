@@ -365,13 +365,45 @@
     <footer class="legal-disclaimer" id="listDisclaimer"></footer>
   </div>
 
+  <!-- REFRACTIVE OPTICAL MAGNIFYING LENS TRANSITION LAYER -->
+  <div id="searchLensOverlay" class="search-lens-overlay hidden" aria-hidden="true">
+    <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+      <defs>
+        <filter id="flateuLensRefract" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="blur"/>
+          <feSpecularLighting in="blur" surfaceScale="5" specularConstant="0.9" specularExponent="28" lighting-color="#C7D2FE" result="spec">
+            <fePointLight x="-80" y="-120" z="220"/>
+          </feSpecularLighting>
+          <feComposite in="spec" in2="SourceAlpha" operator="in" result="specClip"/>
+          <feMerge>
+            <feMergeNode in="SourceGraphic"/>
+            <feMergeNode in="specClip"/>
+          </feMerge>
+        </filter>
+      </defs>
+    </svg>
+    <div class="optical-lens-rig" id="opticalLensRig">
+      <div class="optical-lens-handle" id="opticalLensHandle"></div>
+      <div class="optical-lens-glass" id="opticalLensGlass">
+        <div class="optical-lens-chromatic"></div>
+        <div class="optical-lens-caustic"></div>
+        <svg class="optical-lens-specular" viewBox="0 0 200 200" fill="none">
+          <path d="M44 82 A64 64 0 0 1 118 36" stroke="rgba(255,255,255,0.72)" stroke-width="5.5" stroke-linecap="round"/>
+          <path d="M36 98 A68 68 0 0 1 42 86" stroke="rgba(199,210,254,0.6)" stroke-width="4" stroke-linecap="round"/>
+          <path d="M150 132 A64 64 0 0 1 104 166" stroke="rgba(143,146,255,0.42)" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="optical-lens-rim" id="opticalLensRim"></div>
+    </div>
+  </div>
+
   <!-- 3D DOT-MATRIX GLOBE + ORBITING MONOCHROME WHITE LOGOS SCANNER OVERLAY -->
   <div id="scannerOverlay" class="scanner-backdrop hidden" role="status" aria-live="polite" aria-modal="true">
     <div class="scanner-stage">
       <div class="globe-orbit-stage" id="globeOrbitStage">
         <div class="scanner-globe-glow" aria-hidden="true"></div>
         <div class="globe-orbit-ring" id="globeOrbitLogos" aria-hidden="true"></div>
-        <canvas id="scanGlobeCanvas" width="260" height="260" aria-hidden="true"></canvas>
+        <canvas id="scanGlobeCanvas" width="290" height="290" aria-hidden="true"></canvas>
       </div>
 
       <div class="scanner-text-block">
@@ -728,6 +760,7 @@
   <script src="./map-style.js"></script>
   <script src="./transit.js"></script>
   <script src="./vehicles3d.js"></script>
+  <script src="./globe-earth.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

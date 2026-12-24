@@ -1358,6 +1358,72 @@ def _tr_is_platform_junk_name(name, mode):
     return False
 
 
+def _tr_find_line_crossing_near(lat, lng, line_a, line_b, max_km):
+    if not line_a or not line_b:
+        return None
+    cos_lat = max(0.2, math.cos(math.radians(lat)))
+
+    def to_xy(pt):
+        return ((pt[1] - lng) * 111.32 * cos_lat, (pt[0] - lat) * 110.574)
+
+    def collect_segs(ln):
+        out = []
+        for arr in (ln.get("segments") or [], ln.get("returnSegments") or []):
+            for seg in arr:
+                if not isinstance(seg, list) or len(seg) < 2:
+                    continue
+                for i in range(1, len(seg)):
+                    x1, y1 = to_xy(seg[i - 1])
+                    x2, y2 = to_xy(seg[i])
+                    mnx, mxx = (x1, x2) if x1 < x2 else (x2, x1)
+                    mny, mxy = (y1, y2) if y1 < y2 else (y2, y1)
+                    if mxx < -max_km or mnx > max_km or mxy < -max_km or mny > max_km:
+                        continue
+                    out.append((x1, y1, x2, y2, mnx, mxx, mny, mxy))
+        return out
+
+    segs_a = collect_segs(line_a)
+    segs_b = collect_segs(line_b)
+    if not segs_a or not segs_b:
+        return None
+
+    best_ix = None
+    best_ix_d = 1e9
+    best_mid = None
+    best_mid_d = 1e9
+
+    for ax1, ay1, ax2, ay2, amnx, amxx, amny, amxy in segs_a:
+        rx, ry = ax2 - ax1, ay2 - ay1
+        for bx1, by1, bx2, by2, bmnx, bmxx, bmny, bmxy in segs_b:
+            if amxx >= bmnx - 0.04 and amnx <= bmxx + 0.04 and amxy >= bmny - 0.04 and amny <= bmxy + 0.04:
+                sx, sy = bx2 - bx1, by2 - by1
+                denom = rx * sy - ry * sx
+                if abs(denom) > 1e-10:
+                    qpx, qpy = bx1 - ax1, by1 - ay1
+                    t = (qpx * sy - qpy * sx) / denom
+                    u = (qpx * ry - qpy * rx) / denom
+                    if 0.0 <= t <= 1.0 and 0.0 <= u <= 1.0:
+                        ix, iy = ax1 + t * rx, ay1 + t * ry
+                        d_orig = math.hypot(ix, iy)
+                        if d_orig <= max_km and d_orig < best_ix_d:
+                            best_ix_d = d_orig
+                            best_ix = (round(lat + iy / 110.574, 5), round(lng + ix / (111.32 * cos_lat), 5))
+            if best_ix is None:
+                for px, py in ((ax1, ay1), (ax2, ay2)):
+                    for qx, qy in ((bx1, by1), (bx2, by2)):
+                        d = math.hypot(px - qx, py - qy)
+                        if d < best_mid_d:
+                            best_mid_d = d
+                            mx, my = (px + qx) * 0.5, (py + qy) * 0.5
+                            best_mid = (round(lat + my / 110.574, 5), round(lng + mx / (111.32 * cos_lat), 5))
+
+    if best_ix is not None:
+        return best_ix
+    if best_mid is not None and best_mid_d <= 0.035:
+        return best_mid
+    return None
+
+
 def _tr_norm_stop_key(name):
     import unicodedata
     s = unicodedata.normalize("NFD", str(name or ""))
@@ -1630,6 +1696,8 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
                                 bk = (int(round(p[0] * ida_grid)), int(round(p[1] * ida_grid)))
                                 ida_buckets.setdefault(bk, []).append(p)
                     else:
+                        if mode == "metro":
+                            continue
                         if k1 in ida_hashes or k2 in ida_hashes or k1 in ret_hashes or k2 in ret_hashes:
                             continue
                         near_hits = sum(1 for p in pts if _near_ida(p, ida_buckets))
@@ -1690,7 +1758,8 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
                     ln["stops"].append({"name": st["name"], "lat": st["lat"], "lng": st["lng"]})
 
     lines = []
-    stop_buckets = {}
+    line_by_id = {}
+    buckets_by_key = {}
     for ln in valid_lines:
         itin = ln["itinerary"] if len(ln["itinerary"]) >= 2 else ln["stops"]
         dist_km = 0.0
@@ -1700,43 +1769,76 @@ def _tr_parse_overpass(raw_json, city_id, mode, center_lat, center_lng):
             "id": ln["id"],
             "name": ln["name"],
             "color": ln["color"],
-            "returnColor": ln["returnColor"],
+            "returnColor": ln["color"] if mode == "metro" else ln["returnColor"],
             "mode": mode,
             "segments": ln["segments"],
-            "returnSegments": ln["returnSegments"],
+            "returnSegments": [] if mode == "metro" else ln["returnSegments"],
             "stops": ln["stops"],
             "itinerary": itin,
             "distanceKm": round(dist_km, 1),
         }
         lines.append(line_out)
+        line_by_id[line_out["id"]] = line_out
         for st in ln["stops"]:
             kb = _tr_norm_stop_key(st["name"])
             if not kb:
                 continue
-            glat, glng = int(round(st["lat"] * 2800)), int(round(st["lng"] * 2800))
+            blist = buckets_by_key.setdefault(kb, [])
             bucket = None
-            for dlat in (-1, 0, 1):
-                for dlng in (-1, 0, 1):
-                    probe = stop_buckets.get((kb, glat + dlat, glng + dlng))
-                    if probe and _haversine_km(st["lat"], st["lng"], probe["lat"], probe["lng"]) <= 0.042:
-                        bucket = probe
-                        break
-                if bucket:
+            for probe in blist:
+                d = _haversine_km(st["lat"], st["lng"], probe["lat"], probe["lng"])
+                if d <= 0.042 or (d <= 0.28 and ln["id"] in probe["_ids"]):
+                    bucket = probe
                     break
-            if not bucket:
-                bucket = {"name": st["name"], "lat": st["lat"], "lng": st["lng"], "mode": mode, "lines": [], "_ids": set()}
-                stop_buckets[(kb, glat, glng)] = bucket
+            if bucket is None:
+                bucket = {"name": st["name"], "lat": st["lat"], "lng": st["lng"], "mode": mode, "lines": [], "_ids": set(), "_merged": False}
+                blist.append(bucket)
             if ln["id"] not in bucket["_ids"]:
                 bucket["_ids"].add(ln["id"])
                 bucket["lines"].append({"id": ln["id"], "color": ln["color"], "mode": mode})
 
+    if mode == "metro":
+        for blist in buckets_by_key.values():
+            if len(blist) < 2:
+                continue
+            for i in range(len(blist)):
+                if blist[i]["_merged"]:
+                    continue
+                for j in range(i + 1, len(blist)):
+                    if blist[j]["_merged"]:
+                        continue
+                    a, b = blist[i], blist[j]
+                    if _haversine_km(a["lat"], a["lng"], b["lat"], b["lng"]) > 0.16:
+                        continue
+                    if a["_ids"] & b["_ids"]:
+                        continue
+                    ln_a = line_by_id.get(a["lines"][0]["id"])
+                    ln_b = line_by_id.get(b["lines"][0]["id"])
+                    cross = _tr_find_line_crossing_near((a["lat"] + b["lat"]) * 0.5, (a["lng"] + b["lng"]) * 0.5, ln_a, ln_b, 0.20)
+                    if cross:
+                        for lo in b["lines"]:
+                            if lo["id"] not in a["_ids"]:
+                                a["_ids"].add(lo["id"])
+                                a["lines"].append(lo)
+                        a["lat"], a["lng"] = cross[0], cross[1]
+                        b["_merged"] = True
+
     lines.sort(key=lambda x: [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", str(x["id"]))])
+    max_cross_km = 0.09 if mode == "bus" else 0.22
     stops = []
     existing_keys = set()
-    for b in stop_buckets.values():
-        b["lines"].sort(key=lambda x: [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", str(x["id"]))])
-        stops.append({"name": b["name"], "lat": b["lat"], "lng": b["lng"], "mode": mode, "lines": b["lines"]})
-        existing_keys.add((_tr_norm_stop_key(b["name"]), int(round(b["lat"] * 2800)), int(round(b["lng"] * 2800))))
+    for blist in buckets_by_key.values():
+        for b in blist:
+            if b["_merged"]:
+                continue
+            b["lines"].sort(key=lambda x: [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", str(x["id"]))])
+            lat_s, lng_s = b["lat"], b["lng"]
+            if len(b["lines"]) >= 2:
+                cross = _tr_find_line_crossing_near(lat_s, lng_s, line_by_id.get(b["lines"][0]["id"]), line_by_id.get(b["lines"][1]["id"]), max_cross_km)
+                if cross:
+                    lat_s, lng_s = cross[0], cross[1]
+            stops.append({"name": b["name"], "lat": lat_s, "lng": lng_s, "mode": mode, "lines": b["lines"]})
+            existing_keys.add((_tr_norm_stop_key(b["name"]), int(round(lat_s * 2800)), int(round(lng_s * 2800))))
 
     if mode == "bus":
         for st in standalone_stops:
