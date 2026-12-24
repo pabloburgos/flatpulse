@@ -135,23 +135,26 @@
               </div>
             </div>
             <div class="guests-col">
-              <div class="stepper-row">
-                <div>
-                  <div style="font-weight:700;font-size:0.86rem;" id="popPeopleTitle">Personas</div>
-                  <div style="font-size:0.72rem;color:var(--text-secondary);" id="popPeopleHint">Para dividir el alquiler de piso entero</div>
+              <div class="guests-group-card">
+                <div class="stepper-row">
+                  <div>
+                    <div style="font-weight:700;font-size:0.86rem;" id="popPeopleTitle">Personas</div>
+                    <div style="font-size:0.72rem;color:var(--text-secondary);" id="popPeopleHint">Para dividir el alquiler de piso entero</div>
+                  </div>
+                  <div class="stepper-ctrls">
+                    <button type="button" class="icon-btn stepper-circle-btn" id="peopleMinusBtn" aria-label="Decrease people">−</button>
+                    <span class="num" style="font-weight:800;min-width:22px;text-align:center;" id="peopleStepperVal">3</span>
+                    <button type="button" class="icon-btn stepper-circle-btn" id="peoplePlusBtn" aria-label="Increase people">+</button>
+                  </div>
                 </div>
-                <div class="stepper-ctrls">
-                  <button type="button" class="icon-btn" id="peopleMinusBtn" aria-label="Decrease people">−</button>
-                  <span class="num" style="font-weight:800;min-width:22px;text-align:center;" id="peopleStepperVal">3</span>
-                  <button type="button" class="icon-btn" id="peoplePlusBtn" aria-label="Increase people">+</button>
+                <div class="guests-card-sep"></div>
+                <div class="stepper-row">
+                  <label for="splitToggleCheck" style="font-weight:600;font-size:0.83rem;cursor:pointer;" id="splitPerPersonLbl">Dividir precio por persona</label>
+                  <label class="ios-switch">
+                    <input type="checkbox" id="splitToggleCheck" checked>
+                    <span class="ios-slider"></span>
+                  </label>
                 </div>
-              </div>
-              <div class="stepper-row">
-                <label for="splitToggleCheck" style="font-weight:600;font-size:0.83rem;cursor:pointer;" id="splitPerPersonLbl">Dividir precio por persona</label>
-                <label class="ios-switch">
-                  <input type="checkbox" id="splitToggleCheck" checked>
-                  <span class="ios-slider"></span>
-                </label>
               </div>
               <div class="guests-extra-sec">
                 <div class="pop-sec-title" id="guestsQuickFiltersLbl">Filtros rápidos</div>
@@ -238,58 +241,62 @@
       </header>
 
       <div class="filter-toolbar">
-        <div class="search-filter-wrap">
-          <svg class="sf-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input id="streetFilterInput" class="search-filter-input" type="text" autocomplete="off" placeholder="Filtrar calle, distrito o metro…">
-        </div>
+        <div class="ft-left">
+          <div class="search-filter-wrap">
+            <svg class="sf-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="streetFilterInput" class="search-filter-input" type="text" autocomplete="off" placeholder="Filtrar calle, distrito o metro…">
+          </div>
 
-        <div class="inline-price-pill">
-          <input id="barMinPrice" class="inline-num-input" type="number" min="0" step="25" value="0" aria-label="Min price">
-          <span style="color:var(--text-muted);font-size:0.78rem;">–</span>
-          <input id="barMaxPrice" class="inline-num-input" type="number" min="0" step="25" value="450" aria-label="Max price">
-          <span class="num" style="font-size:0.76rem;color:var(--text-secondary);font-weight:700;" id="barPriceUnit">€</span>
-        </div>
+          <div class="inline-price-pill">
+            <input id="barMinPrice" class="inline-num-input" type="number" min="0" step="25" value="0" aria-label="Min price">
+            <span style="color:var(--text-muted);font-size:0.78rem;">–</span>
+            <input id="barMaxPrice" class="inline-num-input" type="number" min="0" step="25" value="450" aria-label="Max price">
+            <span class="num" style="font-size:0.76rem;color:var(--text-secondary);font-weight:700;" id="barPriceUnit">€</span>
+          </div>
 
-        <button type="button" class="pill-btn toolbar-icon-pill" id="openFiltersBtn" aria-label="Filtros">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-          <span class="tb-lbl" id="filtersBtnTxt">Filtros</span>
-          <span class="sp-micro-pill num hidden" id="activeFilterCount">0</span>
-        </button>
-
-        <div class="sort-pill-wrap">
-          <svg class="sort-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15l5 5 5-5"/><path d="M7 9l5-5 5 5"/></svg>
-          <select id="sortFilterSelect" class="pill-select sort-select" aria-label="Sort by">
-            <option value="price_asc" id="optSortAsc">Precio: menor a mayor</option>
-            <option value="price_desc" id="optSortDesc">Precio: mayor a menor</option>
-            <option value="value" id="optSortVal">Mejor €/m²</option>
-            <option value="largest" id="optSortArea">Más amplios</option>
-            <option value="metro" id="optSortMetro">Más cerca metro</option>
-          </select>
-        </div>
-
-        <button type="button" class="pill-btn primary-solid toolbar-icon-pill" id="liveScrapeBtn" aria-label="Buscar nuevos">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-          <span class="tb-lbl" id="liveScrapeTxt">Buscar nuevos</span>
-        </button>
-
-        <div class="segmented" role="group" aria-label="View mode">
-          <button type="button" class="seg-btn active" id="vSplitBtn" aria-label="Mixta" title="Mixta">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
-            <span class="seg-lbl">Mixta</span>
+          <button type="button" class="pill-btn toolbar-icon-pill" id="openFiltersBtn" aria-label="Filtros">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span class="tb-lbl" id="filtersBtnTxt">Filtros</span>
+            <span class="sp-micro-pill num hidden" id="activeFilterCount">0</span>
           </button>
-          <button type="button" class="seg-btn" id="vGridBtn" aria-label="Lista" title="Lista">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-            <span class="seg-lbl">Lista</span>
-          </button>
-          <button type="button" class="seg-btn" id="vMapBtn" aria-label="Mapa" title="Mapa">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
-            <span class="seg-lbl">Mapa</span>
-          </button>
+
+          <div class="sort-pill-wrap">
+            <svg class="sort-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15l5 5 5-5"/><path d="M7 9l5-5 5 5"/></svg>
+            <select id="sortFilterSelect" class="pill-select sort-select" aria-label="Sort by">
+              <option value="price_asc" id="optSortAsc">Precio: menor a mayor</option>
+              <option value="price_desc" id="optSortDesc">Precio: mayor a menor</option>
+              <option value="value" id="optSortVal">Mejor €/m²</option>
+              <option value="largest" id="optSortArea">Más amplios</option>
+              <option value="metro" id="optSortMetro">Más cerca metro</option>
+            </select>
+          </div>
         </div>
 
-        <div class="results-meta" aria-live="polite">
-          <strong class="num" style="color:var(--text-primary);" id="resultsCountVal">16</strong>
-          <span id="resultsCountLbl">resultados</span>
+        <div class="ft-right">
+          <div class="results-meta" aria-live="polite">
+            <strong class="num" style="color:var(--text-primary);" id="resultsCountVal">16</strong>
+            <span id="resultsCountLbl">resultados</span>
+          </div>
+
+          <div class="segmented" role="group" aria-label="View mode">
+            <button type="button" class="seg-btn active" id="vSplitBtn" aria-label="Mixta" title="Mixta">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+              <span class="seg-lbl">Mixta</span>
+            </button>
+            <button type="button" class="seg-btn" id="vGridBtn" aria-label="Lista" title="Lista">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+              <span class="seg-lbl">Lista</span>
+            </button>
+            <button type="button" class="seg-btn" id="vMapBtn" aria-label="Mapa" title="Mapa">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+              <span class="seg-lbl">Mapa</span>
+            </button>
+          </div>
+
+          <button type="button" class="pill-btn primary-solid toolbar-icon-pill" id="liveScrapeBtn" aria-label="Buscar nuevos">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            <span class="tb-lbl" id="liveScrapeTxt">Buscar nuevos</span>
+          </button>
         </div>
       </div>
     </div>
@@ -373,75 +380,13 @@
     <footer class="legal-disclaimer" id="listDisclaimer"></footer>
   </div>
 
-  <!-- PRECISION TITANIUM OPTICAL LOUPE WIPE TRANSITION LAYER -->
+  <!-- CLEAN CHILL WHITE MAGNIFYING GLASS TRANSITION LAYER -->
   <div id="searchLensOverlay" class="search-lens-overlay hidden" aria-hidden="true">
-    <div class="lens-sweep-beam" id="lensSweepBeam"></div>
-    <div class="optical-lens-rig" id="opticalLensRig">
-      <div class="optical-lens-handle" id="opticalLensHandle">
-        <svg viewBox="0 0 36 164" fill="none" xmlns="http://www.w3.org/2000/svg" width="36" height="164">
-          <defs>
-            <linearGradient id="loupeFerrule" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#1E1F2A"/>
-              <stop offset="28%" stop-color="#9CA3B8"/>
-              <stop offset="52%" stop-color="#E5E9F5"/>
-              <stop offset="76%" stop-color="#4A4E68"/>
-              <stop offset="100%" stop-color="#12131A"/>
-            </linearGradient>
-            <linearGradient id="loupeGrip" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#0B0C12"/>
-              <stop offset="24%" stop-color="#2A2D42"/>
-              <stop offset="48%" stop-color="#52567A"/>
-              <stop offset="75%" stop-color="#1D1F2E"/>
-              <stop offset="100%" stop-color="#07080C"/>
-            </linearGradient>
-            <linearGradient id="loupeCap" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#312E81"/>
-              <stop offset="45%" stop-color="#8F92FF"/>
-              <stop offset="100%" stop-color="#1E1B4B"/>
-            </linearGradient>
-          </defs>
-          <!-- Machined neck collar & ferrule -->
-          <path d="M10 0 H26 L23 18 H13 Z" fill="url(#loupeFerrule)"/>
-          <rect x="11.5" y="18" width="13" height="6" rx="2" fill="url(#loupeCap)"/>
-          <!-- Anodized tapered handle shaft -->
-          <path d="M10.5 24 H25.5 L27.5 148 Q27.5 156 18 156 Q8.5 156 8.5 148 Z" fill="url(#loupeGrip)"/>
-          <!-- Subtle knurled grip bands -->
-          <line x1="11" y1="44" x2="25" y2="44" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
-          <line x1="11" y1="50" x2="25" y2="50" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-          <line x1="11" y1="128" x2="25" y2="128" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-          <line x1="10.5" y1="134" x2="25.5" y2="134" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
-          <!-- Precision end ring accent -->
-          <rect x="10.5" y="142" width="15" height="3.5" rx="1.75" fill="url(#loupeCap)" opacity="0.85"/>
-        </svg>
-      </div>
-      <div class="optical-lens-glass" id="opticalLensGlass">
-        <div class="optical-lens-chromatic"></div>
-        <div class="optical-lens-caustic"></div>
-        <svg class="optical-lens-specular" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="studioArc" x1="30" y1="30" x2="145" y2="90" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="rgba(255,255,255,0.82)"/>
-              <stop offset="55%" stop-color="rgba(224,231,255,0.42)"/>
-              <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
-            </linearGradient>
-            <linearGradient id="rimTick" x1="0" y1="0" x2="220" y2="220" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="rgba(224,231,255,0.52)"/>
-              <stop offset="50%" stop-color="rgba(143,146,255,0.22)"/>
-              <stop offset="100%" stop-color="rgba(251,191,36,0.24)"/>
-            </linearGradient>
-          </defs>
-          <!-- Micro-engraved optical degree collar -->
-          <circle cx="110" cy="110" r="100" stroke="url(#rimTick)" stroke-width="1.2" stroke-dasharray="1.5 9.5"/>
-          <circle cx="110" cy="110" r="95" stroke="rgba(255,255,255,0.16)" stroke-width="0.75"/>
-          <!-- Primary curved crown-glass studio reflection -->
-          <path d="M40 94 A74 74 0 0 1 130 39" stroke="url(#studioArc)" stroke-width="7.5" stroke-linecap="round"/>
-          <!-- Crisp secondary pinpoint glint -->
-          <circle cx="48" cy="112" r="2.6" fill="rgba(255,255,255,0.78)"/>
-          <!-- Subtle opposing warm/cool internal bounce -->
-          <path d="M174 134 A72 72 0 0 1 124 180" stroke="rgba(56,189,248,0.34)" stroke-width="3" stroke-linecap="round"/>
-        </svg>
-      </div>
-      <div class="optical-lens-bezel"></div>
+    <div class="chill-loupe-icon" id="chillLoupeIcon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="84" height="84">
+        <circle cx="11" cy="11" r="8"/>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
     </div>
   </div>
 

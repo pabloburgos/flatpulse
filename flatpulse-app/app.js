@@ -706,6 +706,7 @@
     renderBudgetPopover();
     renderPlatformFilterGroup();
     syncBudgetInputs();
+    syncFlatEUComboboxes();
     if (!$('appView').classList.contains('hidden')) renderExplorer();
     if (!$('listingView').classList.contains('hidden') && state.activeListingId) renderListingPage();
   }
@@ -1381,10 +1382,11 @@
 
   function playLensToGlobeTransition(originRect, overlay, landingView, myToken) {
     const lensOverlay = $('searchLensOverlay');
-    const rig = $('opticalLensRig');
-    const handle = $('opticalLensHandle');
-    const canvas = $('scanGlobeCanvas');
-    if (!lensOverlay || !rig || !handle || !overlay) {
+    const loupe = $('chillLoupeIcon');
+    const heroWrap = $('mainContent');
+    const heroTitle = $('heroTitle');
+    const stage = overlay ? overlay.querySelector('.scanner-stage') : null;
+    if (!lensOverlay || !loupe || !overlay) {
       return Promise.resolve();
     }
 
@@ -1392,42 +1394,39 @@
     const vh = window.innerHeight;
     const sx = originRect ? (originRect.left + originRect.width * 0.5) : vw * 0.78;
     const sy = originRect ? (originRect.top + originRect.height * 0.5) : vh * 0.5;
-    const baseSize = 220;
-    const startScale = originRect ? Math.max(0.20, (originRect.width || 46) / baseSize) : 0.22;
-    const sweepStartX = Math.min(vw - 36, Math.max(sx, vw * 0.88));
-    const sweepEndX = -48;
-    const sweepY = vh * 0.45;
-    const beam = $('lensSweepBeam');
-    const stage = overlay.querySelector('.scanner-stage');
+    const titleRect = heroTitle ? heroTitle.getBoundingClientRect() : { left: vw * 0.22, right: vw * 0.78, top: vh * 0.34, bottom: vh * 0.42 };
+    const titleCy = (titleRect.top + titleRect.bottom) * 0.5;
 
-    overlay.classList.add('lens-masked');
-    overlay.style.opacity = '1';
-    overlay.style.clipPath = `inset(0px 0px 0px ${vw}px)`;
-    if (stage) stage.style.transform = 'scale(0.94)';
-    if (landingView) {
-      landingView.classList.add('lens-wiping');
-      landingView.style.clipPath = 'inset(0px 0px 0px 0px)';
-    }
+    // Fluid cubic Bezier arc: button -> swoop right above title -> glide smoothly left over title
+    const p0x = sx, p0y = sy;
+    const p1x = sx + 48, p1y = titleCy - 68;
+    const p2x = titleRect.left + (titleRect.right - titleRect.left) * 0.36, p2y = titleCy + 28;
+    const p3x = Math.max(40, titleRect.left - 80), p3y = titleCy - 18;
+
+    overlay.style.opacity = '0';
+    if (stage) stage.style.transform = 'scale(0.92)';
     lensOverlay.classList.remove('hidden');
 
-    const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
-    const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
+    const totalMs = 740;
     const t0 = performance.now();
-    const totalMs = 880;
+    const bez = (t, a, b, c, d) => {
+      const mt = 1 - t;
+      return mt * mt * mt * a + 3 * mt * mt * t * b + 3 * mt * t * t * c + t * t * t * d;
+    };
+    const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
     return new Promise((resolve) => {
       const cleanup = () => {
-        overlay.classList.remove('lens-masked');
-        overlay.style.clipPath = '';
-        if (stage) stage.style.transform = '';
-        if (beam) beam.style.opacity = '0';
         lensOverlay.classList.add('hidden');
-        if (landingView) {
-          landingView.classList.add('hidden');
-          landingView.classList.remove('lens-wiping', 'lens-receding', 'view-leaving');
-          landingView.style.clipPath = '';
+        loupe.style.opacity = '0';
+        if (heroWrap) {
+          heroWrap.style.maskImage = '';
+          heroWrap.style.webkitMaskImage = '';
+          heroWrap.style.opacity = '';
+          heroWrap.style.transform = '';
         }
+        if (stage) stage.style.transform = '';
+        overlay.style.opacity = '1';
       };
 
       const step = (now) => {
@@ -1436,59 +1435,33 @@
           resolve();
           return;
         }
-        const elapsed = now - t0;
-        const p = Math.min(1, elapsed / totalMs);
+        const raw = Math.min(1, (now - t0) / totalMs);
+        const t = easeInOut(raw);
 
-        let x, y, sc, rot, rigOp, handleOp, beamOp = 0, sweepX = vw;
-        if (elapsed <= 210) {
-          // Beat 1: Precision optical loupe lifts straight out of the search button
-          const t = easeOut(elapsed / 210);
-          x = sx + (sweepStartX - sx) * t;
-          y = sy + (sweepY - sy) * t;
-          sc = startScale + (0.82 - startScale) * t;
-          rot = -14 * t;
-          rigOp = Math.min(1, t * 2.4);
-          handleOp = Math.min(1, t * 1.8);
-          sweepX = vw;
-        } else if (elapsed <= 610) {
-          // Beat 2: Right-to-left wipe — erases title + search pill, reveals 3D Earth globe directly behind!
-          const t = easeInOut((elapsed - 210) / 400);
-          x = sweepStartX + (sweepEndX - sweepStartX) * t;
-          y = sweepY + Math.sin(t * Math.PI * 2) * 18;
-          sc = 0.82 + 0.08 * Math.sin(t * Math.PI);
-          rot = -14 + 22 * t;
-          rigOp = 1;
-          handleOp = 1;
-          sweepX = Math.max(0, Math.min(vw, x));
-          beamOp = Math.sin(t * Math.PI) * 0.72;
-          if (stage) stage.style.transform = `scale(${(0.94 + 0.06 * t).toFixed(4)})`;
-        } else {
-          // Beat 3: Loupe exits gracefully left while the full 3D globe owns the stage
-          const t = easeOut((elapsed - 610) / (totalMs - 610));
-          x = sweepEndX - 110 * t;
-          y = sweepY + 12 * t;
-          sc = 0.82 - 0.24 * t;
-          rot = 8 + 10 * t;
-          rigOp = Math.max(0, 1 - t * 1.3);
-          handleOp = rigOp;
-          sweepX = 0;
-          if (stage) stage.style.transform = 'scale(1)';
+        const x = bez(t, p0x, p1x, p2x, p3x);
+        const y = bez(t, p0y, p1y, p2y, p3y);
+        const scale = 0.28 + Math.sin(Math.min(1, raw * 1.15) * Math.PI * 0.72) * 0.86;
+        const rot = -10 + 18 * Math.sin(raw * Math.PI);
+        const op = raw < 0.14 ? raw / 0.14 : (raw > 0.78 ? Math.max(0, (1 - raw) / 0.22) : 1);
+
+        loupe.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
+        loupe.style.opacity = op.toFixed(3);
+
+        // Soft feathered horizontal dissolve across hero content ONLY (header stays intact!)
+        if (heroWrap) {
+          const wipePct = Math.max(-24, Math.min(115, 112 - raw * 136));
+          const grad = `linear-gradient(90deg, #000 ${wipePct.toFixed(1)}%, transparent ${(wipePct + 24).toFixed(1)}%)`;
+          heroWrap.style.maskImage = grad;
+          heroWrap.style.webkitMaskImage = grad;
+          heroWrap.style.opacity = Math.max(0, 1 - Math.max(0, raw - 0.12) * 1.35).toFixed(3);
+          heroWrap.style.transform = `translate3d(0, ${(-raw * 14).toFixed(1)}px, 0)`;
         }
 
-        const rightInset = Math.max(0, vw - sweepX);
-        if (landingView) landingView.style.clipPath = `inset(0px ${rightInset.toFixed(1)}px 0px 0px)`;
-        overlay.style.clipPath = `inset(0px 0px 0px ${sweepX.toFixed(1)}px)`;
+        const rev = Math.max(0, Math.min(1, (raw - 0.18) / 0.72));
+        overlay.style.opacity = rev.toFixed(3);
+        if (stage) stage.style.transform = `scale(${(0.92 + 0.08 * rev).toFixed(4)})`;
 
-        if (beam) {
-          beam.style.transform = `translate3d(${sweepX.toFixed(1)}px, 0, 0)`;
-          beam.style.opacity = beamOp.toFixed(3);
-        }
-        rig.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
-        rig.style.opacity = rigOp.toFixed(3);
-        handle.style.transform = 'translateY(112px) rotate(-38deg)';
-        handle.style.opacity = handleOp.toFixed(3);
-
-        if (p < 1) {
+        if (raw < 1) {
           requestAnimationFrame(step);
         } else {
           cleanup();
@@ -1697,16 +1670,22 @@
       if (myToken === transitionToken) {
         renderExplorer();
         if (!state.reducedMotion) {
-          // Pre-position MapLibre at an elevated 3D orbital approach angle (only ~3 zooms out -> fast tiles!)
+          // Ensure appView is visible underneath ready to zoom in cleanly as globe dives into city pin
+          landingView.classList.add('hidden');
+          $('listingView').classList.add('hidden');
+          appView.classList.remove('hidden');
+          appView.classList.add('app-view-zoom-in');
+          syncBudgetInputs();
+          renderExplorer();
+
           if (map) {
             try {
               isProgrammaticMapMove = true;
               map.resize();
-              map.jumpTo({ center: [city.lng, city.lat], zoom: 9.2, pitch: 52, bearing: -22 });
+              map.jumpTo({ center: [city.lng, city.lat], zoom: 10.2, pitch: 36, bearing: -14 });
             } catch {}
           }
 
-          // Compute exact city beacon pixel offset so the globe dives straight into that city
           const canvas = $('scanGlobeCanvas');
           const orbitRing = $('globeOrbitLogos');
           const textBlk = overlay.querySelector('.scanner-text-block');
@@ -1714,29 +1693,34 @@
           let ox = 0, oy = 0;
           if (window.FlatEUGlobe && typeof window.FlatEUGlobe.getTargetScreenPos === 'function' && canvas) {
             const pos = window.FlatEUGlobe.getTargetScreenPos(canvas, elapsedSec, { lat: city.lat, lng: city.lng });
-            ox = (pos.cssSize * 0.5 - pos.targetSx) * 1.4;
-            oy = (pos.cssSize * 0.5 - pos.targetSy) * 1.4;
+            ox = (pos.cssSize * 0.5 - pos.targetSx) * 2.2;
+            oy = (pos.cssSize * 0.5 - pos.targetSy) * 2.2;
           }
 
-          // Orbital Dive Out of the 3D Dotted Earth (pure GPU transform + opacity)
+          // Zoom straight into the destination city beacon on the 3D Dotted Earth
           if (canvas) {
-            canvas.style.transition = 'transform 380ms cubic-bezier(0.32, 0, 0.2, 1), opacity 340ms ease';
-            canvas.style.transform = `translate3d(${ox.toFixed(1)}px, ${oy.toFixed(1)}px, 0) scale(3.2)`;
+            canvas.style.transition = 'transform 480ms cubic-bezier(0.4, 0, 0.15, 1), opacity 360ms ease 100ms';
+            canvas.style.transform = `translate3d(${ox.toFixed(1)}px, ${oy.toFixed(1)}px, 0) scale(4.6)`;
             canvas.style.opacity = '0';
           }
           if (orbitRing) {
-            orbitRing.style.transition = 'transform 320ms ease, opacity 260ms ease';
-            orbitRing.style.transform = 'scale(1.08)';
+            orbitRing.style.transition = 'transform 300ms ease, opacity 240ms ease';
+            orbitRing.style.transform = 'scale(1.12)';
             orbitRing.style.opacity = '0';
           }
           if (textBlk) {
-            textBlk.style.transition = 'transform 260ms ease, opacity 240ms ease';
-            textBlk.style.transform = 'translate3d(0, 12px, 0) scale(0.98)';
+            textBlk.style.transition = 'transform 240ms ease, opacity 200ms ease';
+            textBlk.style.transform = 'translate3d(0, 10px, 0)';
             textBlk.style.opacity = '0';
           }
-          overlay.style.opacity = '0';
 
-          // Start 3D aerial swoop & staggered card entrance right as the globe melts away
+          await new Promise((r) => setTimeout(r, 160));
+
+          // Seamless cross-reveal: listings + map rise effortlessly out of the zooming city pin!
+          overlay.style.opacity = '0';
+          appView.classList.remove('view-entering');
+          requestAnimationFrame(() => appView.classList.remove('app-view-zoom-in'));
+
           const grid = $('cardsGrid');
           if (grid) {
             grid.classList.remove('cards-stagger');
@@ -1744,7 +1728,6 @@
             grid.classList.add('cards-stagger');
             setTimeout(() => grid.classList.remove('cards-stagger'), 750);
           }
-          appView.classList.remove('view-entering');
 
           if (map) {
             try {
@@ -1753,7 +1736,7 @@
                 zoom: 12.2,
                 pitch: isMap3D ? 55 : 0,
                 bearing: 0,
-                duration: 920,
+                duration: 780,
                 easing: (t) => 1 - Math.pow(1 - t, 3)
               });
               setTimeout(() => {
@@ -1764,20 +1747,19 @@
                     state.mapZoom = map.getZoom();
                   } catch {}
                 }
-              }, 960);
+              }, 820);
             } catch {
               isProgrammaticMapMove = false;
             }
           }
 
-          await new Promise((r) => setTimeout(r, 380));
-          // Reset inline dive styles cleanly for next search
+          await new Promise((r) => setTimeout(r, 340));
           if (canvas) { canvas.style.transition = ''; canvas.style.transform = ''; canvas.style.opacity = ''; }
           if (orbitRing) { orbitRing.style.transition = ''; orbitRing.style.transform = ''; orbitRing.style.opacity = ''; }
           if (textBlk) { textBlk.style.transition = ''; textBlk.style.transform = ''; textBlk.style.opacity = ''; }
           overlay.style.opacity = '';
         } else {
-          appView.classList.remove('view-entering');
+          appView.classList.remove('view-entering', 'app-view-zoom-in');
         }
         stopGlobeAnimation();
         overlay.classList.add('hidden');
@@ -3828,6 +3810,13 @@
       landingView.classList.remove('lens-receding', 'lens-wiping');
       landingView.style.clipPath = '';
     }
+    const heroWrap = $('mainContent');
+    if (heroWrap) {
+      heroWrap.style.maskImage = '';
+      heroWrap.style.webkitMaskImage = '';
+      heroWrap.style.opacity = '';
+      heroWrap.style.transform = '';
+    }
     const appView = $('appView');
     appView.classList.add('hidden');
     appView.classList.remove('view-entering');
@@ -4416,6 +4405,7 @@
     ['landSettingsBtn', 'appSettingsBtn', 'listSettingsBtn'].forEach((id) => {
       $(id).onclick = () => {
         setSettingsTab(activeSettingsTab);
+        syncFlatEUComboboxes();
         $('settingsDrawer').classList.remove('hidden');
         refreshPartnerKeysStatus();
       };
@@ -4568,9 +4558,138 @@
     }
   }
 
+  // ==================== CUSTOM FLATEU COMBOBOXES ====================
+  const flateuCombos = [];
+  let activeComboClose = null;
+
+  function closeAllFlatEUComboboxes() {
+    if (activeComboClose) {
+      activeComboClose();
+      activeComboClose = null;
+    }
+  }
+
+  function enhanceFlatEUSelect(selectId, isSettings = false) {
+    const sel = $(selectId);
+    if (!sel || sel.dataset.feCombo === '1') return;
+    sel.dataset.feCombo = '1';
+    sel.classList.add('flateu-native-select-hidden');
+    sel.tabIndex = -1;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'flateu-combo-btn' + (isSettings ? ' is-settings' : '');
+    btn.id = selectId + 'ComboBtn';
+    btn.setAttribute('aria-haspopup', 'listbox');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML = `<span class="flateu-combo-lbl"></span><svg class="flateu-combo-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
+    sel.parentNode.insertBefore(btn, sel.nextSibling);
+
+    const menu = document.createElement('div');
+    menu.className = 'flateu-combo-menu hidden';
+    menu.setAttribute('role', 'listbox');
+    document.body.appendChild(menu);
+
+    const syncLabel = () => {
+      const opt = sel.options[sel.selectedIndex] || sel.options[0];
+      const lbl = btn.querySelector('.flateu-combo-lbl');
+      if (lbl && opt) lbl.textContent = opt.textContent;
+    };
+
+    const buildMenu = () => {
+      menu.innerHTML = Array.from(sel.options).map((o) => {
+        const active = o.value === sel.value;
+        return `<button type="button" role="option" aria-selected="${active}" class="flateu-combo-opt${active ? ' selected' : ''}" data-val="${escapeHtml(o.value)}"><span>${escapeHtml(o.textContent)}</span><svg class="flateu-combo-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>`;
+      }).join('');
+      menu.querySelectorAll('.flateu-combo-opt').forEach((item) => {
+        item.onclick = (e) => {
+          e.stopPropagation();
+          const val = item.getAttribute('data-val');
+          if (sel.value !== val) {
+            sel.value = val;
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          syncLabel();
+          closeMenu();
+          btn.focus();
+        };
+      });
+    };
+
+    const closeMenu = () => {
+      menu.classList.add('hidden');
+      btn.setAttribute('aria-expanded', 'false');
+    };
+
+    const openMenu = () => {
+      closeAllFlatEUComboboxes();
+      closeFloatingMenus();
+      buildMenu();
+      menu.classList.remove('hidden');
+      btn.setAttribute('aria-expanded', 'true');
+      const r = btn.getBoundingClientRect();
+      menu.style.minWidth = `${Math.max(196, Math.round(r.width))}px`;
+      const mh = Math.min(280, menu.scrollHeight || 220);
+      const spaceBelow = window.innerHeight - r.bottom - 10;
+      const top = spaceBelow >= mh || spaceBelow >= r.top ? (r.bottom + 6) : Math.max(8, r.top - mh - 6);
+      const left = Math.max(8, Math.min(window.innerWidth - Math.max(196, r.width) - 8, r.left));
+      menu.style.top = `${Math.round(top)}px`;
+      menu.style.left = `${Math.round(left)}px`;
+      activeComboClose = closeMenu;
+    };
+
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      if (menu.classList.contains('hidden')) openMenu();
+      else closeAllFlatEUComboboxes();
+    };
+    btn.onkeydown = (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (menu.classList.contains('hidden')) openMenu();
+        const opts = Array.from(menu.querySelectorAll('.flateu-combo-opt'));
+        const cur = Math.max(0, opts.findIndex((x) => x.classList.contains('selected')));
+        const next = opts[(cur + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length];
+        if (next) next.focus();
+      }
+    };
+    menu.onkeydown = (e) => {
+      if (e.key === 'Escape') { closeAllFlatEUComboboxes(); btn.focus(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const opts = Array.from(menu.querySelectorAll('.flateu-combo-opt'));
+        const cur = opts.indexOf(document.activeElement);
+        const next = opts[(cur + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length];
+        if (next) next.focus();
+      }
+    };
+
+    syncLabel();
+    flateuCombos.push({ syncLabel, closeMenu });
+  }
+
+  function initFlatEUComboboxes() {
+    enhanceFlatEUSelect('sortFilterSelect', false);
+    enhanceFlatEUSelect('setLangSelect', true);
+    enhanceFlatEUSelect('setCurrSelect', true);
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.flateu-combo-btn') && !e.target.closest('.flateu-combo-menu')) {
+        closeAllFlatEUComboboxes();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAllFlatEUComboboxes();
+    });
+  }
+
+  function syncFlatEUComboboxes() {
+    flateuCombos.forEach((c) => c.syncLabel());
+  }
+
   populateSettingsLangSelect();
   initLandingExtras();
   const applyInitialExploreHash = bindEvents();
+  initFlatEUComboboxes();
   const initialHash = location.hash || '';
   const hasInitialExplore = applyInitialExploreHash(initialHash);
   applyTheme();
