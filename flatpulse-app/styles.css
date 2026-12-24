@@ -1727,7 +1727,44 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 .compare-table tbody tr:nth-child(odd) { background: var(--hover-tint); }
 .compare-table th { color: var(--text-muted); font-weight: 600; width: 140px; }
 
-/* ================= 3D DOTTED EARTH GLOBE & CHILL WHITE LOUPE ================= */
+/* ================= 3D DOTTED EARTH GLOBE & INDIGO PILL FLOOD ================= */
+.sp-indigo-fill {
+  position: absolute;
+  right: 6px; top: 50%;
+  width: 53px; height: 53px;
+  margin-top: -26.5px;
+  border-radius: 50%;
+  background: var(--brand-indigo);
+  pointer-events: none;
+  z-index: 4;
+  transform: scale(0.4);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.search-pill.pill-flooding .sp-indigo-fill {
+  opacity: 1;
+  transform: scale(44);
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+}
+.search-pill.pill-flooding .sp-seg,
+.search-pill.pill-flooding .sp-cta {
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+#landingView.pill-clearing .hero-title,
+#landingView.pill-clearing .portal-marquee,
+#landingView.pill-clearing .legal-disclaimer {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out);
+  pointer-events: none;
+}
+#landingView.pill-dissolving .search-pill-shell {
+  opacity: 0;
+  transform: scale(0.94);
+  transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out);
+  pointer-events: none;
+}
 #appView .explorer-layout {
   transition: filter 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease;
 }
@@ -1737,33 +1774,6 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   opacity: 0.72;
   will-change: filter, transform, opacity;
 }
-.search-lens-overlay {
-  position: fixed; inset: 0; z-index: 2750;
-  pointer-events: none; overflow: hidden;
-}
-.loupe-eraser-canvas {
-  position: fixed;
-  top: 62px; left: 0;
-  width: 100vw;
-  height: calc(100dvh - 62px);
-  z-index: 2680;
-  pointer-events: none;
-}
-.chill-loupe-icon {
-  position: fixed; left: 0; top: 0;
-  z-index: 2760;
-  width: 84px; height: 84px;
-  margin-left: -42px; margin-top: -42px;
-  color: #FFFFFF;
-  display: grid; place-items: center;
-  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.36));
-  opacity: 0;
-  will-change: transform, opacity;
-}
-[data-theme="light"] .chill-loupe-icon {
-  color: #111116;
-  filter: drop-shadow(0 8px 20px rgba(17, 17, 22, 0.16));
-}
 .scanner-backdrop {
   position: fixed; top: 62px; left: 0; right: 0; bottom: 0; z-index: 2600;
   background: var(--bg-base);
@@ -1771,8 +1781,30 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   opacity: 1;
   will-change: opacity;
 }
+.scanner-backdrop::before {
+  content: "";
+  position: absolute;
+  top: 50%; left: 50%;
+  width: min(76vw, 820px);
+  height: min(64vh, 540px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, var(--ambient-glow) 0%, transparent 70%);
+  filter: blur(84px);
+  pointer-events: none;
+  z-index: 0;
+}
+.scanner-backdrop.diving-fullscreen {
+  top: 0;
+  z-index: 2950;
+}
+.scanner-backdrop.diving-fullscreen::before {
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
 .scanner-backdrop.leaving { opacity: 0; pointer-events: none; }
 .scanner-stage {
+  position: relative; z-index: 1;
   width: 100%; max-width: 680px; display: flex; flex-direction: column; align-items: center; gap: 20px;
   background: transparent; border: none; box-shadow: none;
 }

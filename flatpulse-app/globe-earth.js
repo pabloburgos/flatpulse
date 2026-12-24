@@ -232,7 +232,7 @@
     const targetName = opts.name || 'Varsovia';
     const diveT = Math.max(0, Math.min(1, Number(opts.diveT) || 0));
     const dEase = diveT * diveT * (3 - 2 * diveT);
-    const zoomMul = diveT > 0 ? Math.pow(15, Math.pow(diveT, 1.35)) : 1;
+    const zoomMul = diveT > 0 ? Math.pow(26, Math.pow(diveT, 1.38)) : 1;
 
     const baseRadius = isFinite(opts.baseRadius) ? Number(opts.baseRadius) : (Math.min(cssW, cssH) * 0.42);
     const originCx = isFinite(opts.originCx) ? Number(opts.originCx) : (cssW * 0.5);
@@ -531,20 +531,21 @@
       }
     }
 
-    // Natural luminous indigo wash emerging from deep inside the zoomed destination city
-    if (diveT > 0.42) {
-      const washT = Math.max(0, Math.min(1, (diveT - 0.42) / 0.58));
-      const washA = Math.pow(washT, 1.35);
-      const maxR = Math.hypot(cssW, cssH) * 0.85;
-      const gR = Math.max(40, maxR * (0.28 + 0.72 * washT));
+    // Natural smooth luminous indigo wash emerging from deep inside the zoomed destination city
+    if (diveT > 0.50) {
+      const washT = Math.max(0, Math.min(1, (diveT - 0.50) / 0.50));
+      const washA = Math.pow(washT, 1.85);
+      const maxR = Math.hypot(cssW, cssH) * 0.92;
+      const gR = Math.max(60, maxR * (0.22 + 0.78 * washT));
       const wGrad = ctx.createRadialGradient(targetPr.sx, targetPr.sy, 8, targetPr.sx, targetPr.sy, gR);
-      wGrad.addColorStop(0, `rgba(143, 146, 255, ${Math.min(1, washA * 1.15).toFixed(3)})`);
+      wGrad.addColorStop(0, `rgba(143, 146, 255, ${Math.min(1, washA * 1.12).toFixed(3)})`);
       wGrad.addColorStop(0.45, `rgba(94, 98, 240, ${washA.toFixed(3)})`);
-      wGrad.addColorStop(1, `rgba(76, 79, 224, ${Math.min(1, Math.pow(washT, 1.8) * 1.05).toFixed(3)})`);
+      wGrad.addColorStop(1, `rgba(76, 79, 224, ${Math.min(1, Math.pow(washT, 2.2) * 1.05).toFixed(3)})`);
       ctx.fillStyle = wGrad;
       ctx.fillRect(0, 0, cssW, cssH);
-      if (washT > 0.88) {
-        ctx.fillStyle = `rgba(94, 98, 240, ${((washT - 0.88) / 0.12).toFixed(3)})`;
+      if (washT > 0.84) {
+        const solidA = Math.min(1, (washT - 0.84) / 0.16);
+        ctx.fillStyle = `rgba(94, 98, 240, ${solidA.toFixed(3)})`;
         ctx.fillRect(0, 0, cssW, cssH);
       }
     }
