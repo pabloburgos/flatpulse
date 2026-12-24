@@ -22,11 +22,12 @@
     bus: 14
   };
   const STOP_PAUSE_SEC = 1.1;
-  const TARGET_FRAME_MS = 33; // ~30fps throttle for smooth, low-CPU animation
+  const TARGET_FRAME_MS = 50; // ~20fps smooth GeoJSON extrusion updates (low CPU)
 
   let mapRef = null;
   let enabled = false;
   let reducedMotion = false;
+  let isInteracting = false;
   let vehicles = [];
   let rafId = null;
   let lastFrameTs = 0;
@@ -360,13 +361,14 @@
       return;
     }
     if (ts - lastFrameTs < TARGET_FRAME_MS) return;
-    const dt = lastAnimTs ? Math.min(0.12, (ts - lastAnimTs) / 1000) : 0.033;
+    const dt = lastAnimTs ? Math.min(0.12, (ts - lastAnimTs) / 1000) : 0.05;
     lastFrameTs = ts;
     lastAnimTs = ts;
 
     if (!reducedMotion) {
       stepSimulation(dt);
     }
+    if (isInteracting || (mapRef.getZoom && mapRef.getZoom() < 11.2)) return;
     renderFrame();
   }
 
@@ -384,9 +386,31 @@
     }
   }
 
+  function onMapMoveStart() { isInteracting = true; }
+  function onMapMoveEnd() {
+    isInteracting = false;
+    if (enabled && vehicles.length && mapRef && (!mapRef.getZoom || mapRef.getZoom() >= 11.2)) {
+      renderFrame();
+    }
+  }
+
   function attach(map) {
+    if (mapRef && mapRef !== map) {
+      try {
+        mapRef.off('movestart', onMapMoveStart);
+        mapRef.off('moveend', onMapMoveEnd);
+      } catch {}
+    }
     mapRef = map;
-    if (mapRef) ensureLayers(mapRef);
+    if (mapRef) {
+      ensureLayers(mapRef);
+      try {
+        mapRef.off('movestart', onMapMoveStart);
+        mapRef.off('moveend', onMapMoveEnd);
+        mapRef.on('movestart', onMapMoveStart);
+        mapRef.on('moveend', onMapMoveEnd);
+      } catch {}
+    }
     if (enabled && vehicles.length) {
       renderFrame();
       startLoop();

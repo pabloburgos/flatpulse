@@ -272,6 +272,21 @@
   let mapActivePopup = null;
   let mapResizeObserver = null;
   let markers = {};
+  let flatsById = new Map();
+  let pendingMapFlats = [];
+  let currentMapFeaturesById = new Map();
+  let lastMapFlatsSig = '';
+  let hoveredMapFlatId = null;
+  let renderedCardList = [];
+  let renderedCardCount = 0;
+  let cardsSentinelObserver = null;
+  const CARDS_BATCH_SIZE = 36;
+  let lastExplorerScrollTop = 0;
+  let listingTransitionToken = 0;
+  let listingBlobRafId = null;
+  let listingMiniMapTimer = null;
+  let listingFlipAnims = [];
+  let listingRevealTimers = [];
   let transitDataByMode = { metro: null, rail: null, tram: null, bus: null };
   let transitLoadingModes = new Set();
   let transitAbortByMode = {};
@@ -3152,6 +3167,237 @@
     renderExplorer({ fromMapMove: true });
   };
 
+  function makeFlatPinSprite(isDark, isActive) {
+    const w = 56;
+    const h = 36;
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return null;
+
+    const x = 3;
+    const y = 3;
+    const rw = w - 6;
+    const rh = h - 6;
+    const r = rh / 2;
+
+    ctx.save();
+    ctx.shadowColor = isActive ? 'rgba(94, 98, 240, 0.48)' : (isDark ? 'rgba(0, 0, 0, 0.55)' : 'rgba(15, 23, 42, 0.2)');
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 1.5;
+
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + rw - r, y);
+    ctx.arc(x + rw - r, y + r, r, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(x + r, y + rh);
+    ctx.arc(x + r, y + r, r, Math.PI / 2, -Math.PI / 2);
+    ctx.closePath();
+
+    ctx.fillStyle = isActive ? '#5E62F0' : (isDark ? '#1A1A22' : '#FFFFFF');
+    ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.moveTo(x + r, y + 0.5);
+    ctx.lineTo(x + rw - r, y + 0.5);
+    ctx.arc(x + rw - r, y + r, r - 0.5, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(x + r, y + rh - 0.5);
+    ctx.arc(x + r, y + r, r - 0.5, Math.PI / 2, -Math.PI / 2);
+    ctx.closePath();
+    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = isActive ? 'rgba(255, 255, 255, 0.35)' : (isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.14)');
+    ctx.stroke();
+
+    return ctx.getImageData(0, 0, w, h);
+  }
+
+  function ensureFlatPinImages(mapInst, isDark) {
+    if (!mapInst || !mapInst.getStyle()) return;
+    const stretchOpts = {
+      pixelRatio: 2,
+      stretchX: [[20, 36]],
+      stretchY: [[15, 21]],
+      content: [12, 6, 44, 30]
+    };
+    const bgData = makeFlatPinSprite(isDark, false);
+    const actData = makeFlatPinSprite(isDark, true);
+    if (bgData) {
+      try { if (mapInst.hasImage('flateu-pin-bg')) mapInst.removeImage('flateu-pin-bg'); } catch {}
+      try { mapInst.addImage('flateu-pin-bg', bgData, stretchOpts); } catch {}
+    }
+    if (actData) {
+      try { if (mapInst.hasImage('flateu-pin-active')) mapInst.removeImage('flateu-pin-active'); } catch {}
+      try { mapInst.addImage('flateu-pin-active', actData, stretchOpts); } catch {}
+    }
+  }
+
+  function ensureFlatPinLayers(forceThemeRefresh = false) {
+    if (!map || !map.getStyle()) return;
+    const isDark = getEffectiveMapTheme() === 'dark';
+    if (forceThemeRefresh || !map.hasImage('flateu-pin-bg') || !map.hasImage('flateu-pin-active')) {
+      ensureFlatPinImages(map, isDark);
+    }
+    const emptyFC = { type: 'FeatureCollection', features: [] };
+    if (!map.getSource('flateu-flats-src')) {
+      map.addSource('flateu-flats-src', { type: 'geojson', data: emptyFC, tolerance: 0.375 });
+    }
+    if (!map.getSource('flateu-flat-hover-src')) {
+      map.addSource('flateu-flat-hover-src', { type: 'geojson', data: emptyFC });
+    }
+    if (!map.getLayer('flateu-flats-dots')) {
+      map.addLayer({
+        id: 'flateu-flats-dots',
+        type: 'circle',
+        source: 'flateu-flats-src',
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3, 12, 4.2, 15, 5.5],
+          'circle-color': isDark ? '#23232E' : '#FFFFFF',
+          'circle-stroke-color': '#5E62F0',
+          'circle-stroke-width': 1.6,
+          'circle-opacity': 0.95
+        }
+      });
+    } else if (forceThemeRefresh) {
+      map.setPaintProperty('flateu-flats-dots', 'circle-color', isDark ? '#23232E' : '#FFFFFF');
+    }
+
+    if (!map.getLayer('flateu-flats-pills')) {
+      map.addLayer({
+        id: 'flateu-flats-pills',
+        type: 'symbol',
+        source: 'flateu-flats-src',
+        layout: {
+          'icon-image': 'flateu-pin-bg',
+          'icon-text-fit': 'both',
+          'icon-text-fit-padding': [3, 8, 3, 8],
+          'text-field': ['get', 'priceText'],
+          'text-font': ['Noto Sans Bold'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 10, 10.5, 13, 11.5],
+          'symbol-sort-key': ['get', 'priceNum'],
+          'icon-allow-overlap': false,
+          'text-allow-overlap': false,
+          'icon-padding': 2
+        },
+        paint: {
+          'text-color': isDark ? '#F5F5F7' : '#0F172A'
+        }
+      });
+    } else if (forceThemeRefresh) {
+      map.setPaintProperty('flateu-flats-pills', 'text-color', isDark ? '#F5F5F7' : '#0F172A');
+    }
+
+    if (!map.getLayer('flateu-flat-hover-pill')) {
+      map.addLayer({
+        id: 'flateu-flat-hover-pill',
+        type: 'symbol',
+        source: 'flateu-flat-hover-src',
+        layout: {
+          'icon-image': 'flateu-pin-active',
+          'icon-text-fit': 'both',
+          'icon-text-fit-padding': [4, 10, 4, 10],
+          'text-field': ['get', 'priceText'],
+          'text-font': ['Noto Sans Bold'],
+          'text-size': 12,
+          'icon-allow-overlap': true,
+          'text-allow-overlap': true
+        },
+        paint: {
+          'text-color': '#FFFFFF'
+        }
+      });
+    }
+  }
+
+  function setMapHoveredFlat(aptId) {
+    const nextId = (aptId !== null && aptId !== undefined && Number.isFinite(Number(aptId))) ? Number(aptId) : null;
+    if (hoveredMapFlatId === nextId) return;
+    hoveredMapFlatId = nextId;
+    if (!map || !map.getSource('flateu-flat-hover-src')) return;
+    const src = map.getSource('flateu-flat-hover-src');
+    if (nextId === null) {
+      src.setData({ type: 'FeatureCollection', features: [] });
+      return;
+    }
+    const feat = currentMapFeaturesById.get(nextId);
+    src.setData({
+      type: 'FeatureCollection',
+      features: feat ? [feat] : []
+    });
+  }
+
+  function openFlatMapPopup(aptId) {
+    if (!map || !mapActivePopup) return;
+    const a = flatsById.get(Number(aptId));
+    if (!a) return;
+    const effPln = effectiveMonthlyPln(a);
+    const title = a.display_title || a.name;
+    const html = `
+      <div>
+        <img class="map-pop-img" src="${escapeHtml(a.cover || '')}" alt="${escapeHtml(title)}">
+        <div style="font-weight:700;font-size:0.84rem;margin-bottom:4px;">${escapeHtml(title)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span class="num" style="color:var(--emerald);font-weight:800;">${fmtMoneyFromPln(effPln)}</span>
+          <span class="num" style="font-size:0.74rem;color:var(--text-secondary);">${fmtArea(a.area_m2)} · ${escapeHtml(a.platform_key || '')}</span>
+        </div>
+        <button type="button" class="pill-btn primary-solid" style="width:100%;justify-content:center;" onclick="window.__fpOpenListing(${a.id})">${t('viewDetails')}</button>
+      </div>
+    `;
+    if (mapHoverPopup) mapHoverPopup.remove();
+    mapActivePopup.setLngLat([a.lng, a.lat]).setHTML(html).addTo(map);
+  }
+
+  function syncFlatPinsOnMap(allCityList) {
+    const list = Array.isArray(allCityList) ? allCityList : pendingMapFlats;
+    pendingMapFlats = list;
+    const nextMap = new Map();
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      if (a && isFinite(a.lat) && isFinite(a.lng)) nextMap.set(a.id, a);
+    }
+    flatsById = nextMap;
+
+    if (!map || !map.getStyle()) return;
+    ensureFlatPinLayers(false);
+    const src = map.getSource('flateu-flats-src');
+    if (!src) return;
+    const n = list.length;
+    const sample = n ? [
+      `${list[0].id}:${effectiveMonthlyPln(list[0])}`,
+      `${list[n >> 1].id}:${effectiveMonthlyPln(list[n >> 1])}`,
+      `${list[n - 1].id}:${effectiveMonthlyPln(list[n - 1])}`
+    ].join(',') : '';
+    const sig = `${state.cityId}|${state.curr}|${state.perPerson ? 1 : 0}|${state.people}|${fmtIsoDate(state.checkIn)}|${fmtIsoDate(state.checkOut)}|${getEffectiveMapTheme()}|${n}|${sample}`;
+    if (sig === lastMapFlatsSig && currentMapFeaturesById.size === nextMap.size && nextMap.size > 0) return;
+    lastMapFlatsSig = sig;
+
+    currentMapFeaturesById = new Map();
+    const features = [];
+    for (let i = 0; i < n; i++) {
+      const a = list[i];
+      if (!a || !isFinite(a.lat) || !isFinite(a.lng)) continue;
+      const effPln = effectiveMonthlyPln(a);
+      const feat = {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [a.lng, a.lat] },
+        properties: {
+          aptId: a.id,
+          priceText: fmtMoneyFromPln(effPln),
+          priceNum: effPln
+        }
+      };
+      currentMapFeaturesById.set(a.id, feat);
+      features.push(feat);
+    }
+    src.setData({ type: 'FeatureCollection', features });
+    if (hoveredMapFlatId !== null) {
+      const hFeat = currentMapFeaturesById.get(hoveredMapFlatId);
+      const hSrc = map.getSource('flateu-flat-hover-src');
+      if (hSrc) hSrc.setData({ type: 'FeatureCollection', features: hFeat ? [hFeat] : [] });
+    }
+  }
+
   function initOrUpdateMap(allCityList, opts = {}) {
     const mapEl = $('map');
     if (!mapEl || typeof maplibregl === 'undefined') return;
@@ -3167,6 +3413,10 @@
           zoom: 11.0,
           minZoom: 2,
           maxZoom: 19,
+          pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+          fadeDuration: 100,
+          maxTileCacheSize: 48,
+          antialias: false,
           attributionControl: false
         });
       } catch (err) {
@@ -3196,7 +3446,7 @@
         closeButton: true,
         closeOnClick: true,
         className: 'flateu-card-popup',
-        offset: 12,
+        offset: 14,
         maxWidth: '260px'
       });
 
@@ -3209,11 +3459,44 @@
       map.on('style.load', () => {
         ensureTransitSourcesAndLayers();
         renderTransitOnMap();
+        lastMapFlatsSig = '';
+        ensureFlatPinLayers(true);
+        syncFlatPinsOnMap(pendingMapFlats);
       });
 
       let hoveringStop = false;
+      let hoveringFlat = false;
+      let lastCardHoverEl = null;
+      const clearFlatHover = () => {
+        hoveringFlat = false;
+        setMapHoveredFlat(null);
+        if (lastCardHoverEl) { lastCardHoverEl.classList.remove('hovered'); lastCardHoverEl = null; }
+        if (!hoveringStop) map.getCanvas().style.cursor = '';
+      };
+
+      ['flateu-flats-pills', 'flateu-flats-dots'].forEach((layerId) => {
+        map.on('mousemove', layerId, (e) => {
+          if (!e.features || !e.features.length) return;
+          const aid = Number((e.features[0].properties || {}).aptId);
+          if (!Number.isFinite(aid)) return;
+          hoveringFlat = true;
+          map.getCanvas().style.cursor = 'pointer';
+          if (mapHoverPopup) mapHoverPopup.remove();
+          setMapHoveredFlat(aid);
+          const cardEl = $('card-' + aid);
+          if (lastCardHoverEl && lastCardHoverEl !== cardEl) lastCardHoverEl.classList.remove('hovered');
+          if (cardEl) { cardEl.classList.add('hovered'); lastCardHoverEl = cardEl; }
+        });
+        map.on('mouseleave', layerId, clearFlatHover);
+        map.on('click', layerId, (e) => {
+          if (!e.features || !e.features.length) return;
+          const aid = Number((e.features[0].properties || {}).aptId);
+          if (Number.isFinite(aid)) openFlatMapPopup(aid);
+        });
+      });
+
       map.on('mousemove', 'flateu-stops-circle', (e) => {
-        if (!e.features || !e.features.length) return;
+        if (hoveringFlat || !e.features || !e.features.length) return;
         hoveringStop = true;
         map.getCanvas().style.cursor = 'pointer';
         const feat = e.features[0];
@@ -3304,6 +3587,9 @@
       });
 
       map.on('click', (e) => {
+        const flatLayers = ['flateu-flats-pills', 'flateu-flats-dots'].filter((id) => map.getLayer(id));
+        if (flatLayers.length && map.queryRenderedFeatures(e.point, { layers: flatLayers }).length > 0) return;
+
         const stopLayers = map.getLayer('flateu-stops-circle') ? ['flateu-stops-circle'] : [];
         if (stopLayers.length && map.queryRenderedFeatures(e.point, { layers: stopLayers }).length > 0) return;
 
@@ -3347,7 +3633,9 @@
         state.mapZoom = map.getZoom();
         isMap3D = map.getPitch() > 10;
         sync3dToggleBtn();
-        if (window.FLATEU_VEHICLES_3D) window.FLATEU_VEHICLES_3D.setEnabled(isMap3D);
+        if (window.FLATEU_VEHICLES_3D) {
+          window.FLATEU_VEHICLES_3D.setEnabled(isMap3D && state.viewMode !== 'grid' && !$('appView').classList.contains('hidden'));
+        }
         if (state.filterByMapBounds && $('mapBoundsLabel') && !$('mapBoundsToggleBtn').classList.contains('narrowed')) {
           $('mapBoundsLabel').textContent = `Filtrar zona · Z${Math.round(state.mapZoom || 12)}`;
         }
@@ -3392,42 +3680,7 @@
     }
 
     syncTransitLayers(city);
-
-    Object.values(markers).forEach((m) => m.remove());
-    markers = {};
-
-    (allCityList || []).forEach((a) => {
-      const effPln = effectiveMonthlyPln(a);
-      const title = a.display_title || a.name;
-      const el = document.createElement('div');
-      el.className = 'price-pin';
-      el.id = `pin-${a.id}`;
-      el.textContent = fmtMoneyFromPln(effPln);
-      el.addEventListener('mouseenter', () => { const c = $('card-' + a.id); if (c) c.classList.add('hovered'); });
-      el.addEventListener('mouseleave', () => { const c = $('card-' + a.id); if (c) c.classList.remove('hovered'); });
-
-      const popup = new maplibregl.Popup({
-        className: 'flateu-card-popup',
-        offset: 16,
-        maxWidth: '250px'
-      }).setHTML(`
-        <div>
-          <img class="map-pop-img" src="${escapeHtml(a.cover || '')}" alt="${escapeHtml(title)}">
-          <div style="font-weight:700;font-size:0.84rem;margin-bottom:4px;">${escapeHtml(title)}</div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span class="num" style="color:var(--emerald);font-weight:800;">${fmtMoneyFromPln(effPln)}</span>
-            <span class="num" style="font-size:0.74rem;color:var(--text-secondary);">${fmtArea(a.area_m2)} · ${escapeHtml(a.platform_key || '')}</span>
-          </div>
-          <button type="button" class="pill-btn primary-solid" style="width:100%;justify-content:center;" onclick="window.__fpOpenListing(${a.id})">${t('viewDetails')}</button>
-        </div>
-      `);
-
-      const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([a.lng, a.lat])
-        .setPopup(popup)
-        .addTo(map);
-      markers[a.id] = marker;
-    });
+    syncFlatPinsOnMap(allCityList);
   }
 
   function syncFilterButtons() {
@@ -3670,13 +3923,103 @@
         `;
         if ($('resetAllBtn')) $('resetAllBtn').onclick = resetFilters;
       } else {
-        $('cardsGrid').innerHTML = list.map((a, idx) => renderAptCardHTML(a, idx < 12)).join('');
+        renderCardsBatchInitial(list);
       }
     }
 
     updateCompareDock();
     initOrUpdateMap(baseList, opts);
     if (map && !opts.fromMapMove) setTimeout(() => map.resize(), 60);
+  }
+
+  function disconnectCardsObserver() {
+    if (cardsSentinelObserver) {
+      cardsSentinelObserver.disconnect();
+      cardsSentinelObserver = null;
+    }
+  }
+
+  function appendNextCardBatch() {
+    const grid = $('cardsGrid');
+    if (!grid || renderedCardCount >= renderedCardList.length) {
+      disconnectCardsObserver();
+      const s = $('cardsLoadMoreSentinel');
+      if (s) s.remove();
+      return;
+    }
+    const nextEnd = Math.min(renderedCardList.length, renderedCardCount + CARDS_BATCH_SIZE);
+    const chunkHtml = renderedCardList.slice(renderedCardCount, nextEnd).map((a) => renderAptCardHTML(a, false)).join('');
+    renderedCardCount = nextEnd;
+    const sentinel = $('cardsLoadMoreSentinel');
+    if (sentinel) {
+      sentinel.insertAdjacentHTML('beforebegin', chunkHtml);
+      if (renderedCardCount >= renderedCardList.length) {
+        sentinel.remove();
+        disconnectCardsObserver();
+      }
+    } else {
+      grid.insertAdjacentHTML('beforeend', chunkHtml);
+      disconnectCardsObserver();
+    }
+  }
+
+  function renderCardsBatchInitial(list) {
+    const grid = $('cardsGrid');
+    if (!grid) return;
+    disconnectCardsObserver();
+    renderedCardList = list || [];
+    const firstEnd = Math.min(renderedCardList.length, CARDS_BATCH_SIZE);
+    renderedCardCount = firstEnd;
+    const html = renderedCardList.slice(0, firstEnd).map((a, idx) => renderAptCardHTML(a, idx < 12)).join('');
+    const hasMore = renderedCardCount < renderedCardList.length;
+    grid.innerHTML = hasMore
+      ? `${html}<div id="cardsLoadMoreSentinel" style="grid-column:1/-1;height:1px;" aria-hidden="true"></div>`
+      : html;
+    if (hasMore && typeof IntersectionObserver !== 'undefined') {
+      const sentinel = $('cardsLoadMoreSentinel');
+      if (sentinel) {
+        cardsSentinelObserver = new IntersectionObserver((entries) => {
+          if (entries.some((en) => en.isIntersecting)) {
+            appendNextCardBatch();
+          }
+        }, {
+          root: $('cardsPane') || null,
+          rootMargin: '650px'
+        });
+        cardsSentinelObserver.observe(sentinel);
+      }
+    }
+  }
+
+  function applyViewMode(nextMode) {
+    const prevMode = state.viewMode;
+    if (prevMode === nextMode) return;
+    state.viewMode = nextMode;
+    const layout = $('explorerLayout');
+    if (layout) {
+      layout.classList.toggle('view-grid', nextMode === 'grid');
+      layout.classList.toggle('view-map', nextMode === 'map');
+    }
+    ['Split', 'Grid', 'Map'].forEach((v) => {
+      const btn = $('v' + v + 'Btn');
+      if (btn) btn.classList.toggle('active', nextMode === v.toLowerCase());
+    });
+    if (nextMode === 'grid') {
+      if (window.FLATEU_VEHICLES_3D) window.FLATEU_VEHICLES_3D.setEnabled(false);
+    } else {
+      requestAnimationFrame(() => {
+        if (map) {
+          try { map.resize(); } catch {}
+        }
+        if (window.FLATEU_VEHICLES_3D) {
+          window.FLATEU_VEHICLES_3D.setEnabled(isMap3D && !$('appView').classList.contains('hidden'));
+        }
+      });
+    }
+    // Only re-render cards if map bounds filtering toggles between grid (unbounded) and split (bounded)
+    if (state.filterByMapBounds && (prevMode === 'grid' || nextMode === 'grid') && nextMode !== 'map') {
+      renderExplorer();
+    }
   }
 
   function resetFilters() {
@@ -3700,24 +4043,319 @@
     scheduleBackgroundSearchIfWidened();
   }
 
-  // ==================== DEDICATED FULL LISTING PAGE ====================
-  function openListingPage(id, pushHash = true) {
+  // ==================== DEDICATED FULL LISTING PAGE + ORGANIC BLOB FLIP ====================
+  function buildOrganicBlobPath(cx, cy, hw, hh, maxR, t, seed) {
+    const p = 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 2.35);
+    const rx = hw + (maxR - hw) * p;
+    const ry = hh + (maxR - hh) * p;
+    const count = 10;
+    const wobbleAmp = Math.sin(Math.min(1, t) * Math.PI) * (1 - t * 0.35);
+    const pts = [];
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2;
+      const wave = (
+        Math.sin(ang * 3 + t * 4.8 + seed) * 0.16 +
+        Math.cos(ang * 2 - t * 3.4 + seed * 1.7) * 0.11 +
+        Math.sin(ang * 5 + t * 2.2 - seed * 0.6) * 0.05
+      ) * wobbleAmp;
+      const rScale = 1 + wave;
+      pts.push([cx + Math.cos(ang) * rx * rScale, cy + Math.sin(ang) * ry * rScale]);
+    }
+    const n = pts.length;
+    let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n];
+      const p1 = pts[i];
+      const p2 = pts[(i + 1) % n];
+      const p3 = pts[(i + 2) % n];
+      const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
+      const cp1y = p1[1] + (p2[1] - p0[1]) / 6;
+      const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
+      const cp2y = p2[1] - (p3[1] - p1[1]) / 6;
+      d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+    }
+    return d + ' Z';
+  }
+
+  function cleanupListingTransitionStage() {
+    if (listingBlobRafId !== null) {
+      cancelAnimationFrame(listingBlobRafId);
+      listingBlobRafId = null;
+    }
+    listingFlipAnims.forEach((an) => { try { an.cancel(); } catch {} });
+    listingFlipAnims = [];
+    listingRevealTimers.forEach((tm) => clearTimeout(tm));
+    listingRevealTimers = [];
+    const stage = $('cardExpandStage');
+    if (stage) {
+      stage.querySelectorAll('.flip-clone-photo, .flip-clone-price, .flip-clone-title').forEach((el) => el.remove());
+      stage.classList.add('hidden');
+      stage.style.opacity = '';
+      stage.style.transition = '';
+    }
+    const listingView = $('listingView');
+    if (listingView) {
+      listingView.style.position = '';
+      listingView.style.inset = '';
+      listingView.style.zIndex = '';
+      listingView.style.opacity = '';
+      listingView.style.pointerEvents = '';
+      listingView.style.overflow = '';
+    }
+  }
+
+  function openListingPage(id, pushHash = true, sourceCardEl = null) {
     const apt = FLATS.find((a) => a.id === id);
     if (!apt) return;
+    const myTok = ++listingTransitionToken;
+    cleanupListingTransitionStage();
+
+    const cardsPane = $('cardsPane');
+    if (cardsPane && !$('appView').classList.contains('hidden')) {
+      lastExplorerScrollTop = cardsPane.scrollTop;
+    }
+
     state.activeListingId = id;
     state.lightboxIdx = state.cardPhotoIdx[id] || 0;
     setOpenPopover(null);
     closeFloatingMenus();
-    $('landingView').classList.add('hidden');
-    $('appView').classList.add('hidden');
-    $('listingView').classList.remove('hidden');
-    if (pushHash) { try { location.hash = `#/listing/${id}`; } catch {} }
-    window.scrollTo({ top: 0, behavior: 'auto' });
-    renderListingPage();
-  }
-  window.__fpOpenListing = openListingPage;
+    if (mapActivePopup) mapActivePopup.remove();
+    if (mapHoverPopup) mapHoverPopup.remove();
 
-  function renderListingPage() {
+    const canAnimate = Boolean(
+      sourceCardEl &&
+      !state.reducedMotion &&
+      !$('appView').classList.contains('hidden') &&
+      $('cardExpandStage') &&
+      $('cardExpandBlob')
+    );
+
+    if (!canAnimate) {
+      $('landingView').classList.add('hidden');
+      $('appView').classList.add('hidden');
+      if (window.FLATEU_VEHICLES_3D) window.FLATEU_VEHICLES_3D.setEnabled(false);
+      $('listingView').classList.remove('hidden');
+      if (pushHash) { try { location.hash = `#/listing/${id}`; } catch {} }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      renderListingPage();
+      return;
+    }
+
+    // 0ms: Snapshot exact source card geometry & typography
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const cardRect = sourceCardEl.getBoundingClientRect();
+    const srcImg = sourceCardEl.querySelector('.card-carousel img');
+    const srcPrice = sourceCardEl.querySelector('.price-main');
+    const srcTitle = sourceCardEl.querySelector('.card-title-btn');
+    const imgRect = srcImg ? srcImg.getBoundingClientRect() : null;
+    const priceRect = srcPrice ? srcPrice.getBoundingClientRect() : null;
+    const titleRect = srcTitle ? srcTitle.getBoundingClientRect() : null;
+    const srcPriceCS = srcPrice ? getComputedStyle(srcPrice) : null;
+    const srcTitleCS = srcTitle ? getComputedStyle(srcTitle) : null;
+    const srcImgUrl = srcImg ? (srcImg.currentSrc || srcImg.src) : apt.cover;
+
+    // Render #listingView silently behind a fixed measurement layer (defer WebGL mini-map so transition stays 60fps!)
+    const listingView = $('listingView');
+    listingView.style.position = 'fixed';
+    listingView.style.inset = '0';
+    listingView.style.zIndex = '2550';
+    listingView.style.opacity = '0';
+    listingView.style.pointerEvents = 'none';
+    listingView.style.overflow = 'hidden';
+    listingView.classList.remove('hidden');
+    renderListingPage({ deferMiniMapMs: 1480 });
+    void listingView.offsetHeight;
+
+    const destImg = listingView.querySelector('.mosaic-main img');
+    const destPrice = $('listingHeroPrice');
+    const destTitle = $('listingTitleHeading');
+    const destImgRect = destImg ? destImg.getBoundingClientRect() : null;
+    const destPriceRect = destPrice ? destPrice.getBoundingClientRect() : null;
+    const destTitleRect = destTitle ? destTitle.getBoundingClientRect() : null;
+    const destPriceCS = destPrice ? getComputedStyle(destPrice) : null;
+    const destTitleCS = destTitle ? getComputedStyle(destTitle) : null;
+
+    // Hide the real hero nodes until clones land
+    if (destImg) destImg.style.opacity = '0';
+    if (destPrice) destPrice.style.opacity = '0';
+    if (destTitle) destTitle.style.opacity = '0';
+
+    // Tag secondary sections for staggered materialize reveal
+    const revealEls = [];
+    [
+      listingView.querySelector('.listing-topbar'),
+      listingView.querySelector('.mosaic-subgrid'),
+      listingView.querySelector('.all-photos-btn'),
+      listingView.querySelector('.listing-sub'),
+      ...Array.from(listingView.querySelectorAll('.listing-sec')),
+      ...Array.from(listingView.querySelectorAll('.listing-summary-card > :not(.listing-price-hdr)'))
+    ].forEach((el) => {
+      if (el) {
+        el.classList.add('listing-reveal-item');
+        el.classList.remove('listing-reveal-in');
+        revealEls.push(el);
+      }
+    });
+
+    // Mount organic SVG blob stage in card's exact gray (--bg-card)
+    const stage = $('cardExpandStage');
+    const svg = $('cardExpandSvg');
+    const blob = $('cardExpandBlob');
+    svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+    const cx = cardRect.left + cardRect.width * 0.5;
+    const cy = cardRect.top + cardRect.height * 0.5;
+    const hw = Math.max(40, cardRect.width * 0.5);
+    const hh = Math.max(40, cardRect.height * 0.5);
+    const maxR = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) * 1.24;
+    const seed = (Number(id) % 17) * 0.73;
+
+    blob.setAttribute('d', buildOrganicBlobPath(cx, cy, hw, hh, maxR, 0, seed));
+    stage.style.opacity = '1';
+    stage.style.transition = '';
+    stage.classList.remove('hidden');
+
+    // Animate irregular gray card blob from 0ms -> 780ms
+    const blobStart = performance.now();
+    const blobDur = 780;
+    const tickBlob = (now) => {
+      if (myTok !== listingTransitionToken) return;
+      const t = Math.min(1, (now - blobStart) / blobDur);
+      blob.setAttribute('d', buildOrganicBlobPath(cx, cy, hw, hh, maxR, t, seed));
+      if (t < 1) {
+        listingBlobRafId = requestAnimationFrame(tickBlob);
+      } else {
+        listingBlobRafId = null;
+      }
+    };
+    listingBlobRafId = requestAnimationFrame(tickBlob);
+
+    // Mount & animate shared-element FLIP clones (180ms -> ~1360ms)
+    const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    if (imgRect && destImgRect && srcImgUrl) {
+      const pClone = document.createElement('img');
+      pClone.className = 'flip-clone-photo';
+      pClone.src = srcImgUrl;
+      pClone.alt = '';
+      pClone.style.left = `${imgRect.left}px`;
+      pClone.style.top = `${imgRect.top}px`;
+      pClone.style.width = `${imgRect.width}px`;
+      pClone.style.height = `${imgRect.height}px`;
+      pClone.style.borderRadius = '14px 14px 0 0';
+      stage.appendChild(pClone);
+      const anim = pClone.animate([
+        {
+          left: `${imgRect.left}px`,
+          top: `${imgRect.top}px`,
+          width: `${imgRect.width}px`,
+          height: `${imgRect.height}px`,
+          borderRadius: '14px 14px 0 0'
+        },
+        {
+          left: `${destImgRect.left}px`,
+          top: `${destImgRect.top}px`,
+          width: `${destImgRect.width}px`,
+          height: `${destImgRect.height}px`,
+          borderRadius: '16px 0 0 16px'
+        }
+      ], { duration: 1120, delay: 160, easing: ease, fill: 'both' });
+      listingFlipAnims.push(anim);
+    }
+
+    if (priceRect && destPriceRect && srcPriceCS && destPriceCS) {
+      const prClone = document.createElement('div');
+      prClone.className = 'flip-clone-price num';
+      prClone.textContent = srcPrice.textContent.trim();
+      prClone.style.left = `${priceRect.left}px`;
+      prClone.style.top = `${priceRect.top}px`;
+      prClone.style.fontFamily = srcPriceCS.fontFamily;
+      prClone.style.fontSize = srcPriceCS.fontSize;
+      prClone.style.fontWeight = srcPriceCS.fontWeight;
+      prClone.style.color = srcPriceCS.color;
+      prClone.style.letterSpacing = srcPriceCS.letterSpacing;
+      const srcFs = parseFloat(srcPriceCS.fontSize) || 19;
+      const destFs = parseFloat(destPriceCS.fontSize) || 28;
+      const scale = Math.max(0.7, Math.min(2.2, destFs / srcFs));
+      const dx = destPriceRect.left - priceRect.left;
+      const dy = destPriceRect.top - priceRect.top;
+      stage.appendChild(prClone);
+      const anim = prClone.animate([
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+        { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`, opacity: 1 }
+      ], { duration: 1080, delay: 180, easing: ease, fill: 'both' });
+      listingFlipAnims.push(anim);
+    }
+
+    if (titleRect && destTitleRect && srcTitleCS && destTitleCS) {
+      const tClone = document.createElement('div');
+      tClone.className = 'flip-clone-title';
+      tClone.textContent = destTitle.textContent.trim() || srcTitle.textContent.trim();
+      const srcFs = parseFloat(srcTitleCS.fontSize) || 15;
+      const destFs = parseFloat(destTitleCS.fontSize) || 28;
+      const scale = Math.max(0.75, Math.min(2.8, destFs / srcFs));
+      tClone.style.left = `${titleRect.left}px`;
+      tClone.style.top = `${titleRect.top}px`;
+      tClone.style.width = `${Math.max(120, destTitleRect.width / scale)}px`;
+      tClone.style.fontFamily = destTitleCS.fontFamily;
+      tClone.style.fontSize = `${srcFs}px`;
+      tClone.style.fontWeight = destTitleCS.fontWeight;
+      tClone.style.lineHeight = destTitleCS.lineHeight;
+      tClone.style.letterSpacing = destTitleCS.letterSpacing;
+      tClone.style.color = destTitleCS.color;
+      const dx = destTitleRect.left - titleRect.left;
+      const dy = destTitleRect.top - titleRect.top;
+      stage.appendChild(tClone);
+      const anim = tClone.animate([
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 0.92 },
+        { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`, opacity: 1 }
+      ], { duration: 1120, delay: 190, easing: ease, fill: 'both' });
+      listingFlipAnims.push(anim);
+    }
+
+    // 780ms: Invisible seam swap (blob already covers 100% viewport in exact --bg-card!)
+    listingRevealTimers.push(setTimeout(() => {
+      if (myTok !== listingTransitionToken) return;
+      $('landingView').classList.add('hidden');
+      $('appView').classList.add('hidden');
+      if (window.FLATEU_VEHICLES_3D) window.FLATEU_VEHICLES_3D.setEnabled(false);
+      listingView.style.position = '';
+      listingView.style.inset = '';
+      listingView.style.zIndex = '';
+      listingView.style.opacity = '1';
+      listingView.style.pointerEvents = '';
+      listingView.style.overflow = '';
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      if (pushHash) { try { location.hash = `#/listing/${id}`; } catch {} }
+    }, 780));
+
+    // 1060ms+: Staggered reveal of secondary listing content
+    revealEls.forEach((el, idx) => {
+      listingRevealTimers.push(setTimeout(() => {
+        if (myTok !== listingTransitionToken) return;
+        el.classList.add('listing-reveal-in');
+      }, 1040 + idx * 45));
+    });
+
+    // 1360ms: Reveal real hero nodes behind clones & fade out transition stage
+    listingRevealTimers.push(setTimeout(() => {
+      if (myTok !== listingTransitionToken) return;
+      if (destImg) destImg.style.opacity = '';
+      if (destPrice) destPrice.style.opacity = '';
+      if (destTitle) destTitle.style.opacity = '';
+      stage.style.transition = 'opacity 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+      stage.style.opacity = '0';
+    }, 1360));
+
+    // 1640ms: Clean teardown
+    listingRevealTimers.push(setTimeout(() => {
+      if (myTok !== listingTransitionToken) return;
+      revealEls.forEach((el) => el.classList.remove('listing-reveal-item', 'listing-reveal-in'));
+      cleanupListingTransitionStage();
+    }, 1640));
+  }
+  window.__fpOpenListing = (id, pushHash = true) => openListingPage(id, pushHash, null);
+
+  function renderListingPage(opts = {}) {
     const apt = FLATS.find((a) => a.id === state.activeListingId);
     if (!apt) return;
     const gal = apt.gallery && apt.gallery.length ? apt.gallery : [apt.cover];
@@ -3806,9 +4444,9 @@
         </div>
 
         <aside class="listing-summary-card">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+          <div class="listing-price-hdr" style="display:flex;justify-content:space-between;align-items:flex-start;">
             <div>
-              <div class="num" style="font-size:1.75rem;font-weight:800;color:var(--emerald);letter-spacing:-0.03em;">
+              <div id="listingHeroPrice" class="num" style="font-size:1.75rem;font-weight:800;color:var(--emerald);letter-spacing:-0.03em;">
                 ${fmtMoneyExactFromPln(effPln, state.perPerson)}
               </div>
               <div style="font-size:0.8rem;color:var(--text-secondary);">${state.perPerson ? t('perPerson') : t('entireFlat')} · ${t('proratedHint')}</div>
@@ -3820,7 +4458,7 @@
             <button type="button" class="heart-btn" aria-label="${t('favorite')}" aria-pressed="${isFav}" data-fav-apt="${apt.id}">${svgHeart(isFav)}</button>
           </div>
 
-          <div style="background:var(--bg-card);border-radius:12px;padding:10px 12px;font-size:0.8rem;">
+          <div class="listing-stay-box">
             <span style="color:var(--text-muted);">${t('stayDuration')}:</span>
             <strong class="num" style="margin-left:6px;">${fmtShortDate(state.checkIn)} – ${fmtShortDate(state.checkOut)} (${flexLabel})</strong>
           </div>
@@ -3843,7 +4481,9 @@
       </div>
     `;
 
-    setTimeout(() => {
+    if (listingMiniMapTimer) clearTimeout(listingMiniMapTimer);
+    listingMiniMapTimer = setTimeout(() => {
+      if (state.activeListingId !== apt.id || $('listingView').classList.contains('hidden')) return;
       if (listingMiniMap) {
         if (listingMiniMarker) { listingMiniMarker.remove(); listingMiniMarker = null; }
         listingMiniMap.remove();
@@ -3870,7 +4510,7 @@
           .setLngLat([apt.lng, apt.lat])
           .addTo(listingMiniMap);
       }
-    }, 30);
+    }, opts.deferMiniMapMs || 30);
 
     // Async full description fetch (for truncated texts) + auto-translation (cached + race-safe)
     const rawDesc = String(apt.description || '').trim();
@@ -4172,7 +4812,18 @@
     $('landBrandBtn').onclick = () => backToLanding();
     $('appBrandBtn').onclick = () => backToLanding();
     $('heroSearchBtn').onclick = () => enterExplorer(true, true);
-    $('backToResultsBtn').onclick = () => enterExplorer(true, false);
+    $('backToResultsBtn').onclick = () => {
+      ++listingTransitionToken;
+      cleanupListingTransitionStage();
+      enterExplorer(true, false);
+      requestAnimationFrame(() => {
+        const cp = $('cardsPane');
+        if (cp && lastExplorerScrollTop > 0) cp.scrollTop = lastExplorerScrollTop;
+        if (window.FLATEU_VEHICLES_3D && isMap3D && state.viewMode !== 'grid') {
+          window.FLATEU_VEHICLES_3D.setEnabled(true);
+        }
+      });
+    };
     $('liveScrapeBtn').onclick = () => runSearchScanner({ fromLanding: false, forceRefresh: true });
 
     $('cspCityBtn').onclick = () => { backToLanding(); setOpenPopover('city'); $('citySearchInput').focus(); };
@@ -4357,7 +5008,12 @@
       }
 
       const openBtn = e.target.closest('[data-open-apt]');
-      if (openBtn) { openListingPage(Number(openBtn.getAttribute('data-open-apt'))); return; }
+      if (openBtn) {
+        const aid = Number(openBtn.getAttribute('data-open-apt'));
+        const srcCard = openBtn.closest('.apt-card');
+        openListingPage(aid, true, srcCard);
+        return;
+      }
 
       const lbBtn = e.target.closest('[data-open-lightbox]');
       if (lbBtn) { openLightbox(Number(lbBtn.getAttribute('data-open-lightbox'))); return; }
@@ -4368,11 +5024,13 @@
 
     $('cardsGrid').addEventListener('mouseover', (e) => {
       const card = e.target.closest('[data-apt-id]');
-      if (card) { const pin = $('pin-' + card.getAttribute('data-apt-id')); if (pin) pin.classList.add('active'); }
+      if (card) setMapHoveredFlat(Number(card.getAttribute('data-apt-id')));
     });
     $('cardsGrid').addEventListener('mouseout', (e) => {
       const card = e.target.closest('[data-apt-id]');
-      if (card) { const pin = $('pin-' + card.getAttribute('data-apt-id')); if (pin) pin.classList.remove('active'); }
+      if (card && (!e.relatedTarget || !card.contains(e.relatedTarget))) {
+        setMapHoveredFlat(null);
+      }
     });
 
     $('calPrevMonth').onclick = () => { state.calMonth = new Date(state.calMonth.getFullYear(), state.calMonth.getMonth() - 1, 1); renderDatePopover(); };
@@ -4461,9 +5119,9 @@
 
     $('favFilterBtn').onclick = () => { state.filterFavsOnly = !state.filterFavsOnly; renderExplorer(); };
     $('sortFilterSelect').onchange = (e) => { state.sortBy = e.target.value; renderExplorer(); };
-    $('vSplitBtn').onclick = () => { state.viewMode = 'split'; renderExplorer(); };
-    $('vGridBtn').onclick = () => { state.viewMode = 'grid'; renderExplorer(); };
-    $('vMapBtn').onclick = () => { state.viewMode = 'map'; renderExplorer(); };
+    $('vSplitBtn').onclick = () => applyViewMode('split');
+    $('vGridBtn').onclick = () => applyViewMode('grid');
+    $('vMapBtn').onclick = () => applyViewMode('map');
     document.querySelectorAll('[data-transit-mode]').forEach((btn) => {
       btn.onclick = (e) => {
         e.stopPropagation();
@@ -4631,7 +5289,9 @@
         e.stopPropagation();
         isMap3D = !isMap3D;
         sync3dToggleBtn();
-        if (window.FLATEU_VEHICLES_3D) window.FLATEU_VEHICLES_3D.setEnabled(isMap3D);
+        if (window.FLATEU_VEHICLES_3D) {
+          window.FLATEU_VEHICLES_3D.setEnabled(isMap3D && state.viewMode !== 'grid' && !$('appView').classList.contains('hidden'));
+        }
         if (!map) return;
         isProgrammaticMapMove = true;
         if (isMap3D) {
