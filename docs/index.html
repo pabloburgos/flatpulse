@@ -382,6 +382,17 @@
 
   <!-- CLEAN CHILL WHITE MAGNIFYING GLASS TRANSITION LAYER -->
   <div id="searchLensOverlay" class="search-lens-overlay hidden" aria-hidden="true">
+    <svg id="loupeMaskSvg" style="position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none;" aria-hidden="true">
+      <defs>
+        <filter id="loupeEraseSoft" x="-25%" y="-25%" width="150%" height="150%">
+          <feGaussianBlur stdDeviation="16"/>
+        </filter>
+        <mask id="loupeTrailMask" maskUnits="userSpaceOnUse" x="0" y="0" width="2000" height="1400">
+          <rect id="loupeMaskBg" x="0" y="0" width="2000" height="1400" fill="white"/>
+          <path id="loupeErasePath" d="" fill="none" stroke="black" stroke-width="210" stroke-linecap="round" stroke-linejoin="round" filter="url(#loupeEraseSoft)"/>
+        </mask>
+      </defs>
+    </svg>
     <div class="chill-loupe-icon" id="chillLoupeIcon">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="84" height="84">
         <circle cx="11" cy="11" r="8"/>
@@ -392,6 +403,7 @@
 
   <!-- 3D DOT-MATRIX GLOBE + ORBITING MONOCHROME WHITE LOGOS SCANNER OVERLAY -->
   <div id="scannerOverlay" class="scanner-backdrop hidden" role="status" aria-live="polite" aria-modal="true">
+    <div class="scanner-purple-flood" id="scannerPurpleFlood" aria-hidden="true"></div>
     <div class="scanner-stage">
       <div class="globe-orbit-stage" id="globeOrbitStage">
         <div class="scanner-globe-glow" aria-hidden="true"></div>

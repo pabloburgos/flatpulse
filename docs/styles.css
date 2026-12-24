@@ -529,8 +529,8 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 .popover-panel {
   position: absolute; top: calc(100% + 10px); left: 0; z-index: 1500;
   background: var(--bg-elevated); border: none; border-radius: 18px;
-  box-shadow: var(--shadow-lg); padding: 11px 16px; width: 100%;
-  max-height: calc(50dvh - 14px); overflow-y: auto; overscroll-behavior: contain;
+  box-shadow: var(--shadow-lg); padding: 18px 22px; width: 100%;
+  max-height: calc(100dvh - 140px); overflow-y: auto; overscroll-behavior: contain;
   animation: popIn 200ms var(--ease-out);
 }
 #cityPopover {
@@ -600,27 +600,36 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 }
 
 /* Calendar */
-.cal-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
-.cal-nav-inline { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
-.cal-nav-btn { width: 28px; height: 28px; font-size: 1.05rem; }
-.cal-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0; }
-.cal-presets .pill-btn, .cal-flex-row .pill-btn { padding: 4px 11px; font-size: 0.75rem; }
-.cal-months { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.cal-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.cal-nav-inline { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.cal-nav-btn { width: 32px; height: 32px; font-size: 1.15rem; }
+.cal-presets { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 0; }
+.cal-presets .pill-btn, .cal-flex-row .pill-btn { padding: 7px 13px; font-size: 0.79rem; }
+.cal-months { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
 @media (max-width: 680px) { .cal-months { grid-template-columns: 1fr; } }
-.cal-month-box { background: var(--surface-btn); border-radius: 14px; padding: 7px 11px; }
-.cal-month-hdr { font-weight: 700; font-size: 0.81rem; text-transform: capitalize; margin-bottom: 4px; text-align: center; }
-.cal-weekdays, .cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; text-align: center; }
-.cal-weekdays span { font-size: 0.64rem; color: var(--text-muted); padding-bottom: 2px; font-weight: 600; }
+.cal-month-box { background: var(--surface-btn); border-radius: 16px; padding: 14px 16px; }
+.cal-month-hdr { font-weight: 700; font-size: 0.9rem; text-transform: capitalize; margin-bottom: 10px; text-align: center; }
+.cal-weekdays, .cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; }
+.cal-weekdays span { font-size: 0.7rem; color: var(--text-muted); padding-bottom: 6px; font-weight: 600; }
 .cal-day {
-  height: 21px; border-radius: 999px; border: none; background: transparent;
-  color: var(--text-primary); font-size: 0.74rem; font-weight: 500; cursor: pointer;
+  height: 32px; border-radius: 999px; border: none; background: transparent;
+  color: var(--text-primary); font-size: 0.82rem; font-weight: 500; cursor: pointer;
   transition: background-color 140ms var(--ease-snappy);
 }
 .cal-day:hover:not(:disabled) { background: var(--surface-btn-hover); }
 .cal-day:disabled { color: var(--text-muted); opacity: 0.28; cursor: default; }
-.cal-day.in-range { background: var(--brand-indigo-soft); color: var(--brand-indigo-light); border-radius: 7px; }
+.cal-day.in-range { background: var(--brand-indigo-soft); color: var(--brand-indigo-light); border-radius: 8px; }
 .cal-day.edge { background: var(--inv-bg); color: var(--inv-fg); font-weight: 800; border-radius: 999px; }
-.cal-flex-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; padding-top: 0; font-size: 0.76rem; }
+.cal-flex-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 12px; padding-top: 0; font-size: 0.8rem; }
+@media (max-height: 760px) {
+  .popover-panel { padding: 14px 18px; }
+  .cal-top-bar { margin-bottom: 8px; }
+  .cal-month-box { padding: 10px 12px; }
+  .cal-month-hdr { margin-bottom: 6px; font-size: 0.84rem; }
+  .cal-weekdays span { padding-bottom: 3px; font-size: 0.66rem; }
+  .cal-day { height: 26px; font-size: 0.77rem; }
+  .cal-flex-row { margin-top: 8px; }
+}
 
 /* Type & People + pMusic Inverted Switch */
 .type-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 8px; }
@@ -1719,11 +1728,27 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 .compare-table th { color: var(--text-muted); font-weight: 600; width: 140px; }
 
 /* ================= 3D DOTTED EARTH GLOBE & CHILL WHITE LOUPE ================= */
-#appView.app-view-zoom-in {
+#appView .explorer-layout {
+  transition: filter 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease;
+}
+#appView.vision-focus-in .explorer-layout {
+  filter: blur(18px);
+  transform: scale(1.03);
+  opacity: 0.72;
+  will-change: filter, transform, opacity;
+}
+.scanner-purple-flood {
+  position: fixed;
+  left: 0; top: 0;
+  width: 420px; height: 420px;
+  margin-left: -210px; margin-top: -210px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #8F92FF 0%, #5E62F0 42%, #4B4EE0 78%, #3F42D4 100%);
+  pointer-events: none;
+  z-index: 20;
   opacity: 0;
-  transform: scale(0.965);
-  transition: opacity 420ms var(--ease-out), transform 440ms var(--ease-out);
-  will-change: opacity, transform;
+  transform: scale(0.05);
+  will-change: transform, opacity;
 }
 .search-lens-overlay {
   position: fixed; inset: 0; z-index: 2750;
