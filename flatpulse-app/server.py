@@ -5,6 +5,7 @@ import re
 import json
 import time
 import math
+import html as _html_lib
 import urllib.error
 import urllib.parse
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -1240,7 +1241,7 @@ def search_europe_city(
             "fee_label": fee_lbl,
             "price_per_m2_pln": round(total_pln / max(area_m2, 1), 1),
             "is_new": True,
-            "description": p["description"][:700],
+            "description": p["description"][:2400],
             "cover": p["photos"][0],
             "gallery": p["photos"],
             "gallery_labels": []
@@ -1309,13 +1310,160 @@ def search_europe_city(
 # ---------------------------------------------------------------------------
 # Full Untruncated Listing Detail Extractor + Complete Translation
 # ---------------------------------------------------------------------------
+def _strip_html_paragraphs(raw_html):
+    """Strip HTML tags while preserving paragraph and line-break structure."""
+    if not raw_html:
+        return ""
+    s = str(raw_html)
+    # Remove embedded script/style noise if present
+    s = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", s, flags=re.S | re.I)
+    # Preserve line breaks from block tags and <br>
+    s = re.sub(r"<br\s*/?>", "\n", s, flags=re.I)
+    s = re.sub(r"</?(p|div|li|ul|ol|h[1-6]|tr|section|article|blockquote)[^>]*>", "\n", s, flags=re.I)
+    s = re.sub(r"<[^>]+>", " ", s)
+    s = _html_lib.unescape(s)
+    lines = [re.sub(r"[ \t\r\f\v\u00a0]+", " ", ln).strip() for ln in s.splitlines()]
+    out_lines = []
+    blank_run = 0
+    for ln in lines:
+        if not ln:
+            blank_run += 1
+            if blank_run == 1 and out_lines:
+                out_lines.append("")
+            continue
+        blank_run = 0
+        out_lines.append(ln)
+    return "\n".join(out_lines).strip()
+
+
+def _desc_candidate_score(txt):
+    """Score a description candidate: favor longer, complete, natural-language text."""
+    if not txt or len(txt) < 40:
+        return -1
+    t = txt.strip()
+    if t.startswith(("http://", "https://", "{", "[")):
+        return -1
+    # Penalize trailing ellipsis / truncation markers
+    truncated = bool(re.search(r"(\.{3}|…)\s*$", t))
+    score = len(t)
+    if truncated:
+        score = int(score * 0.55)
+    # Bonus for multi-sentence / paragraph structure
+    if "\n" in t or t.count(". ") >= 2:
+        score += 120
+    return score
+
+
+def _extract_best_desc_from_obj(obj, keys=("description", "descriptionV2", "propertyDescription", "fullDescription", "longDescription", "descriptionHtml", "summary"), max_depth=8):
+    """Recursively find the best full description string inside a JSON object."""
+    best = ""
+    best_score = -1
+    stack = [(obj, 0)]
+    seen_ids = set()
+    key_set = {k.lower() for k in keys}
+    while stack:
+        cur, depth = stack.pop()
+        if depth > max_depth or cur is None:
+            continue
+        oid = id(cur)
+        if oid in seen_ids:
+            continue
+        seen_ids.add(oid)
+        if isinstance(cur, dict):
+            for k, v in cur.items():
+                kl = str(k).lower()
+                if kl in key_set:
+                    if isinstance(v, str) and len(v) >= 60:
+                        cand = _strip_html_paragraphs(v)
+                        sc = _desc_candidate_score(cand)
+                        if sc > best_score:
+                            best_score = sc
+                            best = cand
+                    elif isinstance(v, dict):
+                        for lang_k in ("en", "de", "es", "pl", "fr", "it", "nl", "pt", "cs", "value", "text", "content"):
+                            lv = v.get(lang_k)
+                            if isinstance(lv, str) and len(lv) >= 60:
+                                cand = _strip_html_paragraphs(lv)
+                                sc = _desc_candidate_score(cand)
+                                if sc > best_score:
+                                    best_score = sc
+                                    best = cand
+                elif isinstance(v, (dict, list)) and kl not in ("images", "photos", "gallery", "media", "coordinates", "features", "amenities", "translations"):
+                    stack.append((v, depth + 1))
+        elif isinstance(cur, list):
+            for item in cur[:60]:
+                if isinstance(item, (dict, list)):
+                    stack.append((item, depth + 1))
+    return best
+
+
+def _extract_balanced_json_after(text, marker):
+    """Extract a balanced JSON object/array immediately following a JS assignment marker."""
+    idx = text.find(marker)
+    if idx < 0:
+        return None
+    start = idx + len(marker)
+    while start < len(text) and text[start] in " \t\r\n=":
+        start += 1
+    if start >= len(text) or text[start] not in "{[":
+        return None
+    open_ch = text[start]
+    close_ch = "}" if open_ch == "{" else "]"
+    depth = 0
+    in_str = False
+    esc = False
+    for i in range(start, min(len(text), start + 600000)):
+        ch = text[i]
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                try:
+                    return json.loads(text[start:i + 1])
+                except Exception:
+                    return None
+    return None
+
+
+def _accept_lang_for_url(url):
+    u = str(url or "").lower()
+    if any(d in u for d in (".pl/", ".pl?", "otodom.pl", "olx.pl", "adresowo.pl", "gratka.pl", "morizon.pl", "gethome.pl")):
+        return "pl-PL,pl;q=0.9,en;q=0.7"
+    if any(d in u for d in (".de/", ".at/", "kleinanzeigen.de", "immowelt.de", "willhaben.at")):
+        return "de-DE,de;q=0.9,en;q=0.7"
+    if any(d in u for d in (".es/", "pisos.com", "fotocasa.es", "idealista.com")):
+        return "es-ES,es;q=0.9,en;q=0.7"
+    if any(d in u for d in (".fr/", "leboncoin.fr", "seloger.com")):
+        return "fr-FR,fr;q=0.9,en;q=0.7"
+    if any(d in u for d in (".it/", "immobiliare.it", "idealista.it")):
+        return "it-IT,it;q=0.9,en;q=0.7"
+    if any(d in u for d in (".nl/", "kamernet.nl", "pararius.com", "funda.nl")):
+        return "nl-NL,nl;q=0.9,en;q=0.7"
+    if any(d in u for d in (".pt/", "idealista.pt", "imovirtual.com")):
+        return "pt-PT,pt;q=0.9,en;q=0.7"
+    if any(d in u for d in (".cz/", "bezrealitky.cz", "sreality.cz")):
+        return "cs-CZ,cs;q=0.9,en;q=0.7"
+    return "en-US,en;q=0.9"
+
+
 def _extract_full_description_from_html(url, html_txt):
     u_low = str(url or "").lower()
     # 1. Pisos.com description__content
     if "pisos.com" in u_low:
         m = re.search(r'<div[^>]*class="[^"]*description__content[^"]*"[^>]*>(.*?)</div>', html_txt, re.S)
         if m:
-            txt = _strip_html(m.group(1))
+            txt = _strip_html_paragraphs(m.group(1))
             if len(txt) > 60:
                 return txt
     # 2. Fotocasa __initial_props__ detail description
@@ -1325,7 +1473,7 @@ def _extract_full_description_from_html(url, html_txt):
             try:
                 props = json.loads(m.group(1))
                 re_obj = ((props.get("initialDetail") or {}).get("realEstate")) or {}
-                d_txt = _strip_html(str(re_obj.get("description") or ""))
+                d_txt = _strip_html_paragraphs(str(re_obj.get("description") or ""))
                 if len(d_txt) > 60:
                     return d_txt
             except Exception:
@@ -1337,7 +1485,7 @@ def _extract_full_description_from_html(url, html_txt):
             try:
                 data = json.loads(m.group(1))
                 ad = (data.get("props") or {}).get("pageProps", {}).get("ad") or {}
-                d_txt = _strip_html(str(ad.get("description") or ""))
+                d_txt = _strip_html_paragraphs(str(ad.get("description") or ""))
                 if len(d_txt) > 60:
                     return d_txt
             except Exception:
@@ -1349,12 +1497,127 @@ def _extract_full_description_from_html(url, html_txt):
             try:
                 st_data = json.loads(json.loads('"' + m.group(1) + '"'))
                 ad = ((st_data.get("ad") or {}).get("ad")) or {}
-                d_txt = _strip_html(str(ad.get("description") or ""))
+                d_txt = _strip_html_paragraphs(str(ad.get("description") or ""))
                 if len(d_txt) > 60:
                     return d_txt
             except Exception:
                 pass
-    # 5. JSON-LD longest description fallback
+    # 5. Adresowo offer-description block
+    if "adresowo.pl" in u_low:
+        best_ad = ""
+        for pat in (
+            r'<[^>]+data-testid=["\']offer-description["\'][^>]*>(.*?)</(?:div|p|section)>',
+            r'<(?:div|p|section)[^>]+class="[^"]*offer-description[^"]*"[^>]*>(.*?)</(?:div|p|section)>',
+            r'<(?:div|p)[^>]+class="[^"]*whitespace-pre-line[^"]*"[^>]*>(.*?)</(?:div|p)>',
+        ):
+            for mm in re.finditer(pat, html_txt, re.S | re.I):
+                cand = _strip_html_paragraphs(mm.group(1))
+                if _desc_candidate_score(cand) > _desc_candidate_score(best_ad):
+                    best_ad = cand
+        if len(best_ad) > 60:
+            return best_ad
+    # 6. Gratka / Morizon __NUXT_DATA__ via resolve_nuxt
+    if "gratka.pl" in u_low or "morizon.pl" in u_low:
+        m = re.search(r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', html_txt, re.S)
+        if m:
+            try:
+                arr = json.loads(m.group(1))
+                if isinstance(arr, list):
+                    best_n = ""
+                    for item in arr:
+                        if isinstance(item, dict) and "description" in item:
+                            dv = resolve_nuxt(arr, item.get("description"), 0)
+                            if isinstance(dv, str) and len(dv) >= 60:
+                                cand = _strip_html_paragraphs(dv)
+                                if _desc_candidate_score(cand) > _desc_candidate_score(best_n):
+                                    best_n = cand
+                    if len(best_n) > 60:
+                        return best_n
+            except Exception:
+                pass
+    # 7. Gethome window.__INITIAL_STATE__
+    if "gethome.pl" in u_low:
+        st_obj = _extract_balanced_json_after(html_txt, "window.__INITIAL_STATE__")
+        if isinstance(st_obj, dict):
+            off = ((st_obj.get("offer") or {}).get("offer")) or {}
+            cand = _strip_html_paragraphs(str(off.get("description") or ""))
+            if len(cand) > 60:
+                return cand
+            deep = _extract_best_desc_from_obj(st_obj)
+            if len(deep) > 60:
+                return deep
+    # 8. Kleinanzeigen viewad-description-text
+    if "kleinanzeigen.de" in u_low:
+        m = re.search(r'<p[^>]*id=["\']viewad-description-text["\'][^>]*>(.*?)</p>', html_txt, re.S | re.I)
+        if m:
+            txt = _strip_html_paragraphs(m.group(1))
+            if len(txt) > 40:
+                return txt
+    # 9. Wunderflats data-hydrant JSON
+    if "wunderflats.com" in u_low:
+        m = re.search(r'<script[^>]*id=["\']data-hydrant["\'][^>]*>(.*?)</script>', html_txt, re.S)
+        if m:
+            try:
+                hyd = json.loads(m.group(1))
+                listing = ((hyd.get("pageData") or {}).get("listing")) or hyd.get("listing") or {}
+                d_val = listing.get("descriptionV2") or listing.get("description")
+                add_val = listing.get("additionalInformation")
+                best_w = ""
+                if isinstance(d_val, dict):
+                    parts = []
+                    for lk in ("en", "de"):
+                        if isinstance(d_val.get(lk), str) and d_val[lk].strip():
+                            txt_lk = _strip_html_paragraphs(d_val[lk])
+                            if isinstance(add_val, dict) and isinstance(add_val.get(lk), str) and add_val[lk].strip():
+                                txt_lk = f"{txt_lk}\n\n{_strip_html_paragraphs(add_val[lk])}"
+                            parts.append(txt_lk)
+                    if parts:
+                        best_w = max(parts, key=lambda x: _desc_candidate_score(x))
+                elif isinstance(d_val, str):
+                    best_w = _strip_html_paragraphs(d_val)
+                if len(best_w) > 60:
+                    return best_w
+                deep_w = _extract_best_desc_from_obj(listing or hyd)
+                if len(deep_w) > 60:
+                    return deep_w
+            except Exception:
+                pass
+    # 10. Immowelt main description / __UFRN_FETCHER__
+    if "immowelt.de" in u_low:
+        m = re.search(r'data-testid=["\']aviv\.cdp\.sections\.description\.main-description\.content["\'][^>]*>(.*?)</(?:div|p|section)>', html_txt, re.S | re.I)
+        if m:
+            cand = _strip_html_paragraphs(m.group(1))
+            if len(cand) > 60:
+                return cand
+        ufrn = _extract_balanced_json_after(html_txt, "__UFRN_FETCHER__")
+        if ufrn:
+            deep_iw = _extract_best_desc_from_obj(ufrn)
+            if len(deep_iw) > 60:
+                return deep_iw
+        # Regex fallback for escaped description string inside UFRN script
+        best_iw = ""
+        for dm in re.finditer(r'"description"\s*:\s*"((?:\\.|[^"\\]){80,8000})"', html_txt):
+            try:
+                raw_s = json.loads('"' + dm.group(1) + '"')
+                cand = _strip_html_paragraphs(raw_s)
+                if _desc_candidate_score(cand) > _desc_candidate_score(best_iw):
+                    best_iw = cand
+            except Exception:
+                continue
+        if len(best_iw) > 60:
+            return best_iw
+    # 11. Generic __NEXT_DATA__ deep extractor (imovirtual, willhaben, rightmove, bezrealitky, kamernet, daft.ie, uniplaces...)
+    m_nd = re.search(r'<script[^>]*id=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>', html_txt, re.S)
+    if m_nd:
+        try:
+            nd_obj = json.loads(m_nd.group(1))
+            pp = (nd_obj.get("props") or {}).get("pageProps") or nd_obj
+            deep_nd = _extract_best_desc_from_obj(pp)
+            if len(deep_nd) > 80:
+                return deep_nd
+        except Exception:
+            pass
+    # 12. JSON-LD longest description fallback
     best_desc = ""
     for ld_raw in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', html_txt, re.S):
         try:
@@ -1368,20 +1631,20 @@ def _extract_full_description_from_html(url, html_txt):
             nodes = obj.get("@graph") if isinstance(obj.get("@graph"), list) else [obj]
             for n in nodes:
                 if isinstance(n, dict) and n.get("description"):
-                    cand = _strip_html(str(n["description"]))
-                    if len(cand) > len(best_desc):
+                    cand = _strip_html_paragraphs(str(n["description"]))
+                    if _desc_candidate_score(cand) > _desc_candidate_score(best_desc):
                         best_desc = cand
     if len(best_desc) > 60:
         return best_desc
-    # 6. OpenGraph / meta description fallback
+    # 13. OpenGraph / meta description fallback
     for pat in (
         r'<meta[^>]+property="og:description"[^>]+content="([^"]+)"',
         r'<meta[^>]+name="description"[^>]+content="([^"]+)"',
     ):
         mm = re.search(pat, html_txt, re.I)
         if mm:
-            cand = _strip_html(mm.group(1))
-            if len(cand) > len(best_desc):
+            cand = _strip_html_paragraphs(mm.group(1))
+            if _desc_candidate_score(cand) > _desc_candidate_score(best_desc):
                 best_desc = cand
     return best_desc
 
@@ -1389,7 +1652,7 @@ def _extract_full_description_from_html(url, html_txt):
 def fetch_listing_detail(url, target="es", title=""):
     raw_u = str(url or "").strip()
     if not raw_u.startswith("http"):
-        return {"ok": False, "error": "Invalid URL", "original_description": "", "translated_description": ""}
+        return {"ok": False, "error": "Invalid URL", "description": "", "original_description": "", "translated_description": ""}
     uk = _normalize_url_key(raw_u)
     full_desc = None
     if hasattr(_cache_db_mod, "get_cached_detail"):
@@ -1399,7 +1662,7 @@ def fetch_listing_detail(url, target="es", title=""):
             full_desc = None
     detail_cached = bool(full_desc)
     if not full_desc:
-        st, _, html_txt = polite_fetch_text(raw_u, timeout=10)
+        st, _, html_txt = polite_fetch_text(raw_u, timeout=12, headers={"Accept-Language": _accept_lang_for_url(raw_u)})
         if st == 200 and html_txt:
             full_desc = _extract_full_description_from_html(raw_u, html_txt)
             if full_desc and hasattr(_cache_db_mod, "set_cached_detail"):
@@ -1410,6 +1673,7 @@ def fetch_listing_detail(url, target="es", title=""):
     full_desc = str(full_desc or "").strip()
     tr_desc_res = translate_text(full_desc, target=target) if full_desc else {"translated": "", "source_lang": "auto", "provider": "none", "cached": True}
     tr_title_res = translate_text(title, target=target) if str(title or "").strip() else {"translated": ""}
+    tr_desc = tr_desc_res.get("translated", full_desc)
     return {
         "ok": bool(full_desc),
         "url": raw_u,
@@ -1417,8 +1681,10 @@ def fetch_listing_detail(url, target="es", title=""):
         "target": target,
         "source_lang": tr_desc_res.get("source_lang", "auto"),
         "translation_provider": tr_desc_res.get("provider", "none"),
+        "description": full_desc,
         "original_description": full_desc,
-        "translated_description": tr_desc_res.get("translated", full_desc),
+        "translated": tr_desc,
+        "translated_description": tr_desc,
         "original_title": str(title or "").strip(),
         "translated_title": tr_title_res.get("translated", str(title or "").strip()),
     }

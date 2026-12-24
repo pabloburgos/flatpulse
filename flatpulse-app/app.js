@@ -1033,6 +1033,82 @@
     }).join('');
   }
 
+  // ==================== IMAGE PRELOADER (SMOOTH ZERO-POP-IN REVEAL) ====================
+  function preloadImageUrls(urls, timeoutMs = 2200) {
+    const clean = [];
+    const seen = new Set();
+    for (const raw of (urls || [])) {
+      const u = String(raw || '').trim();
+      if (!/^https?:\/\//i.test(u) || seen.has(u)) continue;
+      seen.add(u);
+      clean.push(u);
+      if (clean.length >= 14) break;
+    }
+    if (!clean.length) return Promise.resolve();
+    const tasks = clean.map((u) => new Promise((resolve) => {
+      const img = new Image();
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      img.decoding = 'async';
+      try { img.fetchPriority = 'high'; } catch {}
+      img.onload = () => {
+        if (typeof img.decode === 'function') {
+          img.decode().catch(() => {}).finally(done);
+        } else {
+          done();
+        }
+      };
+      img.onerror = done;
+      img.src = u;
+      if (img.complete) {
+        if (typeof img.decode === 'function') {
+          img.decode().catch(() => {}).finally(done);
+        } else {
+          done();
+        }
+      }
+    }));
+    return Promise.race([
+      Promise.all(tasks),
+      new Promise((resolve) => setTimeout(resolve, timeoutMs))
+    ]);
+  }
+
+  function waitForVisibleCardImages(container, limit = 12, timeoutMs = 600) {
+    if (!container) return Promise.resolve();
+    const imgs = Array.from(container.querySelectorAll('.apt-card img')).slice(0, limit);
+    if (!imgs.length) return Promise.resolve();
+    const tasks = imgs.map((img) => new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      const settleDecoded = () => {
+        if (typeof img.decode === 'function') {
+          img.decode().catch(() => {}).finally(done);
+        } else {
+          done();
+        }
+      };
+      if (img.complete) {
+        settleDecoded();
+        return;
+      }
+      img.addEventListener('load', settleDecoded, { once: true });
+      img.addEventListener('error', done, { once: true });
+    }));
+    return Promise.race([
+      Promise.all(tasks),
+      new Promise((resolve) => setTimeout(resolve, timeoutMs))
+    ]);
+  }
+
   // ==================== APARTMENT CARD RENDERER ====================
   function renderAptCardHTML(apt, isAboveFold = false) {
     const idx = state.cardPhotoIdx[apt.id] || 0;
@@ -1049,7 +1125,7 @@
     return `
       <article class="apt-card" id="card-${apt.id}" data-apt-id="${apt.id}">
         <div class="card-carousel">
-          <img src="${photoUrl}" alt="${title}" width="400" height="205" ${isAboveFold ? '' : 'loading="lazy"'} data-open-apt="${apt.id}">
+          <img src="${photoUrl}" alt="${title}" width="400" height="205" ${isAboveFold ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} data-open-apt="${apt.id}">
           <div class="card-top-badges">
             <span class="badge-pill">${apt.platform_key}</span>
             <button type="button" class="heart-btn" aria-label="${t('favorite')}" aria-pressed="${isFav}" data-fav-apt="${apt.id}">
@@ -1789,6 +1865,7 @@
     }, 850);
 
     let apiResult = null;
+    let photoPreloadPromise = Promise.resolve();
     let reqMaxPln = 0;
     let reqEffRooms = getEffectiveMinRooms();
     try {
@@ -1844,12 +1921,26 @@
         mergeIncomingFlats(apiResult.flats);
         lastFetchedParams = { cityId: city.id, maxPln: reqMaxPln, minRooms: reqEffRooms, propertyType: state.propertyType };
         enrichFlatsWithNearestTransit();
-        const availCount = getFilteredFlats({ ignoreMapBounds: true }).length;
+        const availFlats = getFilteredFlats({ ignoreMapBounds: true });
+        const availCount = availFlats.length;
+        const preloadUrls = availFlats.slice(0, 12).map((a) => {
+          const idx = state.cardPhotoIdx[a.id] || 0;
+          const gal = a.gallery && a.gallery.length ? a.gallery : [a.cover];
+          return gal[idx] || a.cover;
+        }).filter(Boolean);
+        photoPreloadPromise = preloadImageUrls(preloadUrls, 2400);
         state.liveNotice = `${getCityDisplayName(city)} · ${apiResult.scraped_count || availCount} anuncios revisados en vivo (${availCount} disponibles).`;
       } else {
         const effMinRooms = getEffectiveMinRooms();
         const maxPerSearch = state.maxEur >= 9000 ? 0 : Math.round(state.maxEur * (state.perPerson ? state.people : 1));
         state.partnerLinks = buildStaticPartnerLinks(city, maxPerSearch, effMinRooms);
+        const cachedFlats = getFilteredFlats({ ignoreMapBounds: true });
+        const preloadUrls = cachedFlats.slice(0, 12).map((a) => {
+          const idx = state.cardPhotoIdx[a.id] || 0;
+          const gal = a.gallery && a.gallery.length ? a.gallery : [a.cover];
+          return gal[idx] || a.cover;
+        }).filter(Boolean);
+        photoPreloadPromise = preloadImageUrls(preloadUrls, 1800);
         state.liveNotice = '';
       }
 
@@ -1936,6 +2027,9 @@
           }
           renderExplorer();
           const cg = $('cardsGrid');
+          // Wait behind opaque indigo veil so visible card photos are downloaded & decoded before reveal
+          await Promise.race([photoPreloadPromise, new Promise((r) => setTimeout(r, 1400))]);
+          await waitForVisibleCardImages(cg, 12, 800);
           if (cg) {
             cg.classList.remove('cards-stagger');
             void cg.offsetWidth;
@@ -3576,7 +3670,7 @@
         `;
         if ($('resetAllBtn')) $('resetAllBtn').onclick = resetFilters;
       } else {
-        $('cardsGrid').innerHTML = list.map((a, idx) => renderAptCardHTML(a, idx < 6)).join('');
+        $('cardsGrid').innerHTML = list.map((a, idx) => renderAptCardHTML(a, idx < 12)).join('');
       }
     }
 
@@ -3782,7 +3876,7 @@
     const rawDesc = String(apt.description || '').trim();
     const targetLang = state.lang;
     const reqAptId = apt.id;
-    const needsFullDetail = Boolean(apt.url) && (rawDesc.length < 220 || /(\.{3}|…)\s*$/.test(rawDesc));
+    const needsFullDetail = Boolean(apt.url) && hasLiveBackend() && !apt._fullDescLoaded;
     const transBody = $('listingDescTranslatedBody');
     if (transBody) {
       const detailKey = `detail:${targetLang}:${apt.url || reqAptId}`;
@@ -3813,26 +3907,30 @@
           .then((r) => { if (!r.ok) throw new Error('detail_http'); return r.json(); })
           .then((data) => {
             if (state.activeListingId !== reqAptId || state.lang !== targetLang) return;
-            const fullOrig = (data && typeof data.description === 'string' && data.description.trim())
-              ? data.description.trim()
-              : (data && typeof data.original === 'string' && data.original.trim() ? data.original.trim() : rawDesc);
-            const fullTrans = (data && typeof data.translated === 'string' && data.translated.trim())
-              ? data.translated.trim()
-              : (data && typeof data.translated_description === 'string' && data.translated_description.trim() ? data.translated_description.trim() : '');
+            const fullOrig = (data && typeof data.original_description === 'string' && data.original_description.trim())
+              ? data.original_description.trim()
+              : (data && typeof data.description === 'string' && data.description.trim()
+                ? data.description.trim()
+                : (data && typeof data.original === 'string' && data.original.trim() ? data.original.trim() : rawDesc));
+            const fullTrans = (data && typeof data.translated_description === 'string' && data.translated_description.trim())
+              ? data.translated_description.trim()
+              : (data && typeof data.translated === 'string' && data.translated.trim() ? data.translated.trim() : '');
             const transTitle = (data && typeof data.translated_title === 'string' && data.translated_title.trim())
               ? data.translated_title.trim() : '';
-            if (fullOrig && $('listingDescOriginalBody')) {
-              $('listingDescOriginalBody').textContent = fullOrig;
-              apt.description = fullOrig;
+            const bestOrig = (fullOrig && fullOrig.length >= rawDesc.length) ? fullOrig : rawDesc;
+            apt._fullDescLoaded = true;
+            if (bestOrig && $('listingDescOriginalBody')) {
+              $('listingDescOriginalBody').textContent = bestOrig;
+              if (bestOrig.length >= rawDesc.length) apt.description = bestOrig;
             }
             if (transTitle && $('listingTitleHeading')) {
               $('listingTitleHeading').textContent = transTitle;
             }
-            if (fullTrans && $('listingDescTranslatedBody')) {
+            if (fullTrans && fullOrig.length >= rawDesc.length && $('listingDescTranslatedBody')) {
               const node = $('listingDescTranslatedBody');
               node.classList.remove('desc-body-loading');
               node.textContent = fullTrans;
-              translationCache.set(detailKey, JSON.stringify({ original: fullOrig, translated: fullTrans, title: transTitle }));
+              translationCache.set(detailKey, JSON.stringify({ original: bestOrig, translated: fullTrans, title: transTitle }));
               saveTranslationCache();
               return;
             }
