@@ -1737,25 +1737,21 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   opacity: 0.72;
   will-change: filter, transform, opacity;
 }
-.scanner-purple-flood {
-  position: fixed;
-  left: 0; top: 0;
-  width: 420px; height: 420px;
-  margin-left: -210px; margin-top: -210px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #8F92FF 0%, #5E62F0 42%, #4B4EE0 78%, #3F42D4 100%);
-  pointer-events: none;
-  z-index: 20;
-  opacity: 0;
-  transform: scale(0.05);
-  will-change: transform, opacity;
-}
 .search-lens-overlay {
   position: fixed; inset: 0; z-index: 2750;
   pointer-events: none; overflow: hidden;
 }
+.loupe-eraser-canvas {
+  position: fixed;
+  top: 62px; left: 0;
+  width: 100vw;
+  height: calc(100dvh - 62px);
+  z-index: 2680;
+  pointer-events: none;
+}
 .chill-loupe-icon {
   position: fixed; left: 0; top: 0;
+  z-index: 2760;
   width: 84px; height: 84px;
   margin-left: -42px; margin-top: -42px;
   color: #FFFFFF;
@@ -1773,16 +1769,14 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   background: var(--bg-base);
   display: flex; align-items: center; justify-content: center; padding: 20px; overflow: hidden;
   opacity: 1;
-  transition: opacity 320ms var(--ease-out);
   will-change: opacity;
 }
 .scanner-backdrop.leaving { opacity: 0; pointer-events: none; }
 .scanner-stage {
   width: 100%; max-width: 680px; display: flex; flex-direction: column; align-items: center; gap: 20px;
   background: transparent; border: none; box-shadow: none;
-  will-change: transform, opacity;
 }
-.globe-orbit-stage { position: relative; width: min(92vw, 480px); height: 326px; display: grid; place-items: center; flex-shrink: 0; }
+.globe-orbit-stage { position: relative; width: min(92vw, 480px); height: 326px; display: grid; place-items: center; flex-shrink: 0; overflow: visible; }
 .scanner-globe-glow {
   position: absolute; width: 390px; height: 390px; left: 50%; top: 50%; transform: translate(-50%, -50%);
   border-radius: 50%; background: radial-gradient(circle, var(--ambient-glow) 0%, transparent 70%);

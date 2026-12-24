@@ -1313,6 +1313,8 @@
     }
   }
 
+  let globeDiveState = { active: false, startTs: 0, durationMs: 620, originCx: 0, originCy: 0, baseRadius: 121.8 };
+
   function startGlobeAnimation(city) {
     stopGlobeAnimation();
     const canvas = $('scanGlobeCanvas');
@@ -1323,12 +1325,24 @@
       cc: activeCity ? activeCity.cc : 'PL',
       lat: activeCity && isFinite(activeCity.lat) ? activeCity.lat : 52.23,
       lng: activeCity && isFinite(activeCity.lng) ? activeCity.lng : 21.01,
-      name: activeCity ? getCityDisplayName(activeCity) : 'Varsovia'
+      name: activeCity ? getCityDisplayName(activeCity) : 'Varsovia',
+      diveT: 0
     };
 
     const renderTick = (elapsedSec) => {
       if (window.FlatEUGlobe && typeof window.FlatEUGlobe.drawFrame === 'function') {
         globeOpts.isLight = state.theme === 'light';
+        if (globeDiveState.active) {
+          globeOpts.diveT = Math.max(0, Math.min(1, (performance.now() - globeDiveState.startTs) / globeDiveState.durationMs));
+          globeOpts.originCx = globeDiveState.originCx;
+          globeOpts.originCy = globeDiveState.originCy;
+          globeOpts.baseRadius = globeDiveState.baseRadius;
+        } else {
+          globeOpts.diveT = 0;
+          delete globeOpts.originCx;
+          delete globeOpts.originCy;
+          delete globeOpts.baseRadius;
+        }
         window.FlatEUGlobe.drawFrame(canvas, elapsedSec, globeOpts);
       } else {
         ensureGlobeGeometry();
@@ -1336,7 +1350,7 @@
       }
       // 3D Orbiting monochrome white SVG portal logos around the sphere
       const orbitRing = $('globeOrbitLogos');
-      if (orbitRing && orbitRing.children.length > 0) {
+      if (orbitRing && orbitRing.children.length > 0 && !globeDiveState.active) {
         const items = orbitRing.children;
         const n = items.length;
         const stageW = orbitRing.clientWidth || 460;
@@ -1380,14 +1394,12 @@
     globeRafId = requestAnimationFrame(tick);
   }
 
-  function playLensToGlobeTransition(originRect, overlay, landingView, myToken) {
+  function playLensToGlobeTransition(originRect, overlay, landingView, city, myToken) {
     const lensOverlay = $('searchLensOverlay');
     const loupe = $('chillLoupeIcon');
+    const eraserCanvas = $('loupeEraserCanvas');
     const heroWrap = $('mainContent');
     const heroTitle = $('heroTitle');
-    const trailMask = $('loupeTrailMask');
-    const maskBg = $('loupeMaskBg');
-    const erasePath = $('loupeErasePath');
     const stage = overlay ? overlay.querySelector('.scanner-stage') : null;
     if (!lensOverlay || !loupe || !overlay) {
       return Promise.resolve();
@@ -1395,67 +1407,61 @@
 
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const hwRect = heroWrap ? heroWrap.getBoundingClientRect() : { left: 0, top: 0, width: vw, height: vh };
-    const sx = (originRect ? (originRect.left + originRect.width * 0.5) : vw * 0.78) - hwRect.left;
-    const sy = (originRect ? (originRect.top + originRect.height * 0.5) : vh * 0.5) - hwRect.top;
-    const titleRect = heroTitle ? heroTitle.getBoundingClientRect() : { left: vw * 0.22, right: vw * 0.78, top: vh * 0.34, bottom: vh * 0.42 };
-    const tLeft = titleRect.left - hwRect.left;
-    const tRight = titleRect.right - hwRect.left;
-    const titleCy = ((titleRect.top + titleRect.bottom) * 0.5) - hwRect.top;
-
-    // Organic S-curve sweeping directly from the search button across "Encuentra tu piso en Europa"
-    const endX = Math.max(-80, tLeft - 110);
-    const midX = (tLeft + tRight) * 0.5;
-    const curveD = `M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${(sx + 28).toFixed(1)} ${(titleCy - 46).toFixed(1)}, ${(tRight - 28).toFixed(1)} ${(titleCy - 24).toFixed(1)}, ${midX.toFixed(1)} ${(titleCy + 8).toFixed(1)} S ${(tLeft + 18).toFixed(1)} ${(titleCy - 18).toFixed(1)}, ${endX.toFixed(1)} ${(titleCy + 10).toFixed(1)}`;
-
-    let pathLen = 0;
-    const useTrailMask = Boolean(heroWrap && trailMask && maskBg && erasePath && typeof erasePath.getTotalLength === 'function');
-    if (useTrailMask) {
-      const mw = Math.max(vw, Math.ceil(hwRect.width));
-      const mh = Math.max(vh, Math.ceil(hwRect.height));
-      trailMask.setAttribute('width', String(mw));
-      trailMask.setAttribute('height', String(mh));
-      maskBg.setAttribute('width', String(mw));
-      maskBg.setAttribute('height', String(mh));
-      erasePath.setAttribute('d', curveD);
-      pathLen = erasePath.getTotalLength() || 600;
-      erasePath.style.strokeDasharray = String(pathLen);
-      erasePath.style.strokeDashoffset = String(pathLen);
-      heroWrap.style.mask = 'url(#loupeTrailMask)';
-      heroWrap.style.webkitMask = 'url(#loupeTrailMask)';
-      heroWrap.style.maskImage = '';
-      heroWrap.style.webkitMaskImage = '';
+    const headerOffset = 62;
+    const ch = Math.max(100, vh - headerOffset);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const ctx = eraserCanvas ? eraserCanvas.getContext('2d') : null;
+    if (eraserCanvas && ctx) {
+      eraserCanvas.width = Math.round(vw * dpr);
+      eraserCanvas.height = Math.round(ch * dpr);
+      eraserCanvas.style.width = `${vw}px`;
+      eraserCanvas.style.height = `${ch}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, vw, ch);
     }
+    const bgColor = getComputedStyle(document.body).backgroundColor || '#05050A';
 
-    // Globe stays 100% hidden throughout Phase A — zero double exposure behind hero text!
-    overlay.style.opacity = '0';
-    if (stage) stage.style.transform = 'scale(0.92)';
-    lensOverlay.classList.remove('hidden');
+    const sx = originRect ? (originRect.left + originRect.width * 0.5) : vw * 0.78;
+    const sy = originRect ? (originRect.top + originRect.height * 0.5) : vh * 0.52;
+    const tr = heroTitle ? heroTitle.getBoundingClientRect() : { left: vw * 0.22, right: vw * 0.78, top: vh * 0.34, bottom: vh * 0.42 };
+    const tCy = (tr.top + tr.bottom) * 0.5;
 
-    const phaseAMs = 520;
-    const phaseBMs = 280;
-    const totalMs = phaseAMs + phaseBMs;
-    const t0 = performance.now();
+    // Fluid cubic Bezier S-curve: search button -> swoop across title -> curve softly over search bar
+    const p0x = sx, p0y = sy;
+    const p1x = sx + 30, p1y = tCy - 60;
+    const p2x = tr.left + (tr.right - tr.left) * 0.28, p2y = tCy + 34;
+    const p3x = Math.max(40, tr.left - 90), p3y = tCy - 12;
+
+    const bez = (t, a, b, c, d) => {
+      const mt = 1 - t;
+      return mt * mt * mt * a + 3 * mt * mt * t * b + 3 * mt * t * t * c + t * t * t * d;
+    };
     const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
     const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
 
+    // Strictly hide globe during Phase A so it NEVER pops in behind hero text!
+    overlay.style.opacity = '0';
+    overlay.classList.remove('leaving', 'hidden');
+    if (stage) stage.style.transform = 'scale(0.88) translate3d(0, 12px, 0)';
+    lensOverlay.classList.remove('hidden');
+
+    const phaseAMs = 560;
+    const phaseBMs = 360;
+    const totalMs = phaseAMs + phaseBMs;
+    const t0 = performance.now();
+    let prevX = p0x;
+    let prevY = p0y;
+    let phaseBStarted = false;
+
     return new Promise((resolve) => {
       const cleanup = () => {
+        if (ctx && eraserCanvas) ctx.clearRect(0, 0, vw, ch);
+        loupe.style.opacity = '0';
+        lensOverlay.classList.add('hidden');
         if (heroWrap) {
-          heroWrap.style.mask = '';
-          heroWrap.style.webkitMask = '';
-          heroWrap.style.maskImage = '';
-          heroWrap.style.webkitMaskImage = '';
           heroWrap.style.opacity = '';
           heroWrap.style.transform = '';
         }
-        if (erasePath) {
-          erasePath.setAttribute('d', '');
-          erasePath.style.strokeDashoffset = '';
-          erasePath.style.strokeDasharray = '';
-        }
-        loupe.style.opacity = '0';
-        lensOverlay.classList.add('hidden');
         if (stage) stage.style.transform = '';
         overlay.style.opacity = '1';
       };
@@ -1469,41 +1475,61 @@
         const elapsed = now - t0;
 
         if (elapsed <= phaseAMs) {
-          // Phase A: Chill white magnifying glass rides its own curved trail, erasing literally where it passes!
+          // Phase A: Live 60fps canvas eraser trail painted directly where the white magnifying glass passes!
           const raw = Math.min(1, elapsed / phaseAMs);
           const t = easeInOut(raw);
+          const vx = bez(t, p0x, p1x, p2x, p3x);
+          const vy = bez(t, p0y, p1y, p2y, p3y);
 
-          let vx = hwRect.left + sx;
-          let vy = hwRect.top + sy;
-          if (useTrailMask && pathLen > 0) {
-            erasePath.style.strokeDashoffset = String(Math.max(0, pathLen * (1 - t)));
-            const pt = erasePath.getPointAtLength(Math.min(pathLen, Math.max(0, t * pathLen)));
-            vx = hwRect.left + pt.x;
-            vy = hwRect.top + pt.y;
+          if (ctx) {
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 176;
+            ctx.strokeStyle = bgColor;
+            ctx.shadowColor = bgColor;
+            ctx.shadowBlur = 40;
+            ctx.beginPath();
+            ctx.moveTo(prevX, prevY - headerOffset);
+            ctx.lineTo(vx, vy - headerOffset);
+            ctx.stroke();
+            ctx.restore();
+
+            // Smooth final sweep fade for any untouched outer corners
+            if (raw > 0.72) {
+              const fa = Math.min(1, (raw - 0.72) / 0.28);
+              ctx.save();
+              ctx.fillStyle = bgColor;
+              ctx.globalAlpha = fa * 0.42;
+              ctx.fillRect(0, 0, vw, ch);
+              ctx.restore();
+            }
           }
+          prevX = vx;
+          prevY = vy;
 
           const scale = 0.28 + Math.sin(Math.min(1, raw * 1.1) * Math.PI * 0.78) * 0.88;
           const rot = -10 + 18 * Math.sin(raw * Math.PI);
-          const op = raw < 0.12 ? raw / 0.12 : (raw > 0.76 ? Math.max(0, (1 - raw) / 0.24) : 1);
-
+          const op = raw < 0.12 ? raw / 0.12 : (raw > 0.78 ? Math.max(0, (1 - raw) / 0.22) : 1);
           loupe.style.transform = `translate3d(${vx.toFixed(1)}px, ${vy.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
           loupe.style.opacity = op.toFixed(3);
-
-          // Fade remaining un-touched edges only at the tail of Phase A
-          if (heroWrap) {
-            const fadeOut = raw > 0.68 ? Math.max(0, 1 - (raw - 0.68) / 0.32) : 1;
-            heroWrap.style.opacity = fadeOut.toFixed(3);
-          }
-
-          // Globe remains strictly invisible until hero is completely cleared!
           overlay.style.opacity = '0';
         } else {
-          // Phase B: Hero is 100% gone — reveal the glowing 3D Dotted Earth cleanly
-          if (heroWrap) heroWrap.style.opacity = '0';
-          loupe.style.opacity = '0';
+          // Phase B: Hero is 100% cleared — start globe from frame 0 and reveal silky smooth!
+          if (!phaseBStarted) {
+            phaseBStarted = true;
+            if (heroWrap) heroWrap.style.opacity = '0';
+            if (ctx && eraserCanvas) ctx.clearRect(0, 0, vw, ch);
+            loupe.style.opacity = '0';
+            startGlobeAnimation(city);
+          }
           const t = easeOut((elapsed - phaseAMs) / phaseBMs);
           overlay.style.opacity = t.toFixed(3);
-          if (stage) stage.style.transform = `scale(${(0.92 + 0.08 * t).toFixed(4)})`;
+          if (stage) {
+            const sc = 0.88 + 0.12 * t;
+            const ty = (1 - t) * 12;
+            stage.style.transform = `scale(${sc.toFixed(4)}) translate3d(0, ${ty.toFixed(1)}px, 0)`;
+          }
         }
 
         if (elapsed < totalMs) {
@@ -1590,12 +1616,10 @@
     $('scanPercent').textContent = '10%';
     $('scanProgressBar').style.width = '10%';
     initOrbitingLogos(portals);
-    overlay.classList.remove('leaving', 'hidden');
-    startGlobeAnimation(city);
-
     let lensPromise = null;
     if (fromLanding && withLensHandoff && !state.reducedMotion) {
-      lensPromise = playLensToGlobeTransition(originRect, overlay, landingView, myToken).then(() => {
+      // Do NOT start globe animation yet — Phase B starts it cleanly after hero is erased!
+      lensPromise = playLensToGlobeTransition(originRect, overlay, landingView, city, myToken).then(() => {
         if (myToken !== transitionToken) return;
         $('listingView').classList.add('hidden');
         appView.classList.remove('hidden');
@@ -1603,14 +1627,19 @@
         syncBudgetInputs();
         renderExplorer();
       });
-    } else if (fromLanding) {
-      landingView.classList.add('hidden');
-      landingView.classList.remove('view-leaving', 'lens-receding');
-      $('listingView').classList.add('hidden');
-      appView.classList.remove('hidden');
-      appView.classList.add('view-entering');
-      syncBudgetInputs();
-      renderExplorer();
+    } else {
+      overlay.classList.remove('leaving', 'hidden');
+      overlay.style.opacity = '1';
+      startGlobeAnimation(city);
+      if (fromLanding) {
+        landingView.classList.add('hidden');
+        landingView.classList.remove('view-leaving', 'lens-receding');
+        $('listingView').classList.add('hidden');
+        appView.classList.remove('hidden');
+        appView.classList.add('view-entering');
+        syncBudgetInputs();
+        renderExplorer();
+      }
     }
 
     let pct = 10;
@@ -1718,55 +1747,46 @@
           const canvas = $('scanGlobeCanvas');
           const orbitRing = $('globeOrbitLogos');
           const textBlk = overlay.querySelector('.scanner-text-block');
-          const flood = $('scannerPurpleFlood');
-          const elapsedSec = globeStartTs ? (performance.now() - globeStartTs) / 1000 : 1.4;
-
-          // Compute exact viewport coordinates of the glowing city beacon
+          const stageRect = overlay.getBoundingClientRect();
           const cRect = canvas ? canvas.getBoundingClientRect() : null;
-          let pinX = window.innerWidth * 0.5;
-          let pinY = window.innerHeight * 0.45;
-          let ox = 0, oy = 0;
-          if (window.FlatEUGlobe && typeof window.FlatEUGlobe.getTargetScreenPos === 'function' && canvas && cRect) {
-            const pos = window.FlatEUGlobe.getTargetScreenPos(canvas, elapsedSec, { lat: city.lat, lng: city.lng });
-            pinX = cRect.left + pos.targetSx;
-            pinY = cRect.top + pos.targetSy;
-            ox = (pos.cssSize * 0.5 - pos.targetSx) * 2.5;
-            oy = (pos.cssSize * 0.5 - pos.targetSy) * 2.5;
-          }
 
-          // Beat 1 (0 -> 440ms): Zoom straight into the city beacon until screen is FULL luminous FlatEU purple!
-          if (canvas) {
-            canvas.style.transition = 'transform 440ms cubic-bezier(0.55, 0, 0.2, 1), opacity 320ms ease 120ms';
-            canvas.style.transform = `translate3d(${ox.toFixed(1)}px, ${oy.toFixed(1)}px, 0) scale(8.5)`;
-            canvas.style.opacity = '0';
-          }
+          const stage = overlay.querySelector('.scanner-stage');
+          if (stage) stage.style.transform = 'none';
+          // Fade out orbiting logos & scanner text smoothly while globe prepares real 15x dive
           if (orbitRing) {
-            orbitRing.style.transition = 'transform 260ms ease, opacity 220ms ease';
-            orbitRing.style.transform = 'scale(1.16)';
+            orbitRing.style.transition = 'transform 240ms ease, opacity 220ms ease';
+            orbitRing.style.transform = 'scale(1.14)';
             orbitRing.style.opacity = '0';
           }
           if (textBlk) {
-            textBlk.style.transition = 'transform 220ms ease, opacity 180ms ease';
-            textBlk.style.transform = 'translate3d(0, 12px, 0)';
+            textBlk.style.animation = 'none';
+            textBlk.style.transition = 'transform 200ms ease, opacity 180ms ease';
+            textBlk.style.transform = 'translate3d(0, 10px, 0)';
             textBlk.style.opacity = '0';
           }
-          if (flood) {
-            const maxDiag = Math.hypot(window.innerWidth, window.innerHeight);
-            const floodScale = Math.max(6, (maxDiag * 1.15) / 180);
-            flood.style.transition = 'none';
-            flood.style.left = `${pinX.toFixed(1)}px`;
-            flood.style.top = `${pinY.toFixed(1)}px`;
-            flood.style.transform = 'scale(0.05)';
-            flood.style.opacity = '0.2';
-            void flood.offsetWidth;
-            flood.style.transition = 'transform 420ms cubic-bezier(0.55, 0, 0.2, 1), opacity 220ms ease';
-            flood.style.transform = `scale(${floodScale.toFixed(2)})`;
-            flood.style.opacity = '1';
+
+          // Expand globe canvas seamlessly to full scanner viewport (EXACT pixel origin match -> zero jump!)
+          if (canvas && cRect && stageRect.width > 0 && stageRect.height > 0) {
+            globeDiveState = {
+              active: true,
+              startTs: performance.now(),
+              durationMs: 620,
+              originCx: (cRect.left - stageRect.left) + cRect.width * 0.5,
+              originCy: (cRect.top - stageRect.top) + cRect.height * 0.5,
+              baseRadius: Math.min(cRect.width, cRect.height) * 0.42
+            };
+            canvas.style.position = 'fixed';
+            canvas.style.top = `${Math.round(stageRect.top)}px`;
+            canvas.style.left = '0';
+            canvas.style.width = `${Math.round(stageRect.width)}px`;
+            canvas.style.height = `${Math.round(stageRect.height)}px`;
+            canvas.style.zIndex = '25';
           }
 
-          await new Promise((r) => setTimeout(r, 440));
+          // Wait for real 15x 3D zoom straight into Warsaw/city until glowing indigo naturally fills 100%
+          await new Promise((r) => setTimeout(r, 640));
 
-          // Beat 2 (440 -> 960ms): While screen is 100% purple, mount Explorer blurred and rack-focus sharp!
+          // Beat 2: Behind full indigo, mount Explorer blurred and rack-focus sharp!
           landingView.classList.add('hidden');
           $('listingView').classList.add('hidden');
           appView.classList.remove('hidden', 'view-entering');
@@ -1793,19 +1813,28 @@
             }
           }
 
-          // Force style commit so blur(18px) -> blur(0px) rack-focus animates cleanly as purple veil dissolves
           void appView.offsetWidth;
-          overlay.style.transition = 'opacity 440ms cubic-bezier(0.22, 1, 0.36, 1)';
+          overlay.style.transition = 'opacity 460ms cubic-bezier(0.22, 1, 0.36, 1)';
           overlay.style.opacity = '0';
           requestAnimationFrame(() => appView.classList.remove('vision-focus-in'));
 
           await new Promise((r) => setTimeout(r, 520));
 
-          // Clean up all inline styles cleanly for next search
-          if (canvas) { canvas.style.transition = ''; canvas.style.transform = ''; canvas.style.opacity = ''; }
+          // Clean reset for next search
+          globeDiveState.active = false;
+          if (canvas) {
+            canvas.style.position = '';
+            canvas.style.top = '';
+            canvas.style.left = '';
+            canvas.style.width = '';
+            canvas.style.height = '';
+            canvas.style.zIndex = '';
+            canvas.style.transform = '';
+            canvas.style.opacity = '';
+          }
           if (orbitRing) { orbitRing.style.transition = ''; orbitRing.style.transform = ''; orbitRing.style.opacity = ''; }
-          if (textBlk) { textBlk.style.transition = ''; textBlk.style.transform = ''; textBlk.style.opacity = ''; }
-          if (flood) { flood.style.transition = ''; flood.style.transform = 'scale(0.05)'; flood.style.opacity = '0'; }
+          if (textBlk) { textBlk.style.animation = ''; textBlk.style.transition = ''; textBlk.style.transform = ''; textBlk.style.opacity = ''; }
+          if (stage) stage.style.transform = '';
           overlay.style.transition = '';
           overlay.style.opacity = '';
         } else {
@@ -3869,8 +3898,16 @@
       heroWrap.style.opacity = '';
       heroWrap.style.transform = '';
     }
-    const flood = $('scannerPurpleFlood');
-    if (flood) { flood.style.transition = ''; flood.style.transform = 'scale(0.05)'; flood.style.opacity = '0'; }
+    globeDiveState.active = false;
+    const scanCanvas = $('scanGlobeCanvas');
+    if (scanCanvas) {
+      scanCanvas.style.position = '';
+      scanCanvas.style.top = '';
+      scanCanvas.style.left = '';
+      scanCanvas.style.width = '';
+      scanCanvas.style.height = '';
+      scanCanvas.style.zIndex = '';
+    }
     const appView = $('appView');
     appView.classList.add('hidden');
     appView.classList.remove('view-entering', 'vision-focus-in');

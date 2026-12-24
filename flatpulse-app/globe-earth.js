@@ -212,31 +212,37 @@
     if (!ctx) return;
     ensureGeometry();
 
-    const cssSize = canvas.clientWidth > 0 ? canvas.clientWidth : 290;
+    const cssW = canvas.clientWidth > 0 ? canvas.clientWidth : 290;
+    const cssH = canvas.clientHeight > 0 ? canvas.clientHeight : 290;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const targetW = Math.round(cssSize * dpr);
-    if (canvas.width !== targetW || canvas.height !== targetW) {
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
-      canvas.height = targetW;
+      canvas.height = targetH;
     }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cssSize, cssSize);
+    ctx.clearRect(0, 0, cssW, cssH);
 
     const isLight = Boolean(opts.isLight);
     const targetCc = String(opts.cc || 'PL').toUpperCase();
     const targetLat = isFinite(opts.lat) ? Number(opts.lat) : 52.23;
     const targetLng = isFinite(opts.lng) ? Number(opts.lng) : 21.01;
     const targetName = opts.name || 'Varsovia';
+    const diveT = Math.max(0, Math.min(1, Number(opts.diveT) || 0));
+    const dEase = diveT * diveT * (3 - 2 * diveT);
+    const zoomMul = diveT > 0 ? Math.pow(15, Math.pow(diveT, 1.35)) : 1;
 
-    const cx = cssSize / 2;
-    const cy = cssSize / 2;
-    const radius = cssSize * 0.42;
+    const baseRadius = isFinite(opts.baseRadius) ? Number(opts.baseRadius) : (Math.min(cssW, cssH) * 0.42);
+    const originCx = isFinite(opts.originCx) ? Number(opts.originCx) : (cssW * 0.5);
+    const originCy = isFinite(opts.originCy) ? Number(opts.originCy) : (cssH * 0.5);
+    const radius = baseRadius * zoomMul;
     const fov = 3.1;
 
     // Smooth camera sweep -> lock straight onto target city & country
     const lockT = easeOutCubic(elapsedSec / 1.15);
-    const sway = Math.sin(Math.max(0, elapsedSec - 0.9) * 0.85) * 0.085 * lockT;
+    const sway = Math.sin(Math.max(0, elapsedSec - 0.9) * 0.85) * 0.085 * lockT * (1 - dEase);
     const targetRotY = -(targetLng * Math.PI) / 180;
     const startRotY = targetRotY - 1.45; // sweeping ~83 deg spin in
     const rotY = startRotY + (targetRotY - startRotY) * lockT + sway;
@@ -248,6 +254,20 @@
     const sinY = Math.sin(rotY);
     const cosTilt = Math.cos(tilt);
     const sinTilt = Math.sin(tilt);
+
+    // Keep exact city beacon pinned seamlessly as the 3D globe zooms 15x into it
+    const targetVec = latLngToVec(targetLat, targetLng);
+    const tx1 = targetVec.x * cosY + targetVec.z * sinY;
+    const tz1 = -targetVec.x * sinY + targetVec.z * cosY;
+    const ty2 = targetVec.y * cosTilt - tz1 * sinTilt;
+    const tz2 = targetVec.y * sinTilt + tz1 * cosTilt;
+    const tScale = fov / (fov - tz2);
+    const rawTx = tx1 * baseRadius * tScale;
+    const rawTy = -ty2 * baseRadius * tScale;
+    const desiredPinX = (originCx + rawTx) * (1 - dEase) + (cssW * 0.5) * dEase;
+    const desiredPinY = (originCy + rawTy) * (1 - dEase) + (cssH * 0.5) * dEase;
+    const cx = desiredPinX - rawTx * zoomMul;
+    const cy = desiredPinY - rawTy * zoomMul;
 
     // Subtle deep-space volumetric core disc
     const coreGrad = ctx.createRadialGradient(
@@ -317,7 +337,6 @@
     ctx.stroke();
 
     // Target country ambient bloom halo behind dots
-    const targetVec = latLngToVec(targetLat, targetLng);
     const targetPr = project(targetVec.x, targetVec.y, targetVec.z);
     if (targetPr.z > -0.1) {
       const bloomVis = Math.max(0, Math.min(1, (targetPr.z + 0.1) / 0.6)) * (0.4 + 0.6 * lockT);
@@ -480,8 +499,9 @@
       ctx.lineWidth = 1.6;
       ctx.stroke();
 
-      // HUD coordinate pill fading in cleanly after the lens opens & camera locks
-      const labelAlpha = Math.max(0, Math.min(1, (lockT - 0.58) / 0.35)) * vis;
+      // HUD coordinate pill fading out early during city dive so text never stretches
+      const diveFade = Math.max(0, 1 - diveT / 0.14);
+      const labelAlpha = Math.max(0, Math.min(1, (lockT - 0.58) / 0.35)) * vis * diveFade;
       if (labelAlpha > 0.02) {
         const label = formatCoordLabel(targetName, targetLat, targetLng);
         ctx.save();
@@ -492,8 +512,8 @@
         const ph = 18;
         let lx = targetPr.sx - pw / 2;
         let ly = targetPr.sy - 38;
-        lx = Math.max(8, Math.min(cssSize - pw - 8, lx));
-        ly = Math.max(8, Math.min(cssSize - ph - 8, ly));
+        lx = Math.max(8, Math.min(cssW - pw - 8, lx));
+        ly = Math.max(8, Math.min(cssH - ph - 8, ly));
 
         ctx.fillStyle = isLight ? 'rgba(255,255,255,0.92)' : 'rgba(12,12,24,0.88)';
         ctx.strokeStyle = isLight ? 'rgba(79,70,229,0.35)' : 'rgba(143,146,255,0.52)';
@@ -510,7 +530,25 @@
         ctx.restore();
       }
     }
-    return { targetSx: targetPr.sx, targetSy: targetPr.sy, cssSize };
+
+    // Natural luminous indigo wash emerging from deep inside the zoomed destination city
+    if (diveT > 0.42) {
+      const washT = Math.max(0, Math.min(1, (diveT - 0.42) / 0.58));
+      const washA = Math.pow(washT, 1.35);
+      const maxR = Math.hypot(cssW, cssH) * 0.85;
+      const gR = Math.max(40, maxR * (0.28 + 0.72 * washT));
+      const wGrad = ctx.createRadialGradient(targetPr.sx, targetPr.sy, 8, targetPr.sx, targetPr.sy, gR);
+      wGrad.addColorStop(0, `rgba(143, 146, 255, ${Math.min(1, washA * 1.15).toFixed(3)})`);
+      wGrad.addColorStop(0.45, `rgba(94, 98, 240, ${washA.toFixed(3)})`);
+      wGrad.addColorStop(1, `rgba(76, 79, 224, ${Math.min(1, Math.pow(washT, 1.8) * 1.05).toFixed(3)})`);
+      ctx.fillStyle = wGrad;
+      ctx.fillRect(0, 0, cssW, cssH);
+      if (washT > 0.88) {
+        ctx.fillStyle = `rgba(94, 98, 240, ${((washT - 0.88) / 0.12).toFixed(3)})`;
+        ctx.fillRect(0, 0, cssW, cssH);
+      }
+    }
+    return { targetSx: targetPr.sx, targetSy: targetPr.sy, cssSize: cssW };
   }
 
   function getTargetScreenPos(canvas, elapsedSec, opts = {}) {
