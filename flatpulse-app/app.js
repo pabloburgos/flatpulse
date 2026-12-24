@@ -282,6 +282,9 @@
   let cardsSentinelObserver = null;
   const CARDS_BATCH_SIZE = 36;
   let lastExplorerScrollTop = 0;
+  let forwardListingId = null;
+  let isListingFlipActive = false;
+  let pendingTranslatedTitle = null;
   let listingTransitionToken = 0;
   let listingBlobRafId = null;
   let listingMiniMapTimer = null;
@@ -4077,7 +4080,14 @@
     return d + ' Z';
   }
 
+  function syncNavChevrons() {
+    const canFwd = Boolean(forwardListingId && FLATS.some((a) => a.id === forwardListingId));
+    if ($('expForwardBtn')) $('expForwardBtn').disabled = !canFwd;
+    if ($('listForwardBtn')) $('listForwardBtn').disabled = !canFwd || forwardListingId === state.activeListingId;
+  }
+
   function cleanupListingTransitionStage() {
+    isListingFlipActive = false;
     if (listingBlobRafId !== null) {
       cancelAnimationFrame(listingBlobRafId);
       listingBlobRafId = null;
@@ -4101,8 +4111,14 @@
       listingView.style.opacity = '';
       listingView.style.pointerEvents = '';
       listingView.style.overflow = '';
-      listingView.querySelectorAll('.listing-reveal-item, .listing-reveal-in, .listing-topbar-enter, .mosaic-tile-fan, .mosaic-tile-fan-in').forEach((el) => {
-        el.classList.remove('listing-reveal-item', 'listing-reveal-in', 'listing-topbar-enter', 'mosaic-tile-fan', 'mosaic-tile-fan-in');
+      listingView.querySelectorAll(
+        '.listing-reveal-item, .listing-reveal-in, .listing-from-left, .listing-from-right, .listing-topbar-enter, .mosaic-tile-fan, .mosaic-tile-fan-in, .listing-exit-left, .listing-exit-right, .listing-exit-up, .mosaic-tile-tuck'
+      ).forEach((el) => {
+        el.classList.remove(
+          'listing-reveal-item', 'listing-reveal-in', 'listing-from-left', 'listing-from-right',
+          'listing-topbar-enter', 'mosaic-tile-fan', 'mosaic-tile-fan-in',
+          'listing-exit-left', 'listing-exit-right', 'listing-exit-up', 'mosaic-tile-tuck'
+        );
       });
       listingView.querySelectorAll('.mosaic-main img, #listingHeroPrice, #listingTitleHeading').forEach((el) => {
         el.style.opacity = '';
@@ -4129,6 +4145,12 @@
     if (mapActivePopup) mapActivePopup.remove();
     if (mapHoverPopup) mapHoverPopup.remove();
 
+    if (pushHash) {
+      // Opening a listing resets forward pointer unless re-opening the forward target itself
+      if (forwardListingId === id) forwardListingId = null;
+    }
+    syncNavChevrons();
+
     const canAnimate = Boolean(
       sourceCardEl &&
       !state.reducedMotion &&
@@ -4149,6 +4171,9 @@
       renderListingPage();
       return;
     }
+
+    isListingFlipActive = true;
+    pendingTranslatedTitle = null;
 
     // 0ms: Snapshot exact source card geometry & typography
     const vw = window.innerWidth;
@@ -4173,7 +4198,7 @@
     listingView.style.pointerEvents = 'none';
     listingView.style.overflow = 'hidden';
     listingView.classList.remove('hidden');
-    renderListingPage({ deferMiniMapMs: 1180 });
+    renderListingPage({ deferMiniMapMs: 920 });
     void listingView.offsetHeight;
 
     const destImg = listingView.querySelector('.mosaic-main img');
@@ -4197,30 +4222,31 @@
       topbarEl.classList.remove('listing-reveal-in');
     }
 
-    // Prepare secondary mosaic tiles fan-out from behind the main hero photo
+    // Prepare secondary mosaic tiles unfolding from underneath the main hero photo
     const fanTiles = Array.from(listingView.querySelectorAll('.mosaic-subgrid .mosaic-tile'));
     fanTiles.forEach((tile) => {
       tile.classList.add('mosaic-tile-fan');
       tile.classList.remove('mosaic-tile-fan-in');
     });
 
-    // Prepare staggered Bento cards & editorial sections
-    const revealEls = [];
+    // Prepare directional side assembly: left column from left, right column from right
+    const leftEls = [];
     [
-      listingView.querySelector('.all-photos-btn'),
-      listingView.querySelector('.listing-meta-pills'),
-      listingView.querySelector('.listing-price-hero-card > .listing-price-toggle-row'),
-      listingView.querySelector('.listing-price-hero-card > .listing-hero-cta'),
+      listingView.querySelector('.listing-sub-plain'),
       ...Array.from(listingView.querySelectorAll('.features-grid .feat-item')),
-      listingView.querySelector('.listing-breakdown-card'),
       ...Array.from(listingView.querySelectorAll('.desc-card')),
       ...Array.from(listingView.querySelectorAll('.listing-map-sec'))
     ].forEach((el) => {
-      if (el) {
-        el.classList.add('listing-reveal-item');
-        el.classList.remove('listing-reveal-in');
-        revealEls.push(el);
-      }
+      if (el) { el.classList.add('listing-from-left'); el.classList.remove('listing-reveal-in'); leftEls.push(el); }
+    });
+    const rightEls = [];
+    [
+      listingView.querySelector('.all-photos-btn'),
+      listingView.querySelector('.listing-price-hero-card > .listing-price-toggle-row'),
+      listingView.querySelector('.listing-price-hero-card > .listing-hero-cta'),
+      listingView.querySelector('.listing-breakdown-card')
+    ].forEach((el) => {
+      if (el) { el.classList.add('listing-from-right'); el.classList.remove('listing-reveal-in'); rightEls.push(el); }
     });
 
     // Mount organic SVG blob stage in card's exact gray (--bg-card)
@@ -4240,9 +4266,9 @@
     stage.style.transition = '';
     stage.classList.remove('hidden');
 
-    // 0ms -> 580ms: Organic irregular gray card blob floods viewport
+    // 0ms -> 460ms: Organic irregular gray card blob floods viewport
     const blobStart = performance.now();
-    const blobDur = 580;
+    const blobDur = 460;
     const tickBlob = (now) => {
       if (myTok !== listingTransitionToken) return;
       const t = Math.min(1, (now - blobStart) / blobDur);
@@ -4255,7 +4281,7 @@
     };
     listingBlobRafId = requestAnimationFrame(tickBlob);
 
-    // 60ms -> 860ms: Crisp cohesive glide for hero photo, price & title
+    // 40ms -> 640ms: Crisp cohesive glide for hero photo, price & title
     const ease = 'cubic-bezier(0.16, 1, 0.3, 1)';
     const destPhotoRadius = fanTiles.length > 0 ? '20px 0 0 20px' : '20px';
     if (imgRect && destImgRect && srcImgUrl) {
@@ -4270,21 +4296,9 @@
       pClone.style.borderRadius = '14px 14px 0 0';
       stage.appendChild(pClone);
       const anim = pClone.animate([
-        {
-          left: `${imgRect.left}px`,
-          top: `${imgRect.top}px`,
-          width: `${imgRect.width}px`,
-          height: `${imgRect.height}px`,
-          borderRadius: '14px 14px 0 0'
-        },
-        {
-          left: `${destImgRect.left}px`,
-          top: `${destImgRect.top}px`,
-          width: `${destImgRect.width}px`,
-          height: `${destImgRect.height}px`,
-          borderRadius: destPhotoRadius
-        }
-      ], { duration: 800, delay: 60, easing: ease, fill: 'both' });
+        { left: `${imgRect.left}px`, top: `${imgRect.top}px`, width: `${imgRect.width}px`, height: `${imgRect.height}px`, borderRadius: '14px 14px 0 0' },
+        { left: `${destImgRect.left}px`, top: `${destImgRect.top}px`, width: `${destImgRect.width}px`, height: `${destImgRect.height}px`, borderRadius: destPhotoRadius }
+      ], { duration: 600, delay: 40, easing: ease, fill: 'both' });
       listingFlipAnims.push(anim);
     }
 
@@ -4308,7 +4322,7 @@
       const anim = prClone.animate([
         { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
         { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`, opacity: 1 }
-      ], { duration: 780, delay: 80, easing: ease, fill: 'both' });
+      ], { duration: 580, delay: 50, easing: ease, fill: 'both' });
       listingFlipAnims.push(anim);
     }
 
@@ -4334,11 +4348,11 @@
       const anim = tClone.animate([
         { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 0.94 },
         { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`, opacity: 1 }
-      ], { duration: 800, delay: 90, easing: ease, fill: 'both' });
+      ], { duration: 600, delay: 50, easing: ease, fill: 'both' });
       listingFlipAnims.push(anim);
     }
 
-    // 560ms: Invisible seam swap (use pushState so hashchange NEVER aborts this transition!)
+    // 450ms: Invisible seam swap (use pushState so hashchange NEVER aborts!)
     listingRevealTimers.push(setTimeout(() => {
       if (myTok !== listingTransitionToken) return;
       $('landingView').classList.add('hidden');
@@ -4354,57 +4368,261 @@
       if (pushHash) {
         try { history.pushState(null, '', `#/listing/${id}`); } catch {}
       }
-    }, 560));
+    }, 450));
 
-    // 590ms: Header glides down cleanly
+    // 470ms: Header glides down & secondary photos unfold from underneath main photo
     listingRevealTimers.push(setTimeout(() => {
       if (myTok !== listingTransitionToken) return;
       if (topbarEl) topbarEl.classList.add('listing-reveal-in');
-    }, 590));
+    }, 470));
 
-    // 620ms+: Secondary mosaic photos fan out from behind hero photo (70ms stagger)
     fanTiles.forEach((tile, idx) => {
       listingRevealTimers.push(setTimeout(() => {
         if (myTok !== listingTransitionToken) return;
         tile.classList.add('mosaic-tile-fan-in');
-      }, 620 + idx * 70));
+      }, 490 + idx * 55));
     });
 
-    // 660ms+: Staggered reveal of Bento chips, specs, breakdown, descriptions & map
-    revealEls.forEach((el, idx) => {
+    // 500ms+: Left column glides from left, right column glides from right
+    leftEls.forEach((el, idx) => {
       listingRevealTimers.push(setTimeout(() => {
         if (myTok !== listingTransitionToken) return;
         el.classList.add('listing-reveal-in');
-      }, 660 + idx * 38));
+      }, 500 + idx * 32));
+    });
+    rightEls.forEach((el, idx) => {
+      listingRevealTimers.push(setTimeout(() => {
+        if (myTok !== listingTransitionToken) return;
+        el.classList.add('listing-reveal-in');
+      }, 520 + idx * 45));
     });
 
-    // 860ms: Pixel-locked swap to real hero nodes & crisp stage release
+    // 660ms: Pixel-locked handoff to real hero nodes & fade stage
     listingRevealTimers.push(setTimeout(() => {
       if (myTok !== listingTransitionToken) return;
       if (destImg) destImg.style.visibility = '';
       if (destPrice) destPrice.style.visibility = '';
       if (destTitle) destTitle.style.visibility = '';
+      isListingFlipActive = false;
+      if (pendingTranslatedTitle && $('listingTitleHeading')) {
+        $('listingTitleHeading').textContent = pendingTranslatedTitle;
+        pendingTranslatedTitle = null;
+      }
       stage.style.transition = 'opacity 110ms ease-out';
       stage.style.opacity = '0';
-    }, 860));
+    }, 660));
 
-    // 1020ms: Full clean teardown (keep reveal classes only if still animating)
-    listingRevealTimers.push(setTimeout(() => {
-      if (myTok !== listingTransitionToken) return;
-      if (listingBlobRafId !== null) { cancelAnimationFrame(listingBlobRafId); listingBlobRafId = null; }
-      listingFlipAnims.forEach((an) => { try { an.cancel(); } catch {} });
-      listingFlipAnims = [];
-      stage.querySelectorAll('.flip-clone-photo, .flip-clone-price, .flip-clone-title').forEach((el) => el.remove());
-      stage.classList.add('hidden');
-      stage.style.opacity = '';
-      stage.style.transition = '';
-    }, 1020));
-
-    // 1420ms: Full clean teardown
+    // 1050ms: Full clean teardown
     listingRevealTimers.push(setTimeout(() => {
       if (myTok !== listingTransitionToken) return;
       cleanupListingTransitionStage();
-    }, 1420));
+    }, 1050));
+  }
+
+  function closeListingWithTransition() {
+    const aptId = state.activeListingId;
+    if (aptId) forwardListingId = aptId;
+    syncNavChevrons();
+
+    const listingView = $('listingView');
+    const appView = $('appView');
+    const stage = $('cardExpandStage');
+    const svg = $('cardExpandSvg');
+    const blob = $('cardExpandBlob');
+    const canAnimate = Boolean(
+      aptId &&
+      !state.reducedMotion &&
+      !listingView.classList.contains('hidden') &&
+      stage && blob && svg
+    );
+
+    if (!canAnimate) {
+      ++listingTransitionToken;
+      cleanupListingTransitionStage();
+      enterExplorer(true, false);
+      requestAnimationFrame(() => {
+        const cp = $('cardsPane');
+        if (cp && lastExplorerScrollTop > 0) cp.scrollTop = lastExplorerScrollTop;
+        if (window.FLATEU_VEHICLES_3D && isMap3D && state.viewMode !== 'grid') {
+          window.FLATEU_VEHICLES_3D.setEnabled(true);
+        }
+      });
+      return;
+    }
+
+    const myTok = ++listingTransitionToken;
+    cleanupListingTransitionStage();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    // 0ms: Snapshot Listing hero elements
+    const srcImg = listingView.querySelector('.mosaic-main img');
+    const srcPrice = $('listingHeroPrice');
+    const srcTitle = $('listingTitleHeading');
+    const srcImgRect = srcImg ? srcImg.getBoundingClientRect() : null;
+    const srcPriceRect = srcPrice ? srcPrice.getBoundingClientRect() : null;
+    const srcTitleRect = srcTitle ? srcTitle.getBoundingClientRect() : null;
+    const srcPriceCS = srcPrice ? getComputedStyle(srcPrice) : null;
+    const srcTitleCS = srcTitle ? getComputedStyle(srcTitle) : null;
+    const srcImgUrl = srcImg ? (srcImg.currentSrc || srcImg.src) : '';
+
+    // Mount full-screen gray blob + hero clones at listing positions
+    svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+    const fullCx = vw * 0.5;
+    const fullCy = vh * 0.5;
+    const fullMaxR = Math.hypot(vw, vh) * 0.9;
+    blob.setAttribute('d', buildOrganicBlobPath(fullCx, fullCy, fullMaxR, fullMaxR, fullMaxR, 1, 0));
+    stage.style.opacity = '1';
+    stage.style.transition = '';
+    stage.classList.remove('hidden');
+
+    // Outward retract of secondary elements (0ms -> 180ms)
+    const tb = listingView.querySelector('.listing-topbar');
+    if (tb) tb.classList.add('listing-exit-up');
+    listingView.querySelectorAll('.mosaic-subgrid .mosaic-tile').forEach((el) => el.classList.add('mosaic-tile-tuck'));
+    listingView.querySelectorAll('.listing-sub-plain, .features-grid .feat-item, .desc-card, .listing-map-sec').forEach((el) => el.classList.add('listing-exit-left'));
+    listingView.querySelectorAll('.all-photos-btn, .listing-price-hero-card > .listing-price-toggle-row, .listing-price-hero-card > .listing-hero-cta, .listing-breakdown-card').forEach((el) => el.classList.add('listing-exit-right'));
+
+    let pClone = null;
+    let prClone = null;
+    let tClone = null;
+    if (srcImgRect && srcImgUrl) {
+      pClone = document.createElement('img');
+      pClone.className = 'flip-clone-photo';
+      pClone.src = srcImgUrl;
+      pClone.alt = '';
+      pClone.style.left = `${srcImgRect.left}px`;
+      pClone.style.top = `${srcImgRect.top}px`;
+      pClone.style.width = `${srcImgRect.width}px`;
+      pClone.style.height = `${srcImgRect.height}px`;
+      pClone.style.borderRadius = '20px';
+      stage.appendChild(pClone);
+      if (srcImg) srcImg.style.visibility = 'hidden';
+    }
+    if (srcPriceRect && srcPriceCS) {
+      prClone = document.createElement('div');
+      prClone.className = 'flip-clone-price num';
+      prClone.textContent = srcPrice.textContent.trim();
+      prClone.style.left = `${srcPriceRect.left}px`;
+      prClone.style.top = `${srcPriceRect.top}px`;
+      prClone.style.fontFamily = srcPriceCS.fontFamily;
+      prClone.style.fontSize = srcPriceCS.fontSize;
+      prClone.style.fontWeight = srcPriceCS.fontWeight;
+      prClone.style.color = srcPriceCS.color;
+      prClone.style.letterSpacing = srcPriceCS.letterSpacing;
+      stage.appendChild(prClone);
+      if (srcPrice) srcPrice.style.visibility = 'hidden';
+    }
+    if (srcTitleRect && srcTitleCS) {
+      tClone = document.createElement('div');
+      tClone.className = 'flip-clone-title';
+      tClone.textContent = srcTitle.textContent.trim();
+      tClone.style.left = `${srcTitleRect.left}px`;
+      tClone.style.top = `${srcTitleRect.top}px`;
+      tClone.style.width = `${srcTitleRect.width}px`;
+      tClone.style.fontFamily = srcTitleCS.fontFamily;
+      tClone.style.fontSize = srcTitleCS.fontSize;
+      tClone.style.fontWeight = srcTitleCS.fontWeight;
+      tClone.style.lineHeight = srcTitleCS.lineHeight;
+      tClone.style.letterSpacing = srcTitleCS.letterSpacing;
+      tClone.style.color = srcTitleCS.color;
+      stage.appendChild(tClone);
+      if (srcTitle) srcTitle.style.visibility = 'hidden';
+    }
+
+    // 160ms: Reveal Explorer behind stage, restore scroll, measure target card & contract blob + clones!
+    listingRevealTimers.push(setTimeout(() => {
+      if (myTok !== listingTransitionToken) return;
+      listingView.classList.add('hidden');
+      $('landingView').classList.add('hidden');
+      appView.classList.remove('hidden', 'view-entering');
+      if (map) { try { map.resize(); } catch {} }
+      const cp = $('cardsPane');
+      if (cp && lastExplorerScrollTop > 0) cp.scrollTop = lastExplorerScrollTop;
+      try { history.pushState(null, '', buildShareableExploreHash()); } catch {}
+      syncNavChevrons();
+
+      const cardEl = $('card-' + aptId);
+      const fallbackRect = cp ? cp.getBoundingClientRect() : { left: 40, top: 180, width: 320, height: 320 };
+      const targetCardRect = cardEl
+        ? cardEl.getBoundingClientRect()
+        : { left: fallbackRect.left + 24, top: fallbackRect.top + 24, width: 320, height: 320 };
+      const destImg = cardEl ? cardEl.querySelector('.card-carousel img') : null;
+      const destPrice = cardEl ? cardEl.querySelector('.price-main') : null;
+      const destTitle = cardEl ? cardEl.querySelector('.card-title-btn') : null;
+      const dImgRect = destImg ? destImg.getBoundingClientRect() : targetCardRect;
+      const dPriceRect = destPrice ? destPrice.getBoundingClientRect() : null;
+      const dTitleRect = destTitle ? destTitle.getBoundingClientRect() : null;
+      const dPriceCS = destPrice ? getComputedStyle(destPrice) : null;
+      const dTitleCS = destTitle ? getComputedStyle(destTitle) : null;
+
+      const cx = targetCardRect.left + targetCardRect.width * 0.5;
+      const cy = targetCardRect.top + targetCardRect.height * 0.5;
+      const hw = Math.max(40, targetCardRect.width * 0.5);
+      const hh = Math.max(40, targetCardRect.height * 0.5);
+      const maxR = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) * 1.24;
+      const seed = (Number(aptId) % 17) * 0.73;
+
+      const bStart = performance.now();
+      const bDur = 510;
+      const tickRevBlob = (now) => {
+        if (myTok !== listingTransitionToken) return;
+        const p = Math.min(1, (now - bStart) / bDur);
+        blob.setAttribute('d', buildOrganicBlobPath(cx, cy, hw, hh, maxR, 1 - p, seed));
+        if (p < 1) {
+          listingBlobRafId = requestAnimationFrame(tickRevBlob);
+        } else {
+          listingBlobRafId = null;
+        }
+      };
+      listingBlobRafId = requestAnimationFrame(tickRevBlob);
+
+      const revEase = 'cubic-bezier(0.22, 1, 0.36, 1)';
+      if (pClone && srcImgRect) {
+        listingFlipAnims.push(pClone.animate([
+          { left: `${srcImgRect.left}px`, top: `${srcImgRect.top}px`, width: `${srcImgRect.width}px`, height: `${srcImgRect.height}px`, borderRadius: '20px', opacity: 1 },
+          { left: `${dImgRect.left}px`, top: `${dImgRect.top}px`, width: `${dImgRect.width}px`, height: `${dImgRect.height}px`, borderRadius: '14px 14px 0 0', opacity: cardEl ? 1 : 0.2 }
+        ], { duration: 480, easing: revEase, fill: 'both' }));
+      }
+      if (prClone && srcPriceRect && dPriceRect && dPriceCS) {
+        const sFs = parseFloat(srcPriceCS.fontSize) || 30;
+        const dFs = parseFloat(dPriceCS.fontSize) || 19;
+        const sc = Math.max(0.45, Math.min(1.2, dFs / sFs));
+        listingFlipAnims.push(prClone.animate([
+          { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+          { transform: `translate3d(${dPriceRect.left - srcPriceRect.left}px, ${dPriceRect.top - srcPriceRect.top}px, 0) scale(${sc})`, opacity: 0.9 }
+        ], { duration: 440, easing: revEase, fill: 'both' }));
+      } else if (prClone) {
+        listingFlipAnims.push(prClone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'both' }));
+      }
+      if (tClone && srcTitleRect && dTitleRect && dTitleCS) {
+        const sFs = parseFloat(srcTitleCS.fontSize) || 30;
+        const dFs = parseFloat(dTitleCS.fontSize) || 15;
+        const sc = Math.max(0.4, Math.min(1.1, dFs / sFs));
+        listingFlipAnims.push(tClone.animate([
+          { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+          { transform: `translate3d(${dTitleRect.left - srcTitleRect.left}px, ${dTitleRect.top - srcTitleRect.top}px, 0) scale(${sc})`, opacity: 0.85 }
+        ], { duration: 440, easing: revEase, fill: 'both' }));
+      } else if (tClone) {
+        listingFlipAnims.push(tClone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'both' }));
+      }
+    }, 160));
+
+    // 670ms: Fade stage cleanly into live Explorer
+    listingRevealTimers.push(setTimeout(() => {
+      if (myTok !== listingTransitionToken) return;
+      stage.style.transition = 'opacity 130ms ease-out';
+      stage.style.opacity = '0';
+    }, 670));
+
+    // 820ms: Full teardown & re-enable 3D vehicles if active
+    listingRevealTimers.push(setTimeout(() => {
+      if (myTok !== listingTransitionToken) return;
+      cleanupListingTransitionStage();
+      if (window.FLATEU_VEHICLES_3D && isMap3D && state.viewMode !== 'grid') {
+        window.FLATEU_VEHICLES_3D.setEnabled(true);
+      }
+    }, 820));
   }
   window.__fpOpenListing = (id, pushHash = true) => openListingPage(id, pushHash, null);
 
@@ -4500,26 +4718,23 @@
         <div class="listing-left-col">
           <div class="listing-head-block">
             <h1 class="listing-title" id="listingTitleHeading">${escapeHtml(title)}</h1>
-            <div class="listing-meta-pills">
-              ${(apt.address || apt.district) ? `<span class="l-meta-pill">📍 ${escapeHtml(apt.address || apt.district)}</span>` : ''}
-              ${(apt.metro_station && apt.metro_walk_min) ? `<span class="l-meta-pill indigo">🚇 ${escapeHtml(apt.metro_station)} · ${apt.metro_walk_min} min</span>` : ''}
-              <span class="l-meta-pill ${isZeroFee ? 'emerald' : ''}">${isZeroFee ? '✓ 0% Comisión' : escapeHtml(feeDisplayText)}</span>
-              <span class="l-meta-pill num">${fmtMoneyPerM2(effPln, apt.area_m2)}</span>
-              <span class="badge-pill">${escapeHtml(apt.platform_key || '')}</span>
-            </div>
+            <div class="listing-sub-plain">${[
+              apt.address || apt.district || '',
+              apt.platform_key || ''
+            ].filter(Boolean).map((p) => escapeHtml(p)).join(' · ')}</div>
           </div>
 
           <div class="listing-body-sections">
             <section class="listing-sec">
               <h2 class="listing-sec-title">${t('featuresTitle')}</h2>
               <div class="features-grid">
-                <div class="feat-item"><span class="feat-icon">${ico.area}</span><div class="feat-txt"><div class="feat-k">${t('areaUnit')}</div><div class="feat-v num">${fmtArea(apt.area_m2)}</div></div></div>
-                <div class="feat-item"><span class="feat-icon">${ico.rooms}</span><div class="feat-txt"><div class="feat-k">${t('rooms')}</div><div class="feat-v">${apt.rooms} ${t('rooms')}${apt.has_salon ? ' + salón' : ''}</div></div></div>
-                ${(apt.metro_station && apt.metro_walk_min) ? `<div class="feat-item"><span class="feat-icon">${ico.metro}</span><div class="feat-txt"><div class="feat-k">${t('metroWalk')}</div><div class="feat-v num">${apt.metro_walk_min} min · ${escapeHtml(apt.metro_station)}</div></div></div>` : ''}
-                ${(apt.dishwasher || apt.washer) ? `<div class="feat-item"><span class="feat-icon">${ico.appl}</span><div class="feat-txt"><div class="feat-k">Electrodomésticos</div><div class="feat-v">${[apt.dishwasher ? 'Lavavajillas' : '', apt.washer ? 'Lavadora' : ''].filter(Boolean).join(' + ')}</div></div></div>` : ''}
-                <div class="feat-item"><span class="feat-icon">${ico.fee}</span><div class="feat-txt"><div class="feat-k">${t('commission')}</div><div class="feat-v">${escapeHtml(feeDisplayText)}</div></div></div>
-                <div class="feat-item"><span class="feat-icon">${ico.cal}</span><div class="feat-txt"><div class="feat-k">${tFallback('availableFromLbl', 'Disponibilidad')}</div><div class="feat-v num">${apt.available_from ? escapeHtml(apt.available_from) : tFallback('availableNow', 'Inmediata')}</div></div></div>
-                <div class="feat-item"><span class="feat-icon">${ico.sqm}</span><div class="feat-txt"><div class="feat-k">${t('areaUnit')} / precio</div><div class="feat-v num">${fmtMoneyPerM2(effPln, apt.area_m2)}</div></div></div>
+                <div class="feat-item"><span class="feat-icon">${ico.area}</span><div class="feat-txt"><div class="feat-k">Superficie</div><div class="feat-v num">${fmtArea(apt.area_m2)}</div></div></div>
+                <div class="feat-item"><span class="feat-icon">${ico.rooms}</span><div class="feat-txt"><div class="feat-k">Habitaciones</div><div class="feat-v">${apt.rooms} ${apt.rooms === 1 ? 'habitación' : 'habitaciones'}${apt.has_salon ? ' + salón' : ''}</div></div></div>
+                ${(apt.metro_station && apt.metro_walk_min) ? `<div class="feat-item"><span class="feat-icon">${ico.metro}</span><div class="feat-txt"><div class="feat-k">Metro cercano</div><div class="feat-v num">${apt.metro_walk_min} min · ${escapeHtml(apt.metro_station)}</div></div></div>` : ''}
+                ${(apt.dishwasher || apt.washer) ? `<div class="feat-item"><span class="feat-icon">${ico.appl}</span><div class="feat-txt"><div class="feat-k">Equipamiento</div><div class="feat-v">${[apt.dishwasher ? 'Lavavajillas' : '', apt.washer ? 'Lavadora' : ''].filter(Boolean).join(' y ')}</div></div></div>` : ''}
+                <div class="feat-item"><span class="feat-icon">${ico.fee}</span><div class="feat-txt"><div class="feat-k">Comisión</div><div class="feat-v">${isZeroFee ? 'Sin comisión' : escapeHtml(feeDisplayText)}</div></div></div>
+                <div class="feat-item"><span class="feat-icon">${ico.cal}</span><div class="feat-txt"><div class="feat-k">Disponibilidad</div><div class="feat-v num">${apt.available_from ? escapeHtml(apt.available_from) : 'Inmediata'}</div></div></div>
+                <div class="feat-item"><span class="feat-icon">${ico.sqm}</span><div class="feat-txt"><div class="feat-k">Precio por m²</div><div class="feat-v num">${fmtMoneyPerM2(effPln, apt.area_m2)}</div></div></div>
               </div>
             </section>
 
@@ -4697,7 +4912,11 @@
               if (bestOrig.length >= rawDesc.length) apt.description = bestOrig;
             }
             if (transTitle && $('listingTitleHeading')) {
-              $('listingTitleHeading').textContent = transTitle;
+              if (isListingFlipActive) {
+                pendingTranslatedTitle = transTitle;
+              } else {
+                $('listingTitleHeading').textContent = transTitle;
+              }
             }
             if (fullTrans && fullOrig.length >= rawDesc.length && $('listingDescTranslatedBody')) {
               const node = $('listingDescTranslatedBody');
@@ -4952,18 +5171,22 @@
     $('appBrandBtn').onclick = () => backToLanding();
     if ($('listBrandBtn')) $('listBrandBtn').onclick = () => backToLanding();
     $('heroSearchBtn').onclick = () => enterExplorer(true, true);
-    $('backToResultsBtn').onclick = () => {
-      ++listingTransitionToken;
-      cleanupListingTransitionStage();
-      enterExplorer(true, false);
-      requestAnimationFrame(() => {
-        const cp = $('cardsPane');
-        if (cp && lastExplorerScrollTop > 0) cp.scrollTop = lastExplorerScrollTop;
-        if (window.FLATEU_VEHICLES_3D && isMap3D && state.viewMode !== 'grid') {
-          window.FLATEU_VEHICLES_3D.setEnabled(true);
-        }
-      });
-    };
+    $('backToResultsBtn').onclick = () => closeListingWithTransition();
+    if ($('expBackBtn')) $('expBackBtn').onclick = () => backToLanding();
+    if ($('expForwardBtn')) {
+      $('expForwardBtn').onclick = () => {
+        if (!forwardListingId) return;
+        const targetId = forwardListingId;
+        openListingPage(targetId, true, $('card-' + targetId));
+      };
+    }
+    if ($('listForwardBtn')) {
+      $('listForwardBtn').onclick = () => {
+        if (!forwardListingId || forwardListingId === state.activeListingId) return;
+        const targetId = forwardListingId;
+        openListingPage(targetId, true, null);
+      };
+    }
     $('liveScrapeBtn').onclick = () => runSearchScanner({ fromLanding: false, forceRefresh: true });
 
     $('cspCityBtn').onclick = () => { backToLanding(); setOpenPopover('city'); $('citySearchInput').focus(); };

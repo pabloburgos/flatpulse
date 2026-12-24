@@ -217,14 +217,24 @@
   <div id="appView" class="hidden" style="position:relative;">
     <div class="explorer-head-chrome">
       <header class="app-topbar">
-        <button type="button" class="brand" id="appBrandBtn" aria-label="FlatEU">
-          <svg width="26" height="26" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-            <path d="M20 4L35 12.66L20 21.32L5 12.66Z" fill="#5E62F0"/>
-            <path d="M5 15.2L18.8 23.16V26.56L8.1 20.38V26.22L18.8 32.4V35.8L5 27.84Z" fill="currentColor"/>
-            <path fill-rule="evenodd" d="M21.2 23.16L35 15.2V27.84L21.2 35.8ZM23.6 24.77L27.2 22.7V27.9L23.6 29.97ZM29 21.66L32.6 19.58V24.78L29 26.86Z" fill="#8F92FF"/>
-          </svg>
-          <span>FlatEU</span>
-        </button>
+        <div class="topbar-left-nav">
+          <button type="button" class="brand" id="appBrandBtn" aria-label="FlatEU">
+            <svg width="26" height="26" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <path d="M20 4L35 12.66L20 21.32L5 12.66Z" fill="#5E62F0"/>
+              <path d="M5 15.2L18.8 23.16V26.56L8.1 20.38V26.22L18.8 32.4V35.8L5 27.84Z" fill="currentColor"/>
+              <path fill-rule="evenodd" d="M21.2 23.16L35 15.2V27.84L21.2 35.8ZM23.6 24.77L27.2 22.7V27.9L23.6 29.97ZM29 21.66L32.6 19.58V24.78L29 26.86Z" fill="#8F92FF"/>
+            </svg>
+            <span>FlatEU</span>
+          </button>
+          <div class="nav-chevrons" role="group" aria-label="Navegación">
+            <button type="button" class="nav-chevron-btn" id="expBackBtn" aria-label="Volver al inicio" title="Volver al inicio">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <button type="button" class="nav-chevron-btn" id="expForwardBtn" aria-label="Ir al último piso" title="Ir al último piso" disabled>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+        </div>
 
         <div class="compact-search-pill">
           <button type="button" class="csp-btn" id="cspCityBtn"></button>
@@ -387,7 +397,14 @@
           </svg>
           <span class="list-brand-txt">FlatEU</span>
         </button>
-        <button type="button" class="pill-btn listing-back-pill" id="backToResultsBtn">← <span id="backToResultsTxt">Volver a resultados</span></button>
+        <div class="nav-chevrons" role="group" aria-label="Navegación">
+          <button type="button" class="nav-chevron-btn" id="backToResultsBtn" aria-label="Volver a resultados" title="Volver a resultados">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <button type="button" class="nav-chevron-btn" id="listForwardBtn" aria-label="Adelante" title="Adelante" disabled>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
       </div>
       <div class="listing-context-pill" id="listingContextPill"></div>
       <div class="nav-actions">
