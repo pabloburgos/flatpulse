@@ -449,13 +449,10 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   white-space: nowrap; flex-shrink: 0;
 }
 
-/* Sleek Icon-Only Circular Search Button on Desktop, Full-Width on Mobile */
+/* Primary CTA pill (Listing Detail & standalone); circular rule scoped to .search-pill */
 .sp-cta {
-  height: 100%;
-  width: auto;
-  aspect-ratio: 1 / 1;
-  min-width: 48px;
-  padding: 0;
+  height: 46px;
+  padding: 0 22px;
   background: var(--brand-indigo);
   color: #FFFFFF;
   border: none;
@@ -474,22 +471,31 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 }
 .sp-cta:hover {
   background: var(--brand-indigo-hover);
-  transform: scale(1.05);
+  transform: translateY(-1px);
   box-shadow: 0 10px 26px rgba(94, 98, 240, 0.44);
 }
-.sp-cta:active { transform: scale(0.92); }
-.sp-cta-label { display: none; }
+.sp-cta:active { transform: scale(0.97); }
+.search-pill .sp-cta {
+  height: 100%;
+  width: auto;
+  aspect-ratio: 1 / 1;
+  min-width: 48px;
+  padding: 0;
+}
+.search-pill .sp-cta:hover { transform: scale(1.05); }
+.search-pill .sp-cta:active { transform: scale(0.92); }
+.search-pill .sp-cta-label { display: none; }
 
 @media (max-width: 900px) {
-  .sp-cta {
+  .search-pill .sp-cta {
     width: 100%;
     height: 46px;
     aspect-ratio: auto;
     border-radius: 12px;
     padding: 0 20px;
   }
-  .sp-cta:hover { transform: none; }
-  .sp-cta-label { display: inline; }
+  .search-pill .sp-cta:hover { transform: none; }
+  .search-pill .sp-cta-label { display: inline; }
 }
 
 /* Subtle Infinite Monochrome Portal Logo Marquee */
@@ -1727,52 +1733,66 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 .compare-table tbody tr:nth-child(odd) { background: var(--hover-tint); }
 .compare-table th { color: var(--text-muted); font-weight: 600; width: 140px; }
 
-/* ================= 3D DOTTED EARTH GLOBE & INDIGO PILL FLOOD ================= */
-.sp-indigo-fill {
+/* ================= 3D DOTTED EARTH GLOBE & LIQUID PAINT PILL FLOOD ================= */
+.sp-paint-layer {
   position: absolute;
-  right: 6px; top: 50%;
-  width: 53px; height: 53px;
-  margin-top: -26.5px;
-  border-radius: 50%;
-  background: var(--brand-indigo);
+  inset: -6px 0;
+  left: -24%;
+  width: 148%;
   pointer-events: none;
   z-index: 4;
-  transform: scale(0.4);
+  transform: translate3d(84%, 0, 0);
   opacity: 0;
   will-change: transform, opacity;
 }
-.search-pill.pill-flooding .sp-indigo-fill {
+.sp-paint-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.sp-paint-wave-back {
+  transform: translate3d(0, 0, 0);
+  transition: transform 640ms ease-out;
+}
+.search-pill.pill-flooding .sp-paint-layer {
   opacity: 1;
-  transform: scale(44);
-  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+  transform: translate3d(-10%, 0, 0);
+  transition: transform 620ms cubic-bezier(0.32, 0.08, 0.22, 1), opacity 140ms ease;
+}
+.search-pill.pill-flooding .sp-paint-wave-back {
+  transform: translate3d(-16px, 0, 0);
 }
 .search-pill.pill-flooding .sp-seg,
 .search-pill.pill-flooding .sp-cta {
   opacity: 0;
-  transition: opacity 180ms ease;
+  transition: opacity 280ms ease 110ms;
 }
 #landingView.pill-clearing .hero-title,
 #landingView.pill-clearing .portal-marquee,
 #landingView.pill-clearing .legal-disclaimer {
   opacity: 0;
-  transform: translateY(-6px);
-  transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out);
+  transform: translate3d(0, -10px, 0);
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
 }
-#landingView.pill-dissolving .search-pill-shell {
-  opacity: 0;
-  transform: scale(0.94);
-  transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out);
+.search-pill.pill-compressing {
+  transform-origin: center center;
+  animation: pillCompressVanish 440ms cubic-bezier(0.55, 0.04, 0.34, 1) forwards;
+  will-change: transform, opacity;
   pointer-events: none;
+}
+@keyframes pillCompressVanish {
+  0%   { transform: scale3d(1, 1, 1); opacity: 1; }
+  58%  { transform: scale3d(0.11, 0.78, 1); opacity: 1; box-shadow: 0 0 36px rgba(94, 98, 240, 0.65); }
+  100% { transform: scale3d(0.01, 0.01, 1); opacity: 0; }
 }
 #appView .explorer-layout {
-  transition: filter 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease;
+  transition: transform 440ms cubic-bezier(0.16, 1, 0.3, 1), opacity 360ms ease;
 }
 #appView.vision-focus-in .explorer-layout {
-  filter: blur(18px);
-  transform: scale(1.03);
-  opacity: 0.72;
-  will-change: filter, transform, opacity;
+  transform: scale3d(1.022, 1.022, 1);
+  opacity: 0.01;
+  will-change: transform, opacity;
 }
 .scanner-backdrop {
   position: fixed; top: 62px; left: 0; right: 0; bottom: 0; z-index: 2600;
@@ -1794,6 +1814,7 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   pointer-events: none;
   z-index: 0;
 }
+.scanner-backdrop.cover-all,
 .scanner-backdrop.diving-fullscreen {
   top: 0;
   z-index: 2950;

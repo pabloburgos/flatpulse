@@ -720,7 +720,8 @@ def search_europe_city(
     max_eur = max(350.0, round(max_pln * EUR_RATE, 2))
 
     partner_links = get_partner_links(cid, max_eur=int(round(max_eur)), min_rooms=eff_min_rooms)
-    pool_key = f"pool:{cid}:{pt_norm}:{eff_min_rooms}"
+    pool_key = f"pool:v10:{cid}:{pt_norm}:{eff_min_rooms}"
+    min_pln_loose = max(0, int(min_pln * 0.75))
 
     # SQLite WAL Fast Path: Fresh Hit (<5ms) or Stale-While-Revalidate (instant + background refresh)
     if not refresh:
@@ -730,7 +731,7 @@ def search_europe_city(
                 cid,
                 property_type=pt_norm,
                 min_rooms=eff_min_rooms,
-                min_pln=min_pln,
+                min_pln=min_pln_loose,
                 max_pln=max_pln,
                 check_in=ci,
                 flex_days=fx,
@@ -770,7 +771,7 @@ def search_europe_city(
     # Non-Polish European cities: run pan-European + national connectors in parallel
     if cid not in POLISH_CITY_CFG:
         eu_flats, eu_providers = fetch_europe_connectors(
-            cid, max_eur=max(max_eur, 4500.0), min_rooms=eff_min_rooms, id_base=8000,
+            cid, max_eur=max(max_eur, 5000.0), min_rooms=eff_min_rooms, id_base=8000,
             property_type=pt_norm, check_in=ci, check_out=co, flex_days=fx,
         )
         # Bulk index full city pool into SQLite before narrowing by caller's price range
@@ -778,8 +779,8 @@ def search_europe_city(
             upsert_listings(cid, eu_flats)
         filtered = [
             f for f in eu_flats
-            if min_pln <= int(f.get("total_pln", 0)) <= max_pln
-            and int(f.get("rooms", 1)) >= eff_min_rooms
+            if min_pln_loose <= int(f.get("total_pln", 0)) <= max_pln
+            and (pt_norm != "entire" or int(f.get("rooms", 1)) >= eff_min_rooms)
             and _matches_property_type(str(f.get("property_type") or "entire"), pt_norm)
             and _is_available_for_dates(str(f.get("available_from") or ""), ci, fx)
         ]

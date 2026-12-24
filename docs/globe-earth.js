@@ -123,7 +123,7 @@
 
   function ensureGeometry() {
     if (earthDots) return;
-    const N = 4200;
+    const N = 2400;
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
     earthDots = [];
     const cSum = new Map();
@@ -140,6 +140,7 @@
       earthDots.push({
         x, y, z, lat, lng,
         isLand: cls.isLand,
+        baseType: cls.cc ? 2 : (cls.isLand ? 1 : 0),
         cc: cls.cc,
         phase: (i * 0.41) % (Math.PI * 2)
       });
@@ -214,7 +215,9 @@
 
     const cssW = canvas.clientWidth > 0 ? canvas.clientWidth : 290;
     const cssH = canvas.clientHeight > 0 ? canvas.clientHeight : 290;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const diveT = Math.max(0, Math.min(1, Number(opts.diveT) || 0));
+    // Adaptive DPR: cap at 1.5x normally and 1.0x during full-screen zoom for locked 60fps
+    const dpr = diveT > 0 ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
     const targetW = Math.round(cssW * dpr);
     const targetH = Math.round(cssH * dpr);
     if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -230,7 +233,6 @@
     const targetLat = isFinite(opts.lat) ? Number(opts.lat) : 52.23;
     const targetLng = isFinite(opts.lng) ? Number(opts.lng) : 21.01;
     const targetName = opts.name || 'Varsovia';
-    const diveT = Math.max(0, Math.min(1, Number(opts.diveT) || 0));
     const dEase = diveT * diveT * (3 - 2 * diveT);
     const zoomMul = diveT > 0 ? Math.pow(26, Math.pow(diveT, 1.38)) : 1;
 
@@ -313,28 +315,30 @@
       };
     };
 
-    // Subtle latitude graticule arcs on front hemisphere
-    ctx.strokeStyle = isLight ? 'rgba(79, 70, 229, 0.09)' : 'rgba(143, 146, 255, 0.075)';
-    ctx.lineWidth = 0.75;
-    for (const latDeg of [-30, 0, 30, 60]) {
+    // Subtle latitude graticule arcs on front hemisphere (skip when deeply zoomed)
+    if (diveT <= 0.45) {
+      ctx.strokeStyle = isLight ? 'rgba(79, 70, 229, 0.09)' : 'rgba(143, 146, 255, 0.075)';
+      ctx.lineWidth = 0.75;
       ctx.beginPath();
-      let started = false;
-      for (let lngDeg = -180; lngDeg <= 180; lngDeg += 6) {
-        const v = latLngToVec(latDeg, lngDeg);
-        const pr = project(v.x, v.y, v.z);
-        if (pr.z < 0) { started = false; continue; }
-        if (!started) { ctx.moveTo(pr.sx, pr.sy); started = true; }
-        else ctx.lineTo(pr.sx, pr.sy);
+      for (const latDeg of [-30, 0, 30, 60]) {
+        let started = false;
+        for (let lngDeg = -180; lngDeg <= 180; lngDeg += 8) {
+          const v = latLngToVec(latDeg, lngDeg);
+          const pr = project(v.x, v.y, v.z);
+          if (pr.z < 0) { started = false; continue; }
+          if (!started) { ctx.moveTo(pr.sx, pr.sy); started = true; }
+          else ctx.lineTo(pr.sx, pr.sy);
+        }
       }
       ctx.stroke();
-    }
 
-    // Crisp rim outline
-    ctx.strokeStyle = isLight ? 'rgba(79, 70, 229, 0.30)' : 'rgba(165, 180, 252, 0.24)';
-    ctx.lineWidth = 1.15;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.stroke();
+      // Crisp rim outline
+      ctx.strokeStyle = isLight ? 'rgba(79, 70, 229, 0.30)' : 'rgba(165, 180, 252, 0.24)';
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Target country ambient bloom halo behind dots
     const targetPr = project(targetVec.x, targetVec.y, targetVec.z);
@@ -350,29 +354,31 @@
       ctx.fill();
     }
 
-    // Draw faint European country borders wireframe for unmistakable map clarity
-    ctx.strokeStyle = isLight ? 'rgba(79, 70, 229, 0.16)' : 'rgba(143, 146, 255, 0.16)';
-    ctx.lineWidth = 0.65;
-    for (let i = 0; i < EU_COUNTRIES.length; i++) {
-      const [cc, ring] = EU_COUNTRIES[i];
-      if (cc === targetCc) continue;
+    // Draw faint European country borders wireframe (single batched stroke, skipped when zoomed)
+    if (diveT <= 0.45) {
+      ctx.strokeStyle = isLight ? 'rgba(79, 70, 229, 0.16)' : 'rgba(143, 146, 255, 0.16)';
+      ctx.lineWidth = 0.65;
       ctx.beginPath();
-      let started = false;
-      for (let k = 0; k < ring.length; k++) {
-        const v = latLngToVec(ring[k][1], ring[k][0]);
-        const pr = project(v.x, v.y, v.z);
-        if (pr.z < 0.05) { started = false; continue; }
-        if (!started) { ctx.moveTo(pr.sx, pr.sy); started = true; }
-        else ctx.lineTo(pr.sx, pr.sy);
+      for (let i = 0; i < EU_COUNTRIES.length; i++) {
+        const [cc, ring] = EU_COUNTRIES[i];
+        if (cc === targetCc) continue;
+        let started = false;
+        for (let k = 0; k < ring.length; k++) {
+          const v = latLngToVec(ring[k][1], ring[k][0]);
+          const pr = project(v.x, v.y, v.z);
+          if (pr.z < 0.05) { started = false; continue; }
+          if (!started) { ctx.moveTo(pr.sx, pr.sy); started = true; }
+          else ctx.lineTo(pr.sx, pr.sy);
+        }
       }
       ctx.stroke();
     }
 
-    // Target country ILLUMINATED hologram (glowing polygon fill + bright border + dense shimmer dots)
+    // Target country ILLUMINATED hologram (zero shadowBlur: fast 2-stroke layered glow!)
     const targetRings = EU_COUNTRIES.filter(([cc]) => cc === targetCc).map(([, r]) => r);
     const pulseWave = 0.5 + 0.5 * Math.sin(elapsedSec * 3.4);
     if (targetRings.length) {
-      ctx.save();
+      ctx.lineJoin = 'round';
       for (let i = 0; i < targetRings.length; i++) {
         const ring = targetRings[i];
         ctx.beginPath();
@@ -390,79 +396,123 @@
           ? `rgba(94, 98, 240, ${(0.24 + 0.12 * pulseWave).toFixed(3)})`
           : `rgba(129, 140, 248, ${(0.30 + 0.16 * pulseWave).toFixed(3)})`;
         ctx.fill();
-        ctx.shadowColor = isLight ? 'rgba(79, 70, 229, 0.55)' : 'rgba(165, 180, 252, 0.95)';
-        ctx.shadowBlur = 12;
+        ctx.strokeStyle = isLight ? 'rgba(79, 70, 229, 0.28)' : 'rgba(165, 180, 252, 0.34)';
+        ctx.lineWidth = 4.2;
+        ctx.stroke();
         ctx.strokeStyle = isLight ? '#4F46E5' : '#E0E7FF';
         ctx.lineWidth = 1.65;
         ctx.stroke();
       }
-      ctx.restore();
     }
 
-    // Dense holographic dots inside the illuminated target country
+    // Dense holographic dots inside target country (batched into 2 paths: dim vs bright)
     const densePts = getDenseCountryDots(targetCc);
+    const dDim = [];
+    const dBright = [];
+    const cull = diveT > 0;
     for (let i = 0; i < densePts.length; i++) {
       const dp = densePts[i];
       const pr = project(dp.x, dp.y, dp.z);
       if (pr.z < 0.02) continue;
+      if (cull && (pr.sx < -16 || pr.sx > cssW + 16 || pr.sy < -16 || pr.sy > cssH + 16)) continue;
       const distDeg = Math.hypot(dp.lat - targetLat, dp.lng - targetLng);
       const ripple = 0.5 + 0.5 * Math.sin(elapsedSec * 4.4 - distDeg * 0.85);
-      ctx.fillStyle = isLight
-        ? `rgba(79, 70, 229, ${(0.55 + 0.4 * ripple).toFixed(3)})`
-        : (ripple > 0.62 ? '#FFFFFF' : '#C7D2FE');
+      const sz = 1.05 + ripple * 0.95;
+      if (ripple > 0.62) dBright.push(pr.sx, pr.sy, sz);
+      else dDim.push(pr.sx, pr.sy, sz);
+    }
+    if (dDim.length) {
+      ctx.fillStyle = isLight ? 'rgba(79, 70, 229, 0.62)' : '#C7D2FE';
       ctx.beginPath();
-      ctx.arc(pr.sx, pr.sy, 1.05 + ripple * 0.95, 0, Math.PI * 2);
+      for (let i = 0; i < dDim.length; i += 3) {
+        const sx = dDim[i], sy = dDim[i + 1], sz = dDim[i + 2];
+        ctx.moveTo(sx + sz, sy);
+        ctx.arc(sx, sy, sz, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+    if (dBright.length) {
+      ctx.fillStyle = isLight ? '#4338CA' : '#FFFFFF';
+      ctx.beginPath();
+      for (let i = 0; i < dBright.length; i += 3) {
+        const sx = dBright[i], sy = dBright[i + 1], sz = dBright[i + 2];
+        ctx.moveTo(sx + sz, sy);
+        ctx.arc(sx, sy, sz, 0, Math.PI * 2);
+      }
       ctx.fill();
     }
 
-    // Draw 4,200 Fibonacci-sphere dots (crisp world continents + subtle ocean depth)
+    // Batched Fibonacci-sphere dots (1 ocean fill pass + 4 land bucket paths!)
+    const skipOcean = diveT > 0.35;
+    const bBack = [];
+    const bMidWorld = [];
+    const bFrontWorld = [];
+    const bFrontEU = [];
+    ctx.fillStyle = isLight ? 'rgba(79,70,229,0.08)' : 'rgba(143,146,255,0.065)';
+
     for (let i = 0; i < earthDots.length; i++) {
       const d = earthDots[i];
-      if (d.cc === targetCc) continue; // rendered via dense hologram pass above
+      if (d.cc === targetCc) continue;
+      if (!d.isLand && skipOcean) continue;
       const pr = project(d.x, d.y, d.z);
-      const depth = (pr.z + 1) * 0.5;
+      if (cull && (pr.sx < -16 || pr.sx > cssW + 16 || pr.sy < -16 || pr.sy > cssH + 16)) continue;
 
       if (!d.isLand) {
-        // Subtle ocean grid dots for full 3D sphere volume
         if (pr.z < -0.15) continue;
-        const a = isLight
-          ? 0.03 + Math.pow(depth, 2.2) * 0.08
-          : 0.02 + Math.pow(depth, 2.2) * 0.07;
-        ctx.fillStyle = isLight ? `rgba(79,70,229,${a.toFixed(3)})` : `rgba(143,146,255,${a.toFixed(3)})`;
-        ctx.fillRect(pr.sx - 0.5, pr.sy - 0.5, 1, 1);
+        ctx.fillRect(pr.sx - 0.5, pr.sy - 0.5, 1.1, 1.1);
         continue;
       }
 
       if (pr.z < -0.18) {
-        ctx.fillStyle = isLight ? 'rgba(79,70,229,0.05)' : 'rgba(143,146,255,0.04)';
-        ctx.fillRect(pr.sx - 0.5, pr.sy - 0.5, 1, 1);
+        bBack.push(pr.sx, pr.sy);
         continue;
       }
-      const shimmer = 0.5 + 0.5 * Math.sin(elapsedSec * 1.9 + d.phase);
-      const isEU = Boolean(d.cc);
-      const alpha = isLight
-        ? (isEU ? 0.24 : 0.16) + Math.pow(depth, 1.3) * (isEU ? 0.42 : 0.30) + shimmer * 0.05
-        : (isEU ? 0.20 : 0.12) + Math.pow(depth, 1.35) * (isEU ? 0.42 : 0.28) + shimmer * 0.06;
-      const sz = (isEU ? 0.85 : 0.72) + Math.pow(depth, 1.25) * (isEU ? 0.78 : 0.65);
-      ctx.fillStyle = isLight
-        ? `rgba(${isEU ? '79,70,229' : '100,116,139'},${Math.min(1, alpha).toFixed(3)})`
-        : `rgba(${isEU ? '148,154,255' : '116,120,210'},${Math.min(1, alpha).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(pr.sx, pr.sy, sz, 0, Math.PI * 2);
-      ctx.fill();
+      const depth = (pr.z + 1) * 0.5;
+      const isEU = d.baseType === 2;
+      const sz = (isEU ? 0.92 : 0.78) + Math.pow(depth, 1.25) * (isEU ? 0.8 : 0.65);
+      if (isEU) {
+        bFrontEU.push(pr.sx, pr.sy, sz);
+      } else if (depth >= 0.66) {
+        bFrontWorld.push(pr.sx, pr.sy, sz);
+      } else {
+        bMidWorld.push(pr.sx, pr.sy, sz);
+      }
     }
 
-    // Subtle secondary European hub dots
+    if (bBack.length) {
+      ctx.fillStyle = isLight ? 'rgba(79,70,229,0.05)' : 'rgba(143,146,255,0.045)';
+      for (let i = 0; i < bBack.length; i += 2) {
+        ctx.fillRect(bBack[i] - 0.5, bBack[i + 1] - 0.5, 1, 1);
+      }
+    }
+    const drawDotBucket = (arr, color) => {
+      if (!arr.length) return;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (let i = 0; i < arr.length; i += 3) {
+        const sx = arr[i], sy = arr[i + 1], sz = arr[i + 2];
+        ctx.moveTo(sx + sz, sy);
+        ctx.arc(sx, sy, sz, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    };
+    drawDotBucket(bMidWorld, isLight ? 'rgba(100,116,139,0.28)' : 'rgba(116,120,210,0.26)');
+    drawDotBucket(bFrontWorld, isLight ? 'rgba(100,116,139,0.44)' : 'rgba(116,120,210,0.42)');
+    drawDotBucket(bFrontEU, isLight ? 'rgba(79,70,229,0.62)' : 'rgba(148,154,255,0.62)');
+
+    // Subtle secondary European hub dots (batched)
+    ctx.fillStyle = isLight ? 'rgba(79,70,229,0.48)' : 'rgba(199,210,254,0.52)';
+    ctx.beginPath();
     for (let i = 0; i < euHubVecs.length; i++) {
       const h = euHubVecs[i];
       if (h.cc === targetCc) continue;
       const pr = project(h.x, h.y, h.z);
       if (pr.z < 0.08) continue;
-      ctx.fillStyle = isLight ? 'rgba(79,70,229,0.48)' : 'rgba(199,210,254,0.52)';
-      ctx.beginPath();
-      ctx.arc(pr.sx, pr.sy, 1.35, 0, Math.PI * 2);
-      ctx.fill();
+      if (cull && (pr.sx < -16 || pr.sx > cssW + 16 || pr.sy < -16 || pr.sy > cssH + 16)) continue;
+      ctx.moveTo(pr.sx + 1.45, pr.sy);
+      ctx.arc(pr.sx, pr.sy, 1.45, 0, Math.PI * 2);
     }
+    ctx.fill();
 
     // Exact target city beacon (triple sonar rings + luminous core + reticle + HUD label)
     if (targetPr.z > -0.05) {
@@ -532,19 +582,19 @@
     }
 
     // Natural smooth luminous indigo wash emerging from deep inside the zoomed destination city
-    if (diveT > 0.50) {
-      const washT = Math.max(0, Math.min(1, (diveT - 0.50) / 0.50));
-      const washA = Math.pow(washT, 1.85);
-      const maxR = Math.hypot(cssW, cssH) * 0.92;
-      const gR = Math.max(60, maxR * (0.22 + 0.78 * washT));
+    if (diveT > 0.42) {
+      const washT = Math.max(0, Math.min(1, (diveT - 0.42) / 0.58));
+      const washA = Math.pow(washT, 1.75);
+      const maxR = Math.hypot(cssW, cssH) * 0.94;
+      const gR = Math.max(60, maxR * (0.20 + 0.80 * washT));
       const wGrad = ctx.createRadialGradient(targetPr.sx, targetPr.sy, 8, targetPr.sx, targetPr.sy, gR);
       wGrad.addColorStop(0, `rgba(143, 146, 255, ${Math.min(1, washA * 1.12).toFixed(3)})`);
       wGrad.addColorStop(0.45, `rgba(94, 98, 240, ${washA.toFixed(3)})`);
-      wGrad.addColorStop(1, `rgba(76, 79, 224, ${Math.min(1, Math.pow(washT, 2.2) * 1.05).toFixed(3)})`);
+      wGrad.addColorStop(1, `rgba(76, 79, 224, ${Math.min(1, Math.pow(washT, 2.15) * 1.05).toFixed(3)})`);
       ctx.fillStyle = wGrad;
       ctx.fillRect(0, 0, cssW, cssH);
-      if (washT > 0.84) {
-        const solidA = Math.min(1, (washT - 0.84) / 0.16);
+      if (washT > 0.82) {
+        const solidA = Math.min(1, (washT - 0.82) / 0.18);
         ctx.fillStyle = `rgba(94, 98, 240, ${solidA.toFixed(3)})`;
         ctx.fillRect(0, 0, cssW, cssH);
       }

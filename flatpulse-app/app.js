@@ -295,6 +295,9 @@
   let globeStartTs = 0;
   let transitionToken = 0;
   let activeSettingsTab = 'appearance';
+  let nextClientFlatId = 90000;
+  let lastFetchedParams = { cityId: '', maxPln: 0, minRooms: 99, propertyType: '' };
+  let bgRefetchTimer = null;
 
   const SUN_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
   const MOON_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
@@ -1082,25 +1085,142 @@
   }
 
   // ==================== FILTERING, PRORATED SORTING & LIVE SCRAPER ====================
+  function enrichFlatsWithNearestTransit() {
+    const stations = [];
+    ['metro', 'rail', 'tram'].forEach((m) => {
+      const d = transitDataByMode[m];
+      if (d && Array.isArray(d.stops)) {
+        d.stops.forEach((st) => {
+          if (st && isFinite(st.lat) && isFinite(st.lng)) {
+            stations.push({ name: st.name || '', lat: Number(st.lat), lng: Number(st.lng), mode: m });
+          }
+        });
+      }
+    });
+    if (!stations.length) return false;
+    let updated = false;
+    FLATS.forEach((a) => {
+      if ((a.city_id || 'warsaw') !== state.cityId) return;
+      if (a.metro_walk_min && a.metro_walk_min > 0) return;
+      if (!isFinite(a.lat) || !isFinite(a.lng)) return;
+      let bestDist = Infinity;
+      let bestSt = null;
+      for (let i = 0; i < stations.length; i++) {
+        const s = stations[i];
+        const d = distanceMeters(a.lat, a.lng, s.lat, s.lng);
+        if (d < bestDist) { bestDist = d; bestSt = s; }
+      }
+      if (bestSt && bestDist < 12000) {
+        a.metro_station = bestSt.name;
+        a.metro_walk_min = Math.max(1, Math.round(bestDist / 75));
+        updated = true;
+      }
+    });
+    return updated;
+  }
+
+  function scheduleBackgroundSearchIfWidened() {
+    if (!hasLiveBackend() || state.isScraping) return;
+    if ($('appView').classList.contains('hidden')) return;
+    const city = CITIES.find((c) => c.id === state.cityId);
+    if (!city) return;
+    const mult = state.perPerson ? state.people : 1;
+    const targetMaxPln = Math.round(((state.maxEur >= 9000 ? 7500 : state.maxEur) * mult) / RATES_FROM_PLN.EUR);
+    const effMinRooms = getEffectiveMinRooms();
+    const widened = (
+      lastFetchedParams.cityId !== state.cityId ||
+      lastFetchedParams.propertyType !== state.propertyType ||
+      targetMaxPln > lastFetchedParams.maxPln + 50 ||
+      effMinRooms < lastFetchedParams.minRooms
+    );
+    if (!widened) return;
+    clearTimeout(bgRefetchTimer);
+    bgRefetchTimer = setTimeout(async () => {
+      if (!hasLiveBackend() || state.isScraping) return;
+      try {
+        const minPln = Math.max(0, Math.round((state.minEur * mult) / RATES_FROM_PLN.EUR));
+        const checkInIso = fmtIsoDate(state.checkIn);
+        const checkOutIso = fmtIsoDate(state.checkOut);
+        const flexDays = state.flexibility === 'exact' ? 0 : (Number(state.flexibility) || 0);
+        const qs = new URLSearchParams({
+          city: city.id,
+          min_pln: String(minPln),
+          max_pln: String(targetMaxPln),
+          min_rooms: String(effMinRooms),
+          people: String(state.people),
+          property_type: state.propertyType,
+          check_in: checkInIso,
+          check_out: checkOutIso,
+          flex_days: String(flexDays)
+        });
+        if (city._liveGeo) {
+          qs.set('lat', String(city.lat));
+          qs.set('lng', String(city.lng));
+          qs.set('cc', String(city.cc || 'EU'));
+          qs.set('name', String(city.en || city.native || city.id));
+        }
+        const res = await fetch(`${getApiBase()}/api/search?${qs.toString()}`);
+        if (!res.ok) return;
+        const apiResult = await res.json();
+        if (apiResult && Array.isArray(apiResult.flats)) {
+          mergeIncomingFlats(apiResult.flats);
+          lastFetchedParams = { cityId: city.id, maxPln: targetMaxPln, minRooms: effMinRooms, propertyType: state.propertyType };
+          if (Array.isArray(apiResult.partner_links)) state.partnerLinks = apiResult.partner_links;
+          enrichFlatsWithNearestTransit();
+          if (!$('appView').classList.contains('hidden')) renderExplorer({ fromMapMove: true });
+        }
+      } catch {}
+    }, 450);
+  }
+
+  function mergeIncomingFlats(incoming) {
+    const byUrl = new Map();
+    const usedIds = new Set();
+    FLATS.forEach((f) => {
+      const k = (f.url || String(f.id)).split('?')[0].replace(/\/$/, '').toLowerCase();
+      byUrl.set(k, f);
+      if (Number.isFinite(Number(f.id))) usedIds.add(Number(f.id));
+    });
+    (incoming || []).forEach((raw) => {
+      if (!raw || typeof raw !== 'object') return;
+      const k = (raw.url || String(raw.id)).split('?')[0].replace(/\/$/, '').toLowerCase();
+      const existing = byUrl.get(k);
+      const copy = { ...raw };
+      if (existing && Number.isFinite(Number(existing.id))) {
+        copy.id = existing.id;
+      } else {
+        const candId = Number(copy.id);
+        if (!Number.isFinite(candId) || usedIds.has(candId)) {
+          while (usedIds.has(nextClientFlatId)) nextClientFlatId++;
+          copy.id = nextClientFlatId++;
+        }
+        usedIds.add(Number(copy.id));
+      }
+      byUrl.set(k, copy);
+    });
+    FLATS = Array.from(byUrl.values());
+  }
+
   function getFilteredFlats(opts = {}) {
     const q = normText(state.streetQuery);
     const ignoreMapBounds = Boolean(opts && opts.ignoreMapBounds);
     let list = FLATS.filter((a) => {
       if ((a.city_id || 'warsaw') !== state.cityId) return false;
-      if (state.propertyType === 'entire' && (a.property_type === 'privateRoom' || a.property_type === 'studio')) return false;
+      if (state.propertyType === 'entire' && (a.property_type === 'privateRoom' || a.property_type === 'studio' || a.property_type === 'residence')) return false;
       if (state.propertyType === 'privateRoom' && a.property_type && a.property_type !== 'privateRoom') return false;
       if (state.propertyType === 'studio' && a.property_type && a.property_type !== 'studio') return false;
+      if (state.propertyType === 'residence' && a.property_type && !['residence', 'privateRoom', 'studio'].includes(a.property_type)) return false;
       const effPln = effectiveMonthlyPln(a);
       const eurCheck = ((effPln / (state.perPerson ? state.people : 1)) * RATES_FROM_PLN.EUR);
       if (state.minEur > 0 && eurCheck < state.minEur - 0.5) return false;
       if (state.maxEur < 9000 && eurCheck > state.maxEur + 0.5) return false;
       const effMinRooms = getEffectiveMinRooms();
-      if (effMinRooms > 1 && Number(a.rooms) < effMinRooms) return false;
+      if ((state.propertyType === 'entire' || state.minRooms > 1) && effMinRooms > 1 && Number(a.rooms) < effMinRooms) return false;
       if (state.minArea > 0 && a.area_m2 < state.minArea) return false;
       if (state.maxArea > 0 && a.area_m2 > state.maxArea) return false;
       if (state.filterSalon4r && !(a.has_salon || a.rooms >= 4)) return false;
       if (state.filterNoComm && !a.no_commission) return false;
-      if (state.filterNearMetro && a.metro_walk_min > 10) return false;
+      if (state.filterNearMetro && !(a.metro_walk_min > 0 && a.metro_walk_min <= 10)) return false;
       if (state.filterDishwasher && !a.dishwasher) return false;
       if (state.filterWasher && !a.washer) return false;
       if (state.filterFavsOnly && !state.favs.has(a.id)) return false;
@@ -1129,7 +1249,7 @@
           const db = distanceMeters(state.walkRadiusOrigin.lat, state.walkRadiusOrigin.lng, b.lat, b.lng);
           return da - db;
         }
-        return a.metro_walk_min - b.metro_walk_min;
+        return (a.metro_walk_min > 0 ? a.metro_walk_min : 999) - (b.metro_walk_min > 0 ? b.metro_walk_min : 999);
       }
       return effectiveMonthlyPln(a) - effectiveMonthlyPln(b);
     });
@@ -1400,8 +1520,8 @@
     if (!overlay || !landingView) return Promise.resolve();
 
     const cleanup = () => {
-      if (pill) pill.classList.remove('pill-flooding');
-      landingView.classList.remove('pill-clearing', 'pill-dissolving');
+      if (pill) pill.classList.remove('pill-flooding', 'pill-compressing');
+      landingView.classList.remove('pill-clearing');
       if (stage) {
         stage.style.transition = '';
         stage.style.transform = '';
@@ -1411,32 +1531,32 @@
     };
 
     return new Promise((resolve) => {
-      // Beat 1 (0 -> 260ms): Flood entire search pill in #5E62F0 indigo + gently fade title/marquee/footer
+      // Beat 1 (0 -> 600ms): Lush organic liquid paint wave fills pill + hero text/marquee fade gently
       if (pill) pill.classList.add('pill-flooding');
       landingView.classList.add('pill-clearing');
 
       setTimeout(() => {
         if (myToken !== transitionToken) { cleanup(); resolve(); return; }
-        // Beat 2 (260 -> 460ms): Solid-indigo pill dissolves cleanly on matching dark/light canvas
-        landingView.classList.add('pill-dissolving');
+        // Beat 2 (600 -> 920ms): Entire painted pill compresses inward until it vanishes at center
+        if (pill) pill.classList.add('pill-compressing');
 
         setTimeout(() => {
           if (myToken !== transitionToken) { cleanup(); resolve(); return; }
-          // Beat 3 (460 -> 860ms): Clean chill zoom-in reveal of the 3D Dotted Earth Globe!
+          // Beat 3 (860 -> 1320ms): Overlapping the vanish tail, 3D Dotted Earth Globe blooms out smoothly!
           overlay.style.opacity = '0';
           overlay.classList.remove('leaving', 'hidden');
           if (stage) {
             stage.style.transition = 'none';
-            stage.style.transform = 'scale(0.68)';
+            stage.style.transform = 'scale3d(0.46, 0.46, 1)';
           }
           startGlobeAnimation(city);
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
-              overlay.style.transition = 'opacity 360ms cubic-bezier(0.22, 1, 0.36, 1)';
+              overlay.style.transition = 'opacity 340ms cubic-bezier(0.22, 1, 0.36, 1)';
               overlay.style.opacity = '1';
               if (stage) {
-                stage.style.transition = 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)';
-                stage.style.transform = 'scale(1)';
+                stage.style.transition = 'transform 460ms cubic-bezier(0.16, 1, 0.3, 1)';
+                stage.style.transform = 'scale3d(1, 1, 1)';
               }
             });
           });
@@ -1444,9 +1564,9 @@
           setTimeout(() => {
             cleanup();
             resolve();
-          }, 420);
-        }, 210);
-      }, 250);
+          }, 460);
+        }, 260);
+      }, 600);
     });
   }
 
@@ -1495,7 +1615,7 @@
     if (state.isScraping) return;
     const fromLanding = Boolean(opts.fromLanding);
     const withLensHandoff = Boolean(opts.withLensHandoff);
-    const originRect = opts.originRect || null;
+    const forceRefresh = Boolean(opts.forceRefresh);
     const city = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
     const portals = (city && city.portals && city.portals.length)
       ? city.portals
@@ -1514,6 +1634,7 @@
     const overlay = $('scannerOverlay');
     const appView = $('appView');
     const landingView = $('landingView');
+    const stageEl = overlay.querySelector('.scanner-stage');
     const myToken = transitionToken;
 
     $('scanCityFlag').innerHTML = svgFlag(city ? city.cc : 'EU');
@@ -1525,26 +1646,37 @@
     initOrbitingLogos(portals);
     let lensPromise = null;
     if (fromLanding && withLensHandoff && !state.reducedMotion) {
-      lensPromise = playPillFloodToGlobeTransition(overlay, landingView, city, myToken).then(() => {
-        if (myToken !== transitionToken) return;
-        $('listingView').classList.add('hidden');
-        appView.classList.remove('hidden');
-        appView.classList.add('view-entering');
-        syncBudgetInputs();
-        renderExplorer();
-      });
+      overlay.classList.remove('cover-all');
+      lensPromise = playPillFloodToGlobeTransition(overlay, landingView, city, myToken);
     } else {
-      overlay.classList.remove('leaving', 'hidden');
-      overlay.style.opacity = '1';
-      startGlobeAnimation(city);
-      if (fromLanding) {
-        landingView.classList.add('hidden');
-        landingView.classList.remove('view-leaving', 'lens-receding');
-        $('listingView').classList.add('hidden');
-        appView.classList.remove('hidden');
-        appView.classList.add('view-entering');
-        syncBudgetInputs();
-        renderExplorer();
+      // Full-screen cover when triggered from Explorer ("Buscar nuevos") so header never peeks!
+      if (!fromLanding) {
+        overlay.classList.add('cover-all');
+      } else {
+        overlay.classList.remove('cover-all');
+      }
+      if (!state.reducedMotion) {
+        overlay.style.opacity = '0';
+        overlay.classList.remove('leaving', 'hidden');
+        if (stageEl) {
+          stageEl.style.transition = 'none';
+          stageEl.style.transform = 'scale3d(0.86, 0.86, 1)';
+        }
+        startGlobeAnimation(city);
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            overlay.style.transition = 'opacity 280ms cubic-bezier(0.22, 1, 0.36, 1)';
+            overlay.style.opacity = '1';
+            if (stageEl) {
+              stageEl.style.transition = 'transform 340ms cubic-bezier(0.16, 1, 0.3, 1)';
+              stageEl.style.transform = 'scale3d(1, 1, 1)';
+            }
+          });
+        });
+      } else {
+        overlay.classList.remove('leaving', 'hidden');
+        overlay.style.opacity = '1';
+        startGlobeAnimation(city);
       }
     }
 
@@ -1564,10 +1696,12 @@
     }, 850);
 
     let apiResult = null;
+    let reqMaxPln = 0;
+    let reqEffRooms = getEffectiveMinRooms();
     try {
       const ctrl = new AbortController();
       const timeoutId = setTimeout(() => ctrl.abort(), 55000);
-      const minWait = new Promise((r) => setTimeout(r, 1100));
+      const minWait = new Promise((r) => setTimeout(r, fromLanding ? 1500 : 1000));
       const fetchPromise = (async () => {
         if (!hasLiveBackend()) {
           clearTimeout(timeoutId);
@@ -1576,22 +1710,23 @@
         try {
           const mult = state.perPerson ? state.people : 1;
           const minPln = Math.max(0, Math.round((state.minEur * mult) / RATES_FROM_PLN.EUR));
-          const maxPln = Math.round(((state.maxEur >= 9000 ? 7500 : state.maxEur) * mult) / RATES_FROM_PLN.EUR);
-          const effMinRooms = getEffectiveMinRooms();
+          reqMaxPln = Math.round(((state.maxEur >= 9000 ? 7500 : state.maxEur) * mult) / RATES_FROM_PLN.EUR);
+          reqEffRooms = getEffectiveMinRooms();
           const checkInIso = fmtIsoDate(state.checkIn);
           const checkOutIso = fmtIsoDate(state.checkOut);
           const flexDays = state.flexibility === 'exact' ? 0 : (Number(state.flexibility) || 0);
           const qs = new URLSearchParams({
             city: city.id,
             min_pln: String(minPln),
-            max_pln: String(maxPln),
-            min_rooms: String(effMinRooms),
+            max_pln: String(reqMaxPln),
+            min_rooms: String(reqEffRooms),
             people: String(state.people),
             property_type: state.propertyType,
             check_in: checkInIso,
             check_out: checkOutIso,
             flex_days: String(flexDays)
           });
+          if (forceRefresh) qs.set('refresh', '1');
           if (city._liveGeo) {
             qs.set('lat', String(city.lat));
             qs.set('lng', String(city.lng));
@@ -1613,17 +1748,10 @@
 
       if (apiResult && Array.isArray(apiResult.flats)) {
         state.partnerLinks = Array.isArray(apiResult.partner_links) ? apiResult.partner_links : [];
-        const byUrl = new Map();
-        FLATS.forEach((f) => {
-          const k = (f.url || String(f.id)).split('?')[0].replace(/\/$/, '');
-          byUrl.set(k, f);
-        });
-        apiResult.flats.forEach((f) => {
-          const k = (f.url || String(f.id)).split('?')[0].replace(/\/$/, '');
-          byUrl.set(k, f);
-        });
-        FLATS = Array.from(byUrl.values());
-        const availCount = getFilteredFlats().length;
+        mergeIncomingFlats(apiResult.flats);
+        lastFetchedParams = { cityId: city.id, maxPln: reqMaxPln, minRooms: reqEffRooms, propertyType: state.propertyType };
+        enrichFlatsWithNearestTransit();
+        const availCount = getFilteredFlats({ ignoreMapBounds: true }).length;
         state.liveNotice = `${getCityDisplayName(city)} · ${apiResult.scraped_count || availCount} anuncios revisados en vivo (${availCount} disponibles).`;
       } else {
         const effMinRooms = getEffectiveMinRooms();
@@ -1634,48 +1762,47 @@
 
       $('scanPercent').textContent = '100%';
       $('scanProgressBar').style.width = '100%';
-      const foundFlats = getFilteredFlats().length;
+      const foundFlats = getFilteredFlats({ ignoreMapBounds: true }).length;
       if (foundFlats > 0 || hasLiveBackend()) {
         setScanPhaseSmooth(`${foundFlats} ${t('resultsCount')}`);
       } else {
         setScanPhaseSmooth(`${state.partnerLinks.length} portales listos`);
       }
 
-      await new Promise((r) => setTimeout(r, 240));
+      await new Promise((r) => setTimeout(r, 220));
       if (lensPromise) await lensPromise;
     } finally {
       clearInterval(stepTimer);
       clearInterval(phraseTimer);
       state.isScraping = false;
       if (myToken === transitionToken) {
-        renderExplorer();
         if (!state.reducedMotion) {
           const canvas = $('scanGlobeCanvas');
           const orbitRing = $('globeOrbitLogos');
           const textBlk = overlay.querySelector('.scanner-text-block');
           const stage = overlay.querySelector('.scanner-stage');
           const cRect = canvas ? canvas.getBoundingClientRect() : null;
-          if (stage) stage.style.transform = 'none';
+          if (stage) { stage.style.transition = ''; stage.style.transform = 'none'; }
 
           // Fade out orbiting logos & scanner text smoothly while globe prepares deep 26x dive
           if (orbitRing) {
-            orbitRing.style.transition = 'transform 260ms ease, opacity 220ms ease';
-            orbitRing.style.transform = 'scale(1.14)';
+            orbitRing.style.transition = 'transform 220ms ease, opacity 180ms ease';
+            orbitRing.style.transform = 'scale3d(1.12, 1.12, 1)';
             orbitRing.style.opacity = '0';
           }
           if (textBlk) {
             textBlk.style.animation = 'none';
-            textBlk.style.transition = 'transform 220ms ease, opacity 180ms ease';
+            textBlk.style.transition = 'transform 200ms ease, opacity 160ms ease';
             textBlk.style.transform = 'translate3d(0, 10px, 0)';
             textBlk.style.opacity = '0';
           }
 
-          // Promote overlay to TRUE FULL-SCREEN (covers header too!) and align canvas seamlessly -> ZERO jump!
+          // Promote overlay to TRUE FULL-SCREEN and align canvas seamlessly -> ZERO jump!
           if (canvas && cRect) {
             globeDiveState = {
               active: true,
               startTs: performance.now(),
-              durationMs: 780,
+              durationMs: 740,
               originCx: cRect.left + cRect.width * 0.5,
               originCy: cRect.top + cRect.height * 0.5,
               baseRadius: Math.min(cRect.width, cRect.height) * 0.42
@@ -1690,45 +1817,49 @@
           }
 
           // Wait for real 26x 3D zoom into city until smooth indigo fills 100% of the ENTIRE screen
-          await new Promise((r) => setTimeout(r, 820));
+          await new Promise((r) => setTimeout(r, 760));
 
-          // Beat 2: Behind 100% full-screen indigo, mount Explorer blurred and rack-focus sharp!
+          // SINGLE render behind 100% opaque full-screen indigo veil (zero double-render lag!)
           landingView.classList.add('hidden');
           $('listingView').classList.add('hidden');
           appView.classList.remove('hidden', 'view-entering');
           appView.classList.add('vision-focus-in');
           syncBudgetInputs();
-          renderExplorer();
-
+          // Ensure stale bounds from a previous city don't clip the new city's cards
+          if (lastMapCityId !== city.id) {
+            state.mapBounds = null;
+          }
           if (map) {
             try {
               isProgrammaticMapMove = true;
               map.resize();
-              map.jumpTo({ center: [city.lng, city.lat], zoom: 12.2, pitch: isMap3D ? 55 : 0, bearing: 0 });
-              setTimeout(() => {
-                isProgrammaticMapMove = false;
-                if (map) {
-                  try {
-                    state.mapBounds = map.getBounds();
-                    state.mapZoom = map.getZoom();
-                  } catch {}
-                }
-              }, 260);
+              map.jumpTo({ center: [city.lng, city.lat], zoom: 11.4, pitch: isMap3D ? 48 : 0, bearing: 0 });
+              state.mapBounds = map.getBounds();
+              state.mapZoom = map.getZoom();
+              setTimeout(() => { isProgrammaticMapMove = false; }, 280);
             } catch {
               isProgrammaticMapMove = false;
             }
           }
+          renderExplorer();
+          const cg = $('cardsGrid');
+          if (cg) {
+            cg.classList.remove('cards-stagger');
+            void cg.offsetWidth;
+            cg.classList.add('cards-stagger');
+            setTimeout(() => cg.classList.remove('cards-stagger'), 680);
+          }
 
           void appView.offsetWidth;
-          overlay.style.transition = 'opacity 480ms cubic-bezier(0.22, 1, 0.36, 1)';
+          overlay.style.transition = 'opacity 420ms cubic-bezier(0.22, 1, 0.36, 1)';
           overlay.style.opacity = '0';
           requestAnimationFrame(() => appView.classList.remove('vision-focus-in'));
 
-          await new Promise((r) => setTimeout(r, 520));
+          await new Promise((r) => setTimeout(r, 450));
 
           // Clean reset for next search
           globeDiveState.active = false;
-          overlay.classList.remove('diving-fullscreen');
+          overlay.classList.remove('diving-fullscreen', 'cover-all');
           if (canvas) {
             canvas.style.position = '';
             canvas.style.top = '';
@@ -1741,21 +1872,25 @@
           }
           if (orbitRing) { orbitRing.style.transition = ''; orbitRing.style.transform = ''; orbitRing.style.opacity = ''; }
           if (textBlk) { textBlk.style.animation = ''; textBlk.style.transition = ''; textBlk.style.transform = ''; textBlk.style.opacity = ''; }
-          if (stage) stage.style.transform = '';
+          if (stage) { stage.style.transition = ''; stage.style.transform = ''; }
           overlay.style.transition = '';
           overlay.style.opacity = '';
         } else {
-          appView.classList.remove('view-entering', 'vision-focus-in');
+          landingView.classList.add('hidden');
+          $('listingView').classList.add('hidden');
+          appView.classList.remove('hidden', 'view-entering', 'vision-focus-in');
+          syncBudgetInputs();
+          renderExplorer();
         }
         stopGlobeAnimation();
         overlay.classList.add('hidden');
-        overlay.classList.remove('leaving');
+        overlay.classList.remove('leaving', 'cover-all', 'diving-fullscreen');
         if (map && state.reducedMotion) setTimeout(() => map.resize(), 60);
       } else {
         stopGlobeAnimation();
         overlay.classList.add('hidden');
-        overlay.classList.remove('leaving');
-        appView.classList.remove('view-entering');
+        overlay.classList.remove('leaving', 'cover-all', 'diving-fullscreen');
+        appView.classList.remove('view-entering', 'vision-focus-in');
       }
     }
   }
@@ -2699,6 +2834,9 @@
         if (lastTransitCityId !== reqCityId) return;
         if (res && ((res.lines && res.lines.length > 0) || (res.stops && res.stops.length > 0) || !transitDataByMode[mode])) {
           transitDataByMode[mode] = res;
+          if (enrichFlatsWithNearestTransit() && (state.filterNearMetro || state.sortBy === 'metro') && !$('appView').classList.contains('hidden')) {
+            renderExplorer({ fromMapMove: true });
+          }
         }
       })
       .catch(() => {})
@@ -3123,8 +3261,7 @@
     const activeCount = [
       state.filterSalon4r, state.filterNoComm, state.filterNearMetro,
       state.filterDishwasher, state.filterWasher,
-      state.minRooms > 0, state.minArea > 0, state.maxArea > 0,
-      state.minEur > 0, state.maxEur !== 450 && state.maxEur < 9000
+      state.minRooms > 0, state.minArea > 0, state.maxArea > 0
     ].filter(Boolean).length + state.filterPlatforms.size;
 
     $('activeFilterCount').textContent = String(activeCount);
@@ -3373,6 +3510,7 @@
     syncBudgetInputs();
     renderBudgetPopover();
     renderExplorer();
+    scheduleBackgroundSearchIfWidened();
   }
 
   // ==================== DEDICATED FULL LISTING PAGE ====================
@@ -3786,15 +3924,17 @@
     const overlay = $('scannerOverlay');
     if (overlay) {
       overlay.classList.add('hidden', 'leaving');
-      overlay.classList.remove('lens-masked', 'diving-fullscreen');
+      overlay.classList.remove('lens-masked', 'diving-fullscreen', 'cover-all');
       overlay.style.clipPath = '';
+      overlay.style.transition = '';
+      overlay.style.opacity = '';
     }
     const landingView = $('landingView');
     if (landingView) {
       landingView.classList.remove('lens-receding', 'lens-wiping', 'pill-clearing', 'pill-dissolving');
       landingView.style.clipPath = '';
       const pill = landingView.querySelector('.search-pill');
-      if (pill) pill.classList.remove('pill-flooding');
+      if (pill) pill.classList.remove('pill-flooding', 'pill-compressing');
     }
     const heroWrap = $('mainContent');
     if (heroWrap) {
@@ -3835,7 +3975,7 @@
     $('appBrandBtn').onclick = () => backToLanding();
     $('heroSearchBtn').onclick = () => enterExplorer(true, true);
     $('backToResultsBtn').onclick = () => enterExplorer(true, false);
-    $('liveScrapeBtn').onclick = () => runSearchScanner();
+    $('liveScrapeBtn').onclick = () => runSearchScanner({ fromLanding: false, forceRefresh: true });
 
     $('cspCityBtn').onclick = () => { backToLanding(); setOpenPopover('city'); $('citySearchInput').focus(); };
     $('cspDatesBtn').onclick = () => { backToLanding(); setOpenPopover('date'); };
@@ -3966,7 +4106,10 @@
         state.minRooms = Number(rmBtn.getAttribute('data-rooms-min'));
         renderBudgetPopover();
         renderGuestsPopover();
-        if (!$('appView').classList.contains('hidden')) renderExplorer();
+        if (!$('appView').classList.contains('hidden')) {
+          renderExplorer();
+          scheduleBackgroundSearchIfWidened();
+        }
         return;
       }
 
@@ -4075,15 +4218,28 @@
     });
     $('f4rBtn').onclick = () => { state.filterSalon4r = !state.filterSalon4r; renderExplorer(); };
     $('fNoCommBtn').onclick = () => { state.filterNoComm = !state.filterNoComm; renderExplorer(); };
-    $('fNearMetroBtn').onclick = () => { state.filterNearMetro = !state.filterNearMetro; renderExplorer(); };
+    $('fNearMetroBtn').onclick = () => {
+      state.filterNearMetro = !state.filterNearMetro;
+      if (state.filterNearMetro) {
+        const city = CITIES.find((c) => c.id === state.cityId);
+        if (city && !transitDataByMode.metro) {
+          state.transitModes.metro = true;
+          ensureTransitModeLoaded(city, 'metro');
+        }
+        enrichFlatsWithNearestTransit();
+      }
+      renderExplorer();
+    };
     $('fDwBtn').onclick = () => { state.filterDishwasher = !state.filterDishwasher; renderExplorer(); };
     $('fWashBtn').onclick = () => { state.filterWasher = !state.filterWasher; renderExplorer(); };
     $('drawerResetFiltersBtn').onclick = resetFilters;
 
     ['landMinPrice', 'barMinPrice', 'drawerMinPrice'].forEach((id) => {
       $(id).oninput = (e) => {
-        const val = Number(e.target.value);
-        state.minEur = val > 0 ? currToEur(val) : 0;
+        const raw = e.target.value.trim();
+        const val = raw === '' ? 0 : Number(raw);
+        state.minEur = Number.isFinite(val) && val > 0 ? currToEur(val) : 0;
+        syncBudgetInputs();
         updateSearchSummaries();
         if (!$('appView').classList.contains('hidden')) renderExplorer();
       };
@@ -4091,10 +4247,15 @@
     ['landMaxPrice', 'barMaxPrice', 'drawerMaxPrice'].forEach((id) => {
       $(id).oninput = (e) => {
         const raw = e.target.value.trim();
-        state.maxEur = raw === '' ? 9999 : Math.max(0, currToEur(Number(raw)));
+        const val = Number(raw);
+        state.maxEur = (raw === '' || !Number.isFinite(val) || val < 0) ? 9999 : currToEur(val);
+        syncBudgetInputs();
         renderBudgetPopover();
         updateSearchSummaries();
-        if (!$('appView').classList.contains('hidden')) renderExplorer();
+        if (!$('appView').classList.contains('hidden')) {
+          renderExplorer();
+          scheduleBackgroundSearchIfWidened();
+        }
       };
     });
     $('minAreaInput').oninput = (e) => { state.minArea = Math.max(0, Number(e.target.value) || 0); renderExplorer(); };

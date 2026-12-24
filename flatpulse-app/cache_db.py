@@ -297,7 +297,14 @@ def query_listings(
     clauses = ["city_id = ?"]
     params: list[Any] = [cid]
 
-    if pt and pt not in ("all", "any"):
+    if pt == "residence":
+        clauses.append("property_type IN ('residence', 'privateRoom', 'studio')")
+        rooms_floor = 1
+    elif pt in ("privateroom", "studio"):
+        clauses.append("property_type = ?")
+        params.append("privateRoom" if pt == "privateroom" else "studio")
+        rooms_floor = 1
+    elif pt and pt not in ("all", "any"):
         clauses.append("property_type = ?")
         params.append(pt)
 

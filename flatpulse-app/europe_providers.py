@@ -308,6 +308,8 @@ def _normalize_property_type(pt: Optional[str]) -> str:
         return "privateRoom"
     if low in ("studio", "estudio"):
         return "studio"
+    if low in ("residence", "residencia", "student_residence"):
+        return "residence"
     if low == "all":
         return "all"
     return "entire"
@@ -349,9 +351,13 @@ _SALON_RX = re.compile(
 
 
 def _is_physically_sane(rooms: int, area_m2: int, property_type: str) -> bool:
-    """Reject physically impossible entire flats (e.g. 20 m² · 5 hab.)."""
-    if _normalize_property_type(property_type) == "entire":
-        if int(rooms or 0) >= 2 and int(area_m2 or 0) > 0 and int(area_m2) < int(rooms) * 12:
+    """Reject physically impossible layouts (e.g. 20 m² · 5 hab. or 40 rooms building count)."""
+    pt = _normalize_property_type(property_type)
+    rm = int(rooms or 0)
+    if pt != "privateRoom" and rm > 12:
+        return False
+    if pt == "entire":
+        if rm >= 2 and int(area_m2 or 0) > 0 and int(area_m2) < rm * 12:
             return False
     return True
 
@@ -367,6 +373,8 @@ def _matches_property_type(item_pt: str, requested_pt: str) -> bool:
         return cur == "privateRoom"
     if req == "studio":
         return cur == "studio"
+    if req == "residence":
+        return cur in ("residence", "privateRoom", "studio")
     return True
 
 
@@ -2211,13 +2219,13 @@ def fetch_flatio(
     max_eur: float = 1800.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 16,
+    max_items: int = 35,
     id_start: int = 8600,
     check_in: str = "",
     check_out: str = "",
     flex_days: int = 0,
 ) -> List[Dict[str, Any]]:
-    """Fetch public Flatio listings from schema.org ItemList JSON-LD (1 polite request)."""
+    """Fetch public Flatio listings from schema.org ItemList JSON-LD (pages 1-2)."""
     cid = (city_id or "").lower().strip()
     info = get_city_info(cid)
     if not info:
@@ -2225,102 +2233,117 @@ def fetch_flatio(
 
     ci = _normalize_iso_date(check_in)
     co = _normalize_iso_date(check_out)
-    pool_key = f"flatio:pool:{cid}:{ci}:{co}" if (ci or co) else f"flatio:pool:{cid}"
+    pool_key = f"flatio:v10:{cid}:{ci}:{co}" if (ci or co) else f"flatio:v10:{cid}"
     cached_pool = cache_get(pool_key)
     if isinstance(cached_pool, list) and cached_pool:
         return _filter_listing_pool(cached_pool, max_eur, min_rooms, max_items, id_start, property_type=property_type, check_in=ci, flex_days=flex_days)
 
-    url = f"https://www.flatio.com/s/{info['flatio']}"
+    base_url = f"https://www.flatio.com/s/{info['flatio']}"
     q_parts = []
     if ci:
         q_parts.append(f"from={ci}")
     if co:
         q_parts.append(f"to={co}")
-    if q_parts:
-        url += "?" + "&".join(q_parts)
-    status, _, html_txt = polite_fetch_text(url, timeout=10)
-    if status != 200 or not html_txt:
-        return []
+    page_urls = [base_url + ("?" + "&".join(q_parts) if q_parts else "")]
+    q_p2 = q_parts + ["page=2"]
+    page_urls.append(base_url + "?" + "&".join(q_p2))
 
     pool: List[Dict[str, Any]] = []
-    for ld_raw in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', html_txt, re.S):
-        if "ItemList" not in ld_raw:
-            continue
-        try:
-            ld = json.loads(ld_raw)
-        except Exception:
-            continue
-        graph = ld.get("@graph") if isinstance(ld, dict) else None
-        nodes = graph if isinstance(graph, list) else ([ld] if isinstance(ld, dict) else [])
-        for node in nodes:
-            if not isinstance(node, dict) or node.get("@type") != "ItemList":
+    seen_urls = set()
+    for pg_idx, url in enumerate(page_urls):
+        status, _, html_txt = polite_fetch_text(url, timeout=10)
+        if status != 200 or not html_txt:
+            break
+        before = len(pool)
+        for ld_raw in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', html_txt, re.S):
+            if "ItemList" not in ld_raw:
                 continue
-            for idx, el in enumerate(node.get("itemListElement") or []):
-                it = el.get("item") if isinstance(el, dict) else None
-                if not isinstance(it, dict):
+            try:
+                ld = json.loads(ld_raw)
+            except Exception:
+                continue
+            graph = ld.get("@graph") if isinstance(ld, dict) else None
+            nodes = graph if isinstance(graph, list) else ([ld] if isinstance(ld, dict) else [])
+            for node in nodes:
+                if not isinstance(node, dict) or node.get("@type") != "ItemList":
                     continue
-                item_url = str(it.get("url") or "").strip()
-                title = _strip_html(str(it.get("name") or ""))
-                img = str(it.get("image") or "").strip()
-                offers = it.get("offers") or {}
-                if not item_url or not title or not img or not isinstance(offers, dict):
-                    continue
-                rent_val = _parse_float_safe(offers.get("price"), 0.0)
-                if rent_val <= 0:
-                    continue
-                curr = str(offers.get("priceCurrency") or "EUR").upper()
-                rent_eur = rent_val * EUR_RATE if curr == "PLN" else (rent_val * CHF_TO_EUR if curr == "CHF" else rent_val)
-                cat = str(it.get("accommodationCategory") or "")
-                bedrooms = _parse_int_safe(it.get("numberOfBedrooms"), _parse_int_safe(it.get("numberOfRooms"), 1))
-                rooms = max(1, _parse_int_safe(it.get("numberOfRooms"), bedrooms))
-                pt = _classify_property_type(title, "", category=cat, bedrooms=bedrooms, rooms=rooms)
-                fs = it.get("floorSize") or {}
-                area_m2 = _parse_int_safe(fs.get("value") if isinstance(fs, dict) else fs, 40)
-                props_list = offers.get("additionalProperty") or []
-                utils_inc = True
-                deposit_eur = 0.0
-                for pv in props_list if isinstance(props_list, list) else []:
-                    if not isinstance(pv, dict):
+                for el in (node.get("itemListElement") or []):
+                    it = el.get("item") if isinstance(el, dict) else None
+                    if not isinstance(it, dict):
                         continue
-                    pid = pv.get("propertyID")
-                    if pid == "utilitiesIncluded":
-                        utils_inc = bool(pv.get("value", True))
-                    elif pid == "securityDeposit":
-                        deposit_eur = _parse_float_safe(pv.get("value"), 0.0)
-                bills_eur = 0.0 if utils_inc else round(min(200.0, max(60.0, rent_eur * 0.12)), 2)
-                amen_txt = json.dumps(it.get("amenityFeature") or [], ensure_ascii=False).lower()
-                geo = it.get("geo") or {}
-                if isinstance(geo, dict) and geo.get("latitude") and geo.get("longitude"):
-                    lat, lng = _parse_float_safe(geo["latitude"], info["lat"]), _parse_float_safe(geo["longitude"], info["lng"])
-                else:
-                    lat, lng = _jitter_coords(info["lat"], info["lng"], item_url)
-                addr_obj = it.get("address") or {}
-                loc = str(addr_obj.get("addressLocality") or info["name"]) if isinstance(addr_obj, dict) else info["name"]
-                avail = _normalize_iso_date(offers.get("availabilityStarts"))
-                pool.append(_normalize_flat(
-                    flat_id=id_start + idx,
-                    city_id=cid,
-                    provider="Flatio",
-                    title=f"Habitación privada · {title}" if pt == "privateRoom" else title,
-                    url=item_url,
-                    lat=lat,
-                    lng=lng,
-                    district=loc,
-                    address=title,
-                    rooms=rooms,
-                    area_m2=area_m2,
-                    rent_eur=round(rent_eur, 2),
-                    bills_eur=bills_eur,
-                    deposit_eur=deposit_eur if deposit_eur > 0 else round(rent_eur, 2),
-                    cc=info["cc"],
-                    photos=[img],
-                    description=f"{cat or 'Apartment'} en {loc} via Flatio ({'gastos incluidos' if utils_inc else 'gastos aparte'}).",
-                    dishwasher="dishwasher" in amen_txt,
-                    washer="wash" in amen_txt or "laundry" in amen_txt,
-                    furnished=True,
-                    property_type=pt,
-                    available_from=avail,
-                ))
+                    item_url = str(it.get("url") or "").strip()
+                    title = _strip_html(str(it.get("name") or ""))
+                    img = str(it.get("image") or "").strip()
+                    offers = it.get("offers") or {}
+                    if not item_url or item_url in seen_urls or not title or not img or not isinstance(offers, dict):
+                        continue
+                    rent_val = _parse_float_safe(offers.get("price"), 0.0)
+                    if rent_val <= 0:
+                        continue
+                    curr = str(offers.get("priceCurrency") or "EUR").upper()
+                    rent_eur = rent_val * EUR_RATE if curr == "PLN" else (rent_val * CHF_TO_EUR if curr == "CHF" else rent_val)
+                    cat = str(it.get("accommodationCategory") or "")
+                    bedrooms = _parse_int_safe(it.get("numberOfBedrooms"), _parse_int_safe(it.get("numberOfRooms"), 0))
+                    rooms = _parse_int_safe(it.get("numberOfRooms"), bedrooms)
+                    if rooms <= 1:
+                        tm_rm = re.search(r"\b(\d+)[-\s]?(?:bed(?:room)?|room|zimmer|hab(?:itaci[oó]n(?:es)?)?|pi[eè]ces?|locali|pok[oó]j\w*)\b", title, re.I)
+                        tm_cz = re.search(r"\b(\d)\+(?:kk|1)\b", title, re.I)
+                        if tm_rm and 1 <= int(tm_rm.group(1)) <= 8:
+                            rooms = max(rooms, int(tm_rm.group(1)))
+                        elif tm_cz and 1 <= int(tm_cz.group(1)) <= 8:
+                            rooms = max(rooms, int(tm_cz.group(1)))
+                    rooms = max(1, min(10, rooms))
+                    pt = _classify_property_type(title, "", category=cat, bedrooms=bedrooms if bedrooms > 0 else None, rooms=rooms)
+                    fs = it.get("floorSize") or {}
+                    area_m2 = _parse_int_safe(fs.get("value") if isinstance(fs, dict) else fs, 40)
+                    props_list = offers.get("additionalProperty") or []
+                    utils_inc = True
+                    deposit_eur = 0.0
+                    for pv in props_list if isinstance(props_list, list) else []:
+                        if not isinstance(pv, dict):
+                            continue
+                        pid = pv.get("propertyID")
+                        if pid == "utilitiesIncluded":
+                            utils_inc = bool(pv.get("value", True))
+                        elif pid == "securityDeposit":
+                            deposit_eur = _parse_float_safe(pv.get("value"), 0.0)
+                    bills_eur = 0.0 if utils_inc else round(min(200.0, max(60.0, rent_eur * 0.12)), 2)
+                    amen_txt = json.dumps(it.get("amenityFeature") or [], ensure_ascii=False).lower()
+                    geo = it.get("geo") or {}
+                    if isinstance(geo, dict) and geo.get("latitude") and geo.get("longitude"):
+                        lat, lng = _parse_float_safe(geo["latitude"], info["lat"]), _parse_float_safe(geo["longitude"], info["lng"])
+                    else:
+                        lat, lng = _jitter_coords(info["lat"], info["lng"], item_url)
+                    addr_obj = it.get("address") or {}
+                    loc = str(addr_obj.get("addressLocality") or info["name"]) if isinstance(addr_obj, dict) else info["name"]
+                    avail = _normalize_iso_date(offers.get("availabilityStarts"))
+                    seen_urls.add(item_url)
+                    pool.append(_normalize_flat(
+                        flat_id=id_start + len(pool),
+                        city_id=cid,
+                        provider="Flatio",
+                        title=f"Habitación privada · {title}" if pt == "privateRoom" else title,
+                        url=item_url,
+                        lat=lat,
+                        lng=lng,
+                        district=loc,
+                        address=title,
+                        rooms=rooms,
+                        area_m2=area_m2,
+                        rent_eur=round(rent_eur, 2),
+                        bills_eur=bills_eur,
+                        deposit_eur=deposit_eur if deposit_eur > 0 else round(rent_eur, 2),
+                        cc=info["cc"],
+                        photos=[img],
+                        description=f"{cat or 'Apartment'} en {loc} via Flatio ({'gastos incluidos' if utils_inc else 'gastos aparte'}).",
+                        dishwasher="dishwasher" in amen_txt,
+                        washer="wash" in amen_txt or "laundry" in amen_txt,
+                        furnished=True,
+                        property_type=pt,
+                        available_from=avail,
+                    ))
+        if pg_idx == 0 and (len(pool) - before) < 12:
+            break
 
     if pool:
         cache_set(pool_key, pool)
@@ -2404,7 +2427,7 @@ def fetch_spotahome(
     max_eur: float = 1800.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 15,
+    max_items: int = 25,
     id_start: int = 8700,
     check_in: str = "",
     check_out: str = "",
@@ -2452,7 +2475,7 @@ def fetch_spotahome(
         if lid not in seen_set:
             seen_set.add(lid)
             seen_ids.append(lid)
-        if len(seen_ids) >= 12:
+        if len(seen_ids) >= 18:
             break
 
     if not seen_ids:
@@ -2507,13 +2530,13 @@ def fetch_uniplaces(
     max_eur: float = 1800.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 18,
+    max_items: int = 40,
     id_start: int = 8800,
     check_in: str = "",
     check_out: str = "",
     flex_days: int = 0,
 ) -> List[Dict[str, Any]]:
-    """Fetch public Uniplaces listings from __NEXT_DATA__ (1 polite request)."""
+    """Fetch public Uniplaces listings from __NEXT_DATA__ (pages 1-2)."""
     cid = (city_id or "").lower().strip()
     pt_norm = _normalize_property_type(property_type)
     info = get_city_info(cid)
@@ -2528,7 +2551,7 @@ def fetch_uniplaces(
         if api_rows:
             return _filter_listing_pool(api_rows, max_eur, min_rooms, max_items, id_start, property_type=pt_norm, check_in=ci, flex_days=flex_days)
 
-    pool_key = f"uni:pool:{cid}:{pt_norm}:{ci}:{co}" if (ci or co) else f"uni:pool:{cid}:{pt_norm}"
+    pool_key = f"uni:v10:{cid}:{pt_norm}:{ci}:{co}" if (ci or co) else f"uni:v10:{cid}:{pt_norm}"
     cached_pool = cache_get(pool_key)
     if isinstance(cached_pool, list) and cached_pool:
         return _filter_listing_pool(cached_pool, max_eur, min_rooms, max_items, id_start, property_type=pt_norm, check_in=ci, flex_days=flex_days)
@@ -2536,89 +2559,108 @@ def fetch_uniplaces(
     if is_circuit_open("https://www.uniplaces.com/"):
         return []
 
-    uni_pt = {"entire": "entire-property", "privateRoom": "bedroom", "studio": "studio"}.get(pt_norm, "entire-property")
+    uni_pt = {"entire": "entire-property", "privateRoom": "bedroom", "studio": "studio", "residence": "residence"}.get(pt_norm, "entire-property")
     slug = info["uniplaces"]
-    url = f"https://www.uniplaces.com/accommodation/{slug}?property-types={uni_pt}"
+    base_url = f"https://www.uniplaces.com/accommodation/{slug}?property-types={uni_pt}"
     if ci:
-        url += f"&move-in={ci}"
+        base_url += f"&move-in={ci}"
     if co:
-        url += f"&move-out={co}"
-    status, _, html_txt = polite_fetch_text(url, timeout=10)
-    if status != 200 or not html_txt:
-        return []
-
-    nd = re.search(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', html_txt, re.S)
-    if not nd:
-        return []
-    try:
-        data = json.loads(nd.group(1))
-        offers = (((data.get("props") or {}).get("pageProps") or {}).get("offers") or {}).get("data") or []
-    except Exception:
-        return []
+        base_url += f"&move-out={co}"
 
     pool: List[Dict[str, Any]] = []
-    for idx, o in enumerate(offers):
-        if not isinstance(o, dict):
-            continue
-        oid = str(o.get("id") or "")
-        attrs = o.get("attributes") or {}
-        ao = attrs.get("accommodation_offer") or {}
-        prop = attrs.get("property") or {}
-        price_obj = ao.get("price") or {}
-        raw_cents = _parse_float_safe(price_obj.get("amount"), 0.0)
-        if raw_cents <= 0:
-            continue
-        curr = str(price_obj.get("currency_code") or "EUR").upper()
-        val = raw_cents / 100.0
-        rent_eur = val * EUR_RATE if curr == "PLN" else (val * CHF_TO_EUR if curr == "CHF" else val)
-        title = _strip_html(str(ao.get("title") or f"Piso en {info['name']}"))
-        desc = _strip_html(str(ao.get("description") or ""))
-        rent_by = str(prop.get("rent_by") or "")
-        prop_type_raw = str(prop.get("type") or "")
-        rooms = max(1, _parse_int_safe(prop.get("number_of_rooms"), 1))
-        pt = _classify_property_type(title, desc, category=prop_type_raw, rent_by=rent_by, rooms=rooms)
-        coords = prop.get("coordinates") or []
-        if isinstance(coords, list) and len(coords) >= 2:
-            lat, lng = _parse_float_safe(coords[0], info["lat"]), _parse_float_safe(coords[1], info["lng"])
-        else:
-            lat, lng = _jitter_coords(info["lat"], info["lng"], oid or title)
-        photos_raw = attrs.get("photos") or []
-        photos = [
-            f"https://cdn-static-new.uniplaces.com/property-photos/{ph['hash']}/large.jpg"
-            for ph in photos_raw if isinstance(ph, dict) and ph.get("hash") and not ph.get("placeholder")
-        ][:10]
-        if not photos:
-            continue
-        neigh_obj = prop.get("neighbourhood") or {}
-        neigh = str(neigh_obj.get("name") or info["name"]) if isinstance(neigh_obj, dict) else info["name"]
-        bills_inc = bool(ao.get("all_bills_included", False))
-        bills_eur = 0.0 if bills_inc else round(min(200.0, max(50.0, rent_eur * 0.12)), 2)
-        offer_url = f"https://www.uniplaces.com/accommodation/{slug}/{oid}" if oid else url
-        avail = _normalize_iso_date(ao.get("available_from"))
-        pool.append(_normalize_flat(
-            flat_id=id_start + idx,
-            city_id=cid,
-            provider="Uniplaces",
-            title=f"Habitación privada · {neigh}" if pt == "privateRoom" and "bedroom" not in title.lower() else title,
-            url=offer_url,
-            lat=lat,
-            lng=lng,
-            district=neigh,
-            address=f"{neigh}, {info['name']}",
-            rooms=1 if pt == "privateRoom" else rooms,
-            area_m2=16 if pt == "privateRoom" else max(30, rooms * 22),
-            rent_eur=round(rent_eur, 2),
-            bills_eur=bills_eur,
-            deposit_eur=round(rent_eur, 2),
-            cc=info["cc"],
-            photos=photos,
-            description=desc or f"{title} ({'gastos incluidos' if bills_inc else 'gastos aparte'}).",
-            dishwasher=False,
-            washer=False,
-            furnished=True,
-            property_type=pt,
-            available_from=avail,
-        ))
+    seen_oids = set()
+    for pg in (1, 2):
+        url = base_url if pg == 1 else f"{base_url}&page={pg}"
+        status, _, html_txt = polite_fetch_text(url, timeout=10)
+        if status != 200 or not html_txt:
+            break
+
+        nd = re.search(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', html_txt, re.S)
+        if not nd:
+            break
+        try:
+            data = json.loads(nd.group(1))
+            offers = (((data.get("props") or {}).get("pageProps") or {}).get("offers") or {}).get("data") or []
+        except Exception:
+            break
+
+        for o in offers:
+            if not isinstance(o, dict):
+                continue
+            oid = str(o.get("id") or "")
+            if oid and oid in seen_oids:
+                continue
+            attrs = o.get("attributes") or {}
+            ao = attrs.get("accommodation_offer") or {}
+            prop = attrs.get("property") or {}
+            price_obj = ao.get("price") or {}
+            raw_cents = _parse_float_safe(price_obj.get("amount"), 0.0)
+            if raw_cents <= 0:
+                continue
+            curr = str(price_obj.get("currency_code") or "EUR").upper()
+            val = raw_cents / 100.0
+            rent_eur = val * EUR_RATE if curr == "PLN" else (val * CHF_TO_EUR if curr == "CHF" else val)
+            title = _strip_html(str(ao.get("title") or f"Piso en {info['name']}"))
+            desc = _strip_html(str(ao.get("description") or ""))
+            rent_by = str(prop.get("rent_by") or "")
+            prop_type_raw = str(prop.get("type") or "")
+            raw_rooms = _parse_int_safe(prop.get("number_of_rooms"), 1)
+            # Fix Uniplaces building-level room counts (e.g. rooms=40 on student residences!)
+            is_residence_kw = bool(re.search(r"\b(?:residence|residencia|student\s+housing|dorm|hostel|hall\s+of\s+residence)\b", f"{prop_type_raw} {title} {desc[:200]}", re.I))
+            if raw_rooms > 10:
+                tm_bed = re.search(r"\b(\d+)[-\s]?bed(?:room)?\b", title, re.I)
+                rooms = int(tm_bed.group(1)) if (tm_bed and 1 <= int(tm_bed.group(1)) <= 8) else 1
+                if is_residence_kw or rooms == 1:
+                    prop_type_raw = "residence"
+            else:
+                rooms = max(1, raw_rooms)
+            pt = "residence" if (is_residence_kw and raw_rooms > 10) else _classify_property_type(title, desc, category=prop_type_raw, rent_by=rent_by, rooms=rooms)
+            coords = prop.get("coordinates") or []
+            if isinstance(coords, list) and len(coords) >= 2:
+                lat, lng = _parse_float_safe(coords[0], info["lat"]), _parse_float_safe(coords[1], info["lng"])
+            else:
+                lat, lng = _jitter_coords(info["lat"], info["lng"], oid or title)
+            photos_raw = attrs.get("photos") or []
+            photos = [
+                f"https://cdn-static-new.uniplaces.com/property-photos/{ph['hash']}/large.jpg"
+                for ph in photos_raw if isinstance(ph, dict) and ph.get("hash") and not ph.get("placeholder")
+            ][:10]
+            if not photos:
+                continue
+            neigh_obj = prop.get("neighbourhood") or {}
+            neigh = str(neigh_obj.get("name") or info["name"]) if isinstance(neigh_obj, dict) else info["name"]
+            bills_inc = bool(ao.get("all_bills_included", False))
+            bills_eur = 0.0 if bills_inc else round(min(200.0, max(50.0, rent_eur * 0.12)), 2)
+            offer_url = f"https://www.uniplaces.com/accommodation/{slug}/{oid}" if oid else url
+            avail = _normalize_iso_date(ao.get("available_from"))
+            if oid:
+                seen_oids.add(oid)
+            pool.append(_normalize_flat(
+                flat_id=id_start + len(pool),
+                city_id=cid,
+                provider="Uniplaces",
+                title=f"Habitación privada · {neigh}" if pt == "privateRoom" and "bedroom" not in title.lower() else title,
+                url=offer_url,
+                lat=lat,
+                lng=lng,
+                district=neigh,
+                address=f"{neigh}, {info['name']}",
+                rooms=1 if pt in ("privateRoom", "residence") else rooms,
+                area_m2=16 if pt in ("privateRoom", "residence") else max(30, rooms * 22),
+                rent_eur=round(rent_eur, 2),
+                bills_eur=bills_eur,
+                deposit_eur=round(rent_eur, 2),
+                cc=info["cc"],
+                photos=photos,
+                description=desc or f"{title} ({'gastos incluidos' if bills_inc else 'gastos aparte'}).",
+                dishwasher=False,
+                washer=False,
+                furnished=True,
+                property_type=pt,
+                available_from=avail,
+            ))
+        if pg == 1 and len(offers) < 15:
+            break
 
     if pool:
         cache_set(pool_key, pool)
@@ -2631,7 +2673,7 @@ def fetch_pisos_es(
     max_eur: float = 1800.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 45,
+    max_items: int = 80,
     id_start: int = 8900,
     check_in: str = "",
     flex_days: int = 0,
@@ -2780,7 +2822,7 @@ def fetch_fotocasa_es(
     max_eur: float = 1800.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 50,
+    max_items: int = 80,
     id_start: int = 9100,
     check_in: str = "",
     flex_days: int = 0,

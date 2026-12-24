@@ -177,6 +177,22 @@ _KLEINANZEIGEN_LOCS: Dict[str, str] = {
     "leipzig": "leipzig/c203l4233",
     "stuttgart": "stuttgart/c203l9280",
     "heidelberg": "heidelberg/c203l9166",
+    "dresden": "dresden/c203l3820",
+    "dusseldorf": "duesseldorf/c203l2068",
+    "nuremberg": "nuernberg/c203l6810",
+    "hannover": "hannover/c203l3155",
+    "bremen": "bremen/c203l1",
+    "bonn": "bonn/c203l1048",
+    "freiburg": "freiburg-im-breisgau/c203l9354",
+    "aachen": "aachen/c203l1921",
+    "munster": "muenster-westfalen/c203l929",
+}
+
+_DAFT_SLUGS: Dict[str, str] = {
+    "dublin": "dublin-city",
+    "cork": "cork-city",
+    "galway": "galway-city",
+    "limerick": "limerick-city",
 }
 
 _HABITACLIA_SLUGS: Dict[str, str] = {
@@ -211,14 +227,169 @@ _WUNDERFLATS_SLUGS: Dict[str, str] = {
     "cologne": "cologne",
     "stuttgart": "stuttgart",
     "leipzig": "leipzig",
+    "dresden": "dresden",
+    "dusseldorf": "dusseldorf",
+    "aachen": "aachen",
+    "bonn": "bonn",
+    "freiburg": "freiburg",
+    "nuremberg": "nuremberg",
+    "hannover": "hannover",
+    "bremen": "bremen",
+    "heidelberg": "heidelberg",
+    "munster": "munster",
+    "karlsruhe": "karlsruhe",
+    "mannheim": "mannheim",
+    "dortmund": "dortmund",
+    "essen": "essen",
+    "potsdam": "potsdam",
     "vienna": "vienna",
     "zurich": "zurich",
+    "geneva": "geneva",
+    "luxembourg": "luxembourg",
+    "lisbon": "lisbon",
     "madrid": "madrid",
     "barcelona": "barcelona",
     "valencia": "valencia",
     "paris": "paris",
     "milan": "milan",
+    "brussels": "brussels",
 }
+
+# Built-in neighborhood centroids for accurate pin placement when portals omit GPS
+_CITY_DISTRICT_COORDS: Dict[str, Dict[str, Tuple[float, float]]] = {
+    "berlin": {
+        "mitte": (52.5200, 13.4050), "kreuzberg": (52.4986, 13.4030), "friedrichshain": (52.5158, 13.4540),
+        "prenzlauer berg": (52.5388, 13.4244), "neukoelln": (52.4812, 13.4353), "charlottenburg": (52.5162, 13.3041),
+        "wilmersdorf": (52.4867, 13.3208), "schoeneberg": (52.4840, 13.3560), "tiergarten": (52.5145, 13.3501),
+        "moabit": (52.5256, 13.3444), "wedding": (52.5484, 13.3596), "gesundbrunnen": (52.5495, 13.3886),
+        "pankow": (52.5693, 13.4024), "weissensee": (52.5535, 13.4567), "lichtenberg": (52.5150, 13.5015),
+        "friedrichsfelde": (52.5020, 13.5165), "karlshorst": (52.4820, 13.5260), "hohenschoenhausen": (52.5640, 13.5030),
+        "marzahn": (52.5430, 13.5530), "hellersdorf": (52.5370, 13.6060), "kaulsdorf": (52.5085, 13.5880),
+        "mahlsdorf": (52.5050, 13.6210), "biesdorf": (52.5090, 13.5560), "koepenick": (52.4450, 13.5750),
+        "treptow": (52.4830, 13.4790), "adlershof": (52.4350, 13.5410), "steglitz": (52.4560, 13.3210),
+        "zehlendorf": (52.4340, 13.2580), "tempelhof": (52.4670, 13.3850), "mariendorf": (52.4390, 13.3890),
+        "spandau": (52.5360, 13.2000), "reinickendorf": (52.5730, 13.3440), "tegel": (52.5870, 13.2830),
+        "lankwitz": (52.4360, 13.3480), "lichterfelde": (52.4350, 13.3100), "friedenau": (52.4730, 13.3280),
+        "schmargendorf": (52.4770, 13.2900), "grunewald": (52.4840, 13.2570), "rummelsburg": (52.5000, 13.4860),
+        "oberschoeneweide": (52.4620, 13.5240), "niederschoeneweide": (52.4540, 13.5160),
+        "alt-treptow": (52.4920, 13.4580), "plaenterwald": (52.4780, 13.4770), "johannisthal": (52.4460, 13.5040),
+        "rudow": (52.4190, 13.4950), "britz": (52.4470, 13.4380), "buckow": (52.4230, 13.4310),
+        "staaken": (52.5410, 13.1360), "falkenhagener feld": (52.5510, 13.1640), "haselhorst": (52.5480, 13.2370),
+        "siemensstadt": (52.5380, 13.2680), "buch": (52.6340, 13.4980), "karow": (52.6120, 13.4770),
+        "franzoesisch buchholz": (52.5960, 13.4360), "niederschoenhausen": (52.5850, 13.4060),
+    },
+    "munich": {
+        "schwabing": (48.1650, 11.5840), "maxvorstadt": (48.1490, 11.5680), "sendling": (48.1170, 11.5390),
+        "haidhausen": (48.1310, 11.6000), "neuhausen": (48.1550, 11.5350), "bogenhausen": (48.1520, 11.6220),
+        "giesing": (48.1110, 11.5820), "pasing": (48.1490, 11.4610), "laim": (48.1380, 11.5000),
+        "trudering": (48.1240, 11.6620), "moosach": (48.1800, 11.5110), "milbertshofen": (48.1880, 11.5650),
+    },
+    "hamburg": {
+        "altona": (53.5530, 9.9350), "eimsbuettel": (53.5750, 9.9560), "barmbek": (53.5880, 10.0450),
+        "wandsbek": (53.5730, 10.0720), "st. pauli": (53.5530, 9.9620), "winterhude": (53.5960, 10.0020),
+        "ottensen": (53.5540, 9.9180), "eppendorf": (53.5930, 9.9850), "harburg": (53.4600, 9.9830),
+    },
+    "frankfurt": {
+        "sachsenhausen": (50.1000, 8.6860), "nordend": (50.1250, 8.6890), "bornheim": (50.1280, 8.7110),
+        "westend": (50.1190, 8.6630), "bockenheim": (50.1260, 8.6360), "ostend": (50.1130, 8.7120),
+        "gallus": (50.1030, 8.6370), "niederrad": (50.0830, 8.6410),
+    },
+    "cologne": {
+        "ehrenfeld": (50.9490, 6.9170), "lindenthal": (50.9270, 6.9150), "suelz": (50.9160, 6.9250),
+        "deutz": (50.9360, 6.9760), "nippes": (50.9640, 6.9530), "muelheim": (50.9640, 7.0070),
+        "kalk": (50.9380, 7.0060), "bayenthal": (50.9090, 6.9680),
+    },
+    "madrid": {
+        "salamanca": (40.4290, -3.6810), "chamberi": (40.4350, -3.7040), "malasana": (40.4260, -3.7050),
+        "chueca": (40.4220, -3.6980), "lavapies": (40.4090, -3.7010), "retiro": (40.4150, -3.6830),
+        "arguelles": (40.4300, -3.7190), "tetuan": (40.4600, -3.6990), "chamartin": (40.4620, -3.6770),
+        "carabanchel": (40.3910, -3.7320), "vallecas": (40.3820, -3.6510), "usera": (40.3840, -3.7060),
+    },
+    "barcelona": {
+        "eixample": (41.3910, 2.1620), "gracia": (41.4030, 2.1560), "sants": (41.3750, 2.1330),
+        "sarria": (41.3990, 2.1210), "poblenou": (41.4010, 2.2030), "ciutat vella": (41.3800, 2.1740),
+        "raval": (41.3800, 2.1680), "les corts": (41.3850, 2.1300), "horta": (41.4300, 2.1600),
+        "sant andreu": (41.4350, 2.1900), "clot": (41.4080, 2.1890), "born": (41.3850, 2.1830),
+    },
+    "paris": {
+        "1er": (48.8606, 2.3376), "2e": (48.8687, 2.3413), "3e": (48.8637, 2.3615), "4e": (48.8543, 2.3574),
+        "5e": (48.8448, 2.3500), "6e": (48.8495, 2.3324), "7e": (48.8566, 2.3150), "8e": (48.8744, 2.3106),
+        "9e": (48.8768, 2.3377), "10e": (48.8761, 2.3607), "11e": (48.8594, 2.3788), "12e": (48.8396, 2.3958),
+        "13e": (48.8295, 2.3620), "14e": (48.8300, 2.3264), "15e": (48.8412, 2.2994), "16e": (48.8637, 2.2769),
+        "17e": (48.8873, 2.3075), "18e": (48.8925, 2.3444), "19e": (48.8869, 2.3845), "20e": (48.8640, 2.3987),
+    },
+    "milan": {
+        "centro": (45.4642, 9.1900), "brera": (45.4720, 9.1880), "navigli": (45.4510, 9.1740),
+        "isola": (45.4870, 9.1890), "porta venezia": (45.4740, 9.2050), "citta studi": (45.4770, 9.2310),
+        "bicocca": (45.5150, 9.2110), "bovisa": (45.5050, 9.1590), "lambrate": (45.4840, 9.2370),
+        "san siro": (45.4780, 9.1240), "porta romana": (45.4510, 9.2030), "corso buenos aires": (45.4780, 9.2100),
+    },
+    "rome": {
+        "trastevere": (41.8890, 12.4690), "prati": (41.9080, 12.4560), "san giovanni": (41.8830, 12.5090),
+        "testaccio": (41.8770, 12.4760), "monti": (41.8950, 12.4910), "eur": (41.8340, 12.4710),
+        "tiburtina": (41.9090, 12.5310), "san lorenzo": (41.8990, 12.5170), "parioli": (41.9250, 12.4840),
+    },
+    "lisbon": {
+        "alfama": (38.7117, -9.1297), "baixa": (38.7110, -9.1370), "chiado": (38.7107, -9.1422),
+        "bairro alto": (38.7139, -9.1456), "arroios": (38.7290, -9.1350), "alvalade": (38.7530, -9.1430),
+        "campo de ourique": (38.7170, -9.1640), "parque das nacoes": (38.7680, -9.0950), "belem": (38.6960, -9.2060),
+    },
+    "amsterdam": {
+        "centrum": (52.3731, 4.8922), "jordaan": (52.3746, 4.8806), "de pijp": (52.3547, 4.8947),
+        "oud-west": (52.3654, 4.8689), "oud-zuid": (52.3507, 4.8669), "oost": (52.3578, 4.9265),
+        "noord": (52.3910, 4.9110), "west": (52.3765, 4.8520), "zuidoost": (52.3130, 4.9610),
+        "ijburg": (52.3550, 4.9960), "amstelveen": (52.3090, 4.8620), "bos en lommer": (52.3790, 4.8470),
+    },
+    "prague": {
+        "vinohrady": (50.0750, 14.4500), "zizkov": (50.0850, 14.4570), "smichov": (50.0710, 14.4030),
+        "karlin": (50.0920, 14.4510), "holesovice": (50.1020, 14.4470), "dejvice": (50.1010, 14.3920),
+        "stodulky": (50.0470, 14.3070), "prosek": (50.1190, 14.4990), "chodov": (50.0310, 14.4910),
+    },
+    "vienna": {
+        "innere stadt": (48.2085, 16.3731), "leopoldstadt": (48.2170, 16.4040), "landstrasse": (48.1980, 16.3970),
+        "wieden": (48.1920, 16.3690), "neubau": (48.2020, 16.3480), "josefstadt": (48.2110, 16.3470),
+        "favoriten": (48.1740, 16.3740), "ottakring": (48.2130, 16.3100), "donaustadt": (48.2340, 16.4630),
+    },
+    "london": {
+        "camden": (51.5390, -0.1426), "shoreditch": (51.5245, -0.0780), "hackney": (51.5450, -0.0553),
+        "islington": (51.5362, -0.1030), "kensington": (51.4991, -0.1938), "hammersmith": (51.4927, -0.2236),
+        "greenwich": (51.4826, 0.0077), "stratford": (51.5416, -0.0033), "canary wharf": (51.5054, -0.0235),
+        "brixton": (51.4613, -0.1156), "clapham": (51.4618, -0.1384), "paddington": (51.5154, -0.1755),
+    },
+}
+
+
+def _norm_geo_token(s: str) -> str:
+    txt = str(s or "").lower()
+    for src, dst in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss"), ("á", "a"), ("à", "a"), ("é", "e"), ("è", "e"), ("í", "i"), ("ó", "o"), ("ú", "u"), ("ñ", "n"), ("ç", "c"), ("ů", "u"), ("ž", "z"), ("š", "s"), ("č", "c"), ("ř", "r")):
+        txt = txt.replace(src, dst)
+    return re.sub(r"\s+", " ", txt).strip()
+
+
+def _resolve_district_coords(
+    city_id: str,
+    district: str,
+    address: str,
+    fallback_lat: float,
+    fallback_lng: float,
+    seed_str: str,
+) -> Tuple[float, float]:
+    """Place pins in their real neighborhood centroid when portals omit exact GPS."""
+    cid = (city_id or "").lower().strip()
+    dmap = _CITY_DISTRICT_COORDS.get(cid)
+    if dmap:
+        hay = f"{_norm_geo_token(district)} {_norm_geo_token(address)}"
+        for key, (dlat, dlng) in dmap.items():
+            if key in hay:
+                return _jitter_coords(dlat, dlng, seed_str)
+    # No district matched: spread across realistic ~0.7–3.5km city radius instead of piling on one pixel
+    import math
+    h = 2166136261
+    for ch in str(seed_str or ""):
+        h = ((h ^ ord(ch)) * 16777619) & 0xFFFFFFFF
+    angle = (h % 360) * 0.017453292519943295
+    dist = 0.006 + ((h >> 8) % 100) * 0.00026
+    return round(float(fallback_lat) + math.sin(angle) * dist, 6), round(float(fallback_lng) + math.cos(angle) * dist * 1.4, 6)
 
 
 # ---------------------------------------------------------------------------
@@ -316,9 +487,11 @@ def _classify_national_pt(
 
 
 def _is_physically_sane(rooms: int, area_m2: int, pt: str) -> bool:
-    """Reject physically impossible layouts like '20 m² · 5 rooms'."""
+    """Reject physically impossible layouts like '20 m² · 5 rooms' or '40 rooms'."""
     if pt == "privateRoom":
         return True
+    if rooms > 12:
+        return False
     if rooms >= 2 and area_m2 > 0 and area_m2 < rooms * 12:
         return False
     return True
@@ -334,17 +507,20 @@ def _filter_national_pool(
     check_in: str = "",
     flex_days: int = 0,
 ) -> List[Dict[str, Any]]:
-    """Strict V9 filter: separates entire vs studio vs privateRoom and checks physical sanity."""
+    """Strict V10 filter: separates entire vs studio vs privateRoom/residence and checks sanity."""
     out: List[Dict[str, Any]] = []
     max_eur_f = float(max_eur) if max_eur and max_eur > 0 else 0.0
     pt_req = _normalize_property_type(property_type)
-    rm_req = max(1, int(min_rooms or 1))
+    rm_req = max(1, int(min_rooms or 1)) if pt_req == "entire" else 1
 
     for f in pool:
         if not isinstance(f, dict):
             continue
         item_pt = _normalize_property_type(str(f.get("property_type") or "entire"))
-        if pt_req != "all" and item_pt != pt_req:
+        if pt_req == "residence":
+            if item_pt not in ("residence", "privateRoom", "studio"):
+                continue
+        elif pt_req != "all" and item_pt != pt_req:
             continue
         rooms = max(1, _parse_int_safe(f.get("rooms"), 1))
         area_m2 = _parse_int_safe(f.get("area_m2"), 0)
@@ -627,12 +803,12 @@ def fetch_bienici_fr(
     max_eur: float = 1800.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 30,
+    max_items: int = 80,
     id_start: int = 11500,
     check_in: str = "",
     flex_days: int = 0,
 ) -> List[Dict[str, Any]]:
-    """Fetch public Bien'ici rental flats via native JSON REST API (FR, 1 request)."""
+    """Fetch public Bien'ici rental flats via native JSON REST API (FR, up to 2 pages)."""
     cid = (city_id or "").lower().strip()
     pt_norm = _normalize_property_type(property_type)
     info = get_city_info(cid)
@@ -641,7 +817,7 @@ def fetch_bienici_fr(
 
     rm_req = max(1, int(min_rooms or 1))
     pb = _price_bucket(max_eur)
-    pool_key = f"bienici:v9:{cid}:{rm_req}:{pb}"
+    pool_key = f"bienici:v10:{cid}:{rm_req}:{pb}"
     cached = cache_get(pool_key)
     if isinstance(cached, list) and cached:
         return _filter_national_pool(
@@ -652,35 +828,40 @@ def fetch_bienici_fr(
     if is_circuit_open("https://www.bienici.com/"):
         return []
 
-    filters: Dict[str, Any] = {
-        "size": max(30, min(40, int(max_items) + 10)),
-        "from": 0,
-        "filterType": "rent",
-        "propertyType": ["flat"],
-        "minRooms": rm_req,
-        "newProperty": False,
-        "page": 1,
-        "sortBy": "relevance",
-        "sortOrder": "desc",
-        "onTheMarket": [True],
-    }
-    if max_eur and max_eur > 0:
-        filters["maxPrice"] = int(round(max_eur * 1.15))
-
     zone_id = _resolve_bienici_zone_id(cid, info["name"])
-    if zone_id:
-        filters["zoneIdsByTypes"] = {"zoneIds": [zone_id]}
-    else:
-        filters["northEast"] = {"lat": info["lat"] + 0.08, "lng": info["lng"] + 0.12}
-        filters["southWest"] = {"lat": info["lat"] - 0.08, "lng": info["lng"] - 0.12}
+    ads: List[Dict[str, Any]] = []
+    for pg in (1, 2):
+        filters: Dict[str, Any] = {
+            "size": 60,
+            "from": (pg - 1) * 60,
+            "filterType": "rent",
+            "propertyType": ["flat"],
+            "minRooms": rm_req,
+            "newProperty": False,
+            "page": pg,
+            "sortBy": "relevance",
+            "sortOrder": "desc",
+            "onTheMarket": [True],
+        }
+        if max_eur and max_eur > 0:
+            filters["maxPrice"] = int(round(max_eur * 1.15))
+        if zone_id:
+            filters["zoneIdsByTypes"] = {"zoneIds": [zone_id]}
+        else:
+            filters["northEast"] = {"lat": info["lat"] + 0.08, "lng": info["lng"] + 0.12}
+            filters["southWest"] = {"lat": info["lat"] - 0.08, "lng": info["lng"] - 0.12}
 
-    url = "https://www.bienici.com/realEstateAds.json?filters=" + urllib.parse.quote(json.dumps(filters, separators=(",", ":")))
-    data = polite_fetch_json(url, timeout=12, headers={"Accept-Language": "fr-FR,fr;q=0.9"})
-    if not isinstance(data, dict):
-        return []
-
-    ads = data.get("realEstateAds") or []
-    if not isinstance(ads, list):
+        url = "https://www.bienici.com/realEstateAds.json?filters=" + urllib.parse.quote(json.dumps(filters, separators=(",", ":")))
+        data = polite_fetch_json(url, timeout=12, headers={"Accept-Language": "fr-FR,fr;q=0.9"})
+        if not isinstance(data, dict):
+            break
+        batch = data.get("realEstateAds") or []
+        if not isinstance(batch, list) or not batch:
+            break
+        ads.extend(batch)
+        if len(batch) < 45:
+            break
+    if not ads:
         return []
 
     pool: List[Dict[str, Any]] = []
@@ -798,12 +979,12 @@ def fetch_imovirtual_pt(
     max_eur: float = 1800.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 35,
+    max_items: int = 60,
     id_start: int = 12000,
     check_in: str = "",
     flex_days: int = 0,
 ) -> List[Dict[str, Any]]:
-    """Fetch public Imovirtual rental apartments via __NEXT_DATA__ (PT, 1 request)."""
+    """Fetch public Imovirtual rental apartments via __NEXT_DATA__ (PT, pages 1-2)."""
     cid = (city_id or "").lower().strip()
     pt_norm = _normalize_property_type(property_type)
     info = get_city_info(cid)
@@ -812,7 +993,7 @@ def fetch_imovirtual_pt(
 
     rm_req = max(1, int(min_rooms or 1))
     pb = _price_bucket(max_eur)
-    pool_key = f"imovirtual:v9:{cid}:{rm_req}:{pb}"
+    pool_key = f"imovirtual:v10:{cid}:{rm_req}:{pb}"
     cached = cache_get(pool_key)
     if isinstance(cached, list) and cached:
         return _filter_national_pool(
@@ -828,29 +1009,37 @@ def fetch_imovirtual_pt(
         s = re.sub(r"[^a-z0-9]+", "-", info["name"].lower()).strip("-")
         loc_slug = f"{s}/{s}"
 
-    params: Dict[str, Any] = {}
-    if max_eur and max_eur > 0:
-        params["priceMax"] = int(round(max_eur * 1.15))
-    rn = _imovirtual_rooms_param(rm_req)
-    if rn:
-        params["roomsNumber"] = rn
-    qs = f"?{urllib.parse.urlencode(params)}" if params else ""
-    url = f"https://www.imovirtual.com/pt/resultados/arrendar/apartamento/{loc_slug}{qs}"
+    items: List[Dict[str, Any]] = []
+    for pg in (1, 2):
+        params: Dict[str, Any] = {}
+        if max_eur and max_eur > 0:
+            params["priceMax"] = int(round(max_eur * 1.15))
+        rn = _imovirtual_rooms_param(rm_req)
+        if rn:
+            params["roomsNumber"] = rn
+        if pg > 1:
+            params["page"] = pg
+        qs = f"?{urllib.parse.urlencode(params)}" if params else ""
+        url = f"https://www.imovirtual.com/pt/resultados/arrendar/apartamento/{loc_slug}{qs}"
 
-    status, _, html_txt = polite_fetch_text(
-        url, timeout=12, headers={"Accept-Language": "pt-PT,pt;q=0.9"}
-    )
-    if status != 200 or not html_txt:
-        return []
-
-    nd = _extract_next_data(html_txt)
-    items = (
-        (((nd or {}).get("props") or {}).get("pageProps") or {})
-        .get("data", {})
-        .get("searchAds", {})
-        .get("items")
-    )
-    if not isinstance(items, list):
+        status, _, html_txt = polite_fetch_text(
+            url, timeout=12, headers={"Accept-Language": "pt-PT,pt;q=0.9"}
+        )
+        if status != 200 or not html_txt:
+            break
+        nd = _extract_next_data(html_txt)
+        batch = (
+            (((nd or {}).get("props") or {}).get("pageProps") or {})
+            .get("data", {})
+            .get("searchAds", {})
+            .get("items")
+        )
+        if not isinstance(batch, list) or not batch:
+            break
+        items.extend(batch)
+        if len(batch) < 20:
+            break
+    if not items:
         return []
 
     pool: List[Dict[str, Any]] = []
@@ -896,9 +1085,9 @@ def fetch_imovirtual_pt(
         street = str(street_obj.get("name") or "").strip() if isinstance(street_obj, dict) else ""
         address = ", ".join(x for x in (street, district, info["name"]) if x)
 
-        lat, lng = _jitter_coords(info["lat"], info["lng"], ad_id or title)
+        lat, lng = _resolve_district_coords(cid, district, address, info["lat"], info["lng"], ad_id or title)
         slug = str(it.get("slug") or "").strip()
-        full_url = f"https://www.imovirtual.com/pt/anuncio/{slug}" if slug else url
+        full_url = f"https://www.imovirtual.com/pt/anuncio/{slug}" if slug else f"https://www.imovirtual.com/pt/anuncio/{ad_id}"
 
         pt = _classify_national_pt(title, desc, rooms=rooms, area_m2=area_m2)
 
@@ -951,7 +1140,7 @@ def fetch_willhaben_at(
     max_eur: float = 1800.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 30,
+    max_items: int = 60,
     id_start: int = 12500,
     check_in: str = "",
     flex_days: int = 0,
@@ -976,7 +1165,7 @@ def fetch_willhaben_at(
     if is_circuit_open("https://www.willhaben.at/"):
         return []
 
-    q_pairs: List[Tuple[str, str]] = [("rows", str(max(30, min(50, int(max_items)))))]
+    q_pairs: List[Tuple[str, str]] = [("rows", str(max(60, min(80, int(max_items)))))]
     if max_eur and max_eur > 0:
         q_pairs.append(("PRICE_TO", str(int(round(max_eur * 1.15)))))
     for b in _willhaben_rooms_buckets(rm_req):
@@ -1107,12 +1296,12 @@ def fetch_rightmove_uk(
     max_eur: float = 2200.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 25,
+    max_items: int = 50,
     id_start: int = 13000,
     check_in: str = "",
     flex_days: int = 0,
 ) -> List[Dict[str, Any]]:
-    """Fetch public Rightmove rental listings via __NEXT_DATA__ (GB, GBP -> EUR, 1 request)."""
+    """Fetch public Rightmove rental listings via __NEXT_DATA__ (GB, GBP -> EUR, pages 1-2)."""
     cid = (city_id or "").lower().strip()
     pt_norm = _normalize_property_type(property_type)
     info = get_city_info(cid)
@@ -1125,7 +1314,7 @@ def fetch_rightmove_uk(
 
     rm_req = max(1, int(min_rooms or 1))
     pb = _price_bucket(max_eur)
-    pool_key = f"rightmove:v9:{cid}:{rm_req}:{pb}"
+    pool_key = f"rightmove:v10:{cid}:{rm_req}:{pb}"
     cached = cache_get(pool_key)
     if isinstance(cached, list) and cached:
         return _filter_national_pool(
@@ -1136,29 +1325,37 @@ def fetch_rightmove_uk(
     if is_circuit_open("https://www.rightmove.co.uk/"):
         return []
 
-    params: Dict[str, Any] = {
-        "locationIdentifier": region_id,
-        "minBedrooms": rm_req if pt_norm != "studio" else 0,
-        "propertyTypes": "flat",
-        "includeLetAgreed": "false",
-    }
-    if max_eur and max_eur > 0:
-        params["maxPrice"] = int(round((max_eur * 1.15) / GBP_TO_EUR))
+    props: List[Dict[str, Any]] = []
+    for idx_off in (0, 24):
+        params: Dict[str, Any] = {
+            "locationIdentifier": region_id,
+            "minBedrooms": rm_req if pt_norm != "studio" else 0,
+            "propertyTypes": "flat",
+            "includeLetAgreed": "false",
+        }
+        if max_eur and max_eur > 0:
+            params["maxPrice"] = int(round((max_eur * 1.15) / GBP_TO_EUR))
+        if idx_off > 0:
+            params["index"] = idx_off
 
-    url = f"https://www.rightmove.co.uk/property-to-rent/find.html?{urllib.parse.urlencode(params)}"
-    status, _, html_txt = polite_fetch_text(
-        url, timeout=12, headers={"Accept-Language": "en-GB,en;q=0.9"}
-    )
-    if status != 200 or not html_txt:
-        return []
-
-    nd = _extract_next_data(html_txt)
-    props = (
-        (((nd or {}).get("props") or {}).get("pageProps") or {})
-        .get("searchResults", {})
-        .get("properties")
-    )
-    if not isinstance(props, list):
+        url = f"https://www.rightmove.co.uk/property-to-rent/find.html?{urllib.parse.urlencode(params)}"
+        status, _, html_txt = polite_fetch_text(
+            url, timeout=12, headers={"Accept-Language": "en-GB,en;q=0.9"}
+        )
+        if status != 200 or not html_txt:
+            break
+        nd = _extract_next_data(html_txt)
+        batch = (
+            (((nd or {}).get("props") or {}).get("pageProps") or {})
+            .get("searchResults", {})
+            .get("properties")
+        )
+        if not isinstance(batch, list) or not batch:
+            break
+        props.extend(batch)
+        if len(batch) < 20:
+            break
+    if not props:
         return []
 
     pool: List[Dict[str, Any]] = []
@@ -1267,12 +1464,12 @@ def fetch_immoweb_be(
     max_eur: float = 1800.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 30,
+    max_items: int = 60,
     id_start: int = 13500,
     check_in: str = "",
     flex_days: int = 0,
 ) -> List[Dict[str, Any]]:
-    """Fetch public Immoweb rental apartments via embedded :results JSON (BE, 1 request)."""
+    """Fetch public Immoweb rental apartments via embedded :results JSON (BE, pages 1-2)."""
     cid = (city_id or "").lower().strip()
     pt_norm = _normalize_property_type(property_type)
     info = get_city_info(cid)
@@ -1281,7 +1478,7 @@ def fetch_immoweb_be(
 
     rm_req = max(1, int(min_rooms or 1))
     pb = _price_bucket(max_eur)
-    pool_key = f"immoweb:v9:{cid}:{rm_req}:{pb}"
+    pool_key = f"immoweb:v10:{cid}:{rm_req}:{pb}"
     cached = cache_get(pool_key)
     if isinstance(cached, list) and cached:
         return _filter_national_pool(
@@ -1293,25 +1490,33 @@ def fetch_immoweb_be(
         return []
 
     slug = _IMMOWEB_SLUGS.get(cid) or f"{re.sub(r'[^a-z0-9]+', '-', info['name'].lower()).strip('-')}/district"
-    params: Dict[str, Any] = {"minBedroomCount": rm_req if pt_norm != "studio" else 0}
-    if max_eur and max_eur > 0:
-        params["maxPrice"] = int(round(max_eur * 1.15))
+    items: List[Dict[str, Any]] = []
+    for pg in (1, 2):
+        params: Dict[str, Any] = {"minBedroomCount": rm_req if pt_norm != "studio" else 0}
+        if max_eur and max_eur > 0:
+            params["maxPrice"] = int(round(max_eur * 1.15))
+        if pg > 1:
+            params["page"] = pg
 
-    url = f"https://www.immoweb.be/en/search/apartment/for-rent/{slug}?{urllib.parse.urlencode(params)}"
-    status, _, html_txt = polite_fetch_text(
-        url, timeout=12, headers={"Accept-Language": "en-US,en;q=0.9"}
-    )
-    if status != 200 or not html_txt:
-        return []
-
-    m = re.search(r":results='(\[.*?\])'", html_txt, re.S) or re.search(r':results="(\[.*?\])"', html_txt, re.S)
-    if not m:
-        return []
-    try:
-        items = json.loads(html_lib.unescape(m.group(1)))
-    except Exception:
-        return []
-    if not isinstance(items, list):
+        url = f"https://www.immoweb.be/en/search/apartment/for-rent/{slug}?{urllib.parse.urlencode(params)}"
+        status, _, html_txt = polite_fetch_text(
+            url, timeout=12, headers={"Accept-Language": "en-US,en;q=0.9"}
+        )
+        if status != 200 or not html_txt:
+            break
+        m = re.search(r":results='(\[.*?\])'", html_txt, re.S) or re.search(r':results="(\[.*?\])"', html_txt, re.S)
+        if not m:
+            break
+        try:
+            batch = json.loads(html_lib.unescape(m.group(1)))
+        except Exception:
+            break
+        if not isinstance(batch, list) or not batch:
+            break
+        items.extend(batch)
+        if len(batch) < 20:
+            break
+    if not items:
         return []
 
     pool: List[Dict[str, Any]] = []
@@ -1405,12 +1610,12 @@ def fetch_bezrealitky_cz(
     max_eur: float = 1600.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 25,
+    max_items: int = 55,
     id_start: int = 14000,
     check_in: str = "",
     flex_days: int = 0,
 ) -> List[Dict[str, Any]]:
-    """Fetch direct-owner Bezrealitky rentals via __NEXT_DATA__ apolloCache (CZ, CZK -> EUR, 0% fee)."""
+    """Fetch direct-owner Bezrealitky rentals via __NEXT_DATA__ apolloCache (CZ, CZK -> EUR, pages 1-2)."""
     cid = (city_id or "").lower().strip()
     pt_norm = _normalize_property_type(property_type)
     info = get_city_info(cid)
@@ -1419,7 +1624,7 @@ def fetch_bezrealitky_cz(
 
     rm_req = max(1, int(min_rooms or 1))
     pb = _price_bucket(max_eur)
-    pool_key = f"bezrealitky:v9:{cid}:{rm_req}:{pb}"
+    pool_key = f"bezrealitky:v10:{cid}:{rm_req}:{pb}"
     cached = cache_get(pool_key)
     if isinstance(cached, list) and cached:
         return _filter_national_pool(
@@ -1431,26 +1636,34 @@ def fetch_bezrealitky_cz(
         return []
 
     slug = _BEZREALITKY_SLUGS.get(cid) or re.sub(r"[^a-z0-9]+", "-", info["name"].lower()).strip("-")
-    q_pairs: List[Tuple[str, str]] = []
-    if max_eur and max_eur > 0:
-        q_pairs.append(("priceTo", str(int(round((max_eur * 1.15) / CZK_TO_EUR)))))
-    if rm_req >= 2:
-        for n in range(rm_req, 6):
-            q_pairs.append(("disposition", f"DISP_{n}_KK"))
-            q_pairs.append(("disposition", f"DISP_{n}_1"))
-
-    qs = f"?{urllib.parse.urlencode(q_pairs)}" if q_pairs else ""
-    url = f"https://www.bezrealitky.cz/vypis/nabidka-pronajem/byt/{slug}{qs}"
-
-    status, _, html_txt = polite_fetch_text(
-        url, timeout=12, headers={"Accept-Language": "cs-CZ,cs;q=0.9"}
-    )
-    if status != 200 or not html_txt:
-        return []
-
-    nd = _extract_next_data(html_txt)
-    cache_obj = (((nd or {}).get("props") or {}).get("pageProps") or {}).get("apolloCache")
-    if not isinstance(cache_obj, dict):
+    cache_obj: Dict[str, Any] = {}
+    url = f"https://www.bezrealitky.cz/vypis/nabidka-pronajem/byt/{slug}"
+    for pg in (1, 2):
+        q_pairs: List[Tuple[str, str]] = []
+        if max_eur and max_eur > 0:
+            q_pairs.append(("priceTo", str(int(round((max_eur * 1.15) / CZK_TO_EUR)))))
+        if rm_req >= 2:
+            for n in range(rm_req, 6):
+                q_pairs.append(("disposition", f"DISP_{n}_KK"))
+                q_pairs.append(("disposition", f"DISP_{n}_1"))
+        if pg > 1:
+            q_pairs.append(("page", str(pg)))
+        qs = f"?{urllib.parse.urlencode(q_pairs)}" if q_pairs else ""
+        pg_url = f"https://www.bezrealitky.cz/vypis/nabidka-pronajem/byt/{slug}{qs}"
+        status, _, html_txt = polite_fetch_text(
+            pg_url, timeout=12, headers={"Accept-Language": "cs-CZ,cs;q=0.9"}
+        )
+        if status != 200 or not html_txt:
+            break
+        nd = _extract_next_data(html_txt)
+        pg_cache = (((nd or {}).get("props") or {}).get("pageProps") or {}).get("apolloCache")
+        if not isinstance(pg_cache, dict) or not pg_cache:
+            break
+        ads_in_pg = sum(1 for k in pg_cache if k.startswith("Advert:"))
+        cache_obj.update(pg_cache)
+        if ads_in_pg < 12:
+            break
+    if not cache_obj:
         return []
 
     def _resolve_img_url(ref_obj: Any) -> str:
@@ -1561,19 +1774,19 @@ def fetch_bezrealitky_cz(
 
 
 # ---------------------------------------------------------------------------
-# 8. Immowelt (Germany - DE) — SSR classified-serp cards
+# 8. Immowelt (Germany - DE) — SSR classified-serp cards (pages 1-3)
 # ---------------------------------------------------------------------------
 def fetch_immowelt_de(
     city_id: str,
     max_eur: float = 1800.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 25,
+    max_items: int = 75,
     id_start: int = 14500,
     check_in: str = "",
     flex_days: int = 0,
 ) -> List[Dict[str, Any]]:
-    """Fetch public Immowelt rental apartments via SSR serp cards (DE, 1 request)."""
+    """Fetch public Immowelt rental apartments via SSR serp cards (DE, pages 1-3)."""
     cid = (city_id or "").lower().strip()
     pt_norm = _normalize_property_type(property_type)
     info = get_city_info(cid)
@@ -1582,7 +1795,7 @@ def fetch_immowelt_de(
 
     rm_req = max(1, int(min_rooms or 1))
     pb = _price_bucket(max_eur)
-    pool_key = f"immowelt:v9:{cid}:{rm_req}:{pb}"
+    pool_key = f"immowelt:v10:{cid}:{rm_req}:{pb}"
     cached = cache_get(pool_key)
     if isinstance(cached, list) and cached:
         return _filter_national_pool(
@@ -1593,94 +1806,109 @@ def fetch_immowelt_de(
     if is_circuit_open("https://www.immowelt.de/"):
         return []
 
-    slug = _IMMOWELT_SLUGS.get(cid) or re.sub(r"[^a-z0-9]+", "-", info["name"].lower()).strip("-")
-    params: Dict[str, Any] = {}
-    if max_eur and max_eur > 0:
-        params["priceMax"] = int(round(max_eur * 1.15))
-    if rm_req >= 2:
-        params["roomsMin"] = rm_req
-    qs = f"?{urllib.parse.urlencode(params)}" if params else ""
-    url = f"https://www.immowelt.de/liste/{slug}/wohnungen/mieten{qs}"
+    slug = _IMMOWELT_SLUGS.get(cid) or re.sub(
+        r"[^a-z0-9]+", "-",
+        _norm_geo_token(info["name"]),
+    ).strip("-")
 
-    status, _, html_txt = polite_fetch_text(
-        url, timeout=12, headers={"Accept-Language": "de-DE,de;q=0.9"}
-    )
-    if status != 200 or not html_txt:
-        return []
-
-    cards = html_txt.split('data-testid="serp-core-classified-card-testid"')[1:]
     pool: List[Dict[str, Any]] = []
     seen_urls = set()
+    for pg in (1, 2, 3):
+        params: Dict[str, Any] = {}
+        if max_eur and max_eur > 0:
+            params["priceMax"] = int(round(max_eur * 1.15))
+        if rm_req >= 2:
+            params["roomsMin"] = rm_req
+        if pg > 1:
+            params["page"] = pg
+        qs = f"?{urllib.parse.urlencode(params)}" if params else ""
+        url = f"https://www.immowelt.de/liste/{slug}/wohnungen/mieten{qs}"
 
-    for c in cards:
-        href_m = re.search(r'href="(https://www\.immowelt\.de/expose/[^"]+)"', c)
-        if not href_m:
-            continue
-        full_url = html_lib.unescape(href_m.group(1)).split("?")[0]
-        if full_url in seen_urls:
-            continue
-
-        price_m = re.search(r'data-testid="cardmfe-price-testid"[^>]*>(.*?)</', c, re.S)
-        rent_eur = _parse_eu_price(_strip_html(price_m.group(1))) if price_m else 0.0
-        if rent_eur < 200:
-            continue
-
-        photos: List[str] = []
-        for u in re.findall(r'https://mms\.immowelt\.de/[^\s"\'<>?]+\.(?:jpg|jpeg|webp)(?:\?[^\s"\'<>]*)?', c, re.I):
-            uc = html_lib.unescape(u)
-            if "h=50" in uc or "w=50" in uc:
-                continue
-            if uc not in photos:
-                photos.append(uc)
-        if not photos:
-            continue
-
-        title_m = re.search(r'title="([^"]+)"', c)
-        raw_title = _strip_html(title_m.group(1)) if title_m else ""
-        addr_m = re.search(r'data-testid="cardmfe-description-box-address"[^>]*>(.*?)</', c, re.S)
-        address = _strip_html(addr_m.group(1)) if addr_m else info["name"]
-        district = address.split(",")[1].strip() if "," in address else (address.split(",")[0].strip() or info["name"])
-
-        km_m = re.search(r'data-testid="cardmfe-description-box-text-test-id"[^>]*>(.*?)data-testid="cardmfe-description-box-address"', c, re.S)
-        meta_txt = f"{raw_title} {_strip_html(km_m.group(1)) if km_m else ''}"
-        rm_m = re.search(r"(\d+(?:,\d+)?)\s*Zimmer", meta_txt, re.I)
-        ar_m = re.search(r"(\d+(?:,\d+)?)\s*m²", meta_txt, re.I)
-        rooms = max(1, int(round(float(rm_m.group(1).replace(",", "."))))) if rm_m else 1
-        area_m2 = int(round(float(ar_m.group(1).replace(",", ".")))) if ar_m else 0
-
-        avail = _de_date_to_iso(raw_title)
-        title = f"{rooms}-Zimmer-Wohnung · {district}" if not raw_title else raw_title.split(" - ")[0].strip()
-        if title.lower() in ("wohnung zur miete", ""):
-            title = f"{rooms}-Zimmer-Wohnung · {district}"
-
-        lat, lng = _jitter_coords(info["lat"], info["lng"], full_url)
-        pt = _classify_national_pt(raw_title, address, rooms=rooms, area_m2=area_m2)
-
-        flat = _local_flat(
-            flat_id=id_start + len(pool),
-            city_id=cid,
-            provider="Immowelt",
-            title=title,
-            url=full_url,
-            lat=lat,
-            lng=lng,
-            district=district,
-            address=address,
-            rooms=rooms,
-            area_m2=area_m2,
-            rent_eur=rent_eur,
-            cc="DE",
-            photos=photos[:10],
-            description=raw_title or title,
-            dishwasher="geschirrspüler" in raw_title.lower(),
-            washer="waschmaschine" in raw_title.lower(),
-            furnished=("möbliert" in raw_title.lower() and "unmöbliert" not in raw_title.lower()),
-            property_type=pt,
-            available_from=avail,
+        status, _, html_txt = polite_fetch_text(
+            url, timeout=12, headers={"Accept-Language": "de-DE,de;q=0.9"}
         )
-        if flat:
-            seen_urls.add(full_url)
-            pool.append(flat)
+        if status != 200 or not html_txt:
+            break
+
+        cards = html_txt.split('data-testid="serp-core-classified-card-testid"')[1:]
+        if not cards:
+            break
+        added_pg = 0
+
+        for c in cards:
+            href_m = re.search(r'href="(https://www\.immowelt\.de/(?:projekte/)?expose/[^"]+)"', c)
+            if not href_m:
+                continue
+            full_url = html_lib.unescape(href_m.group(1)).split("?")[0]
+            if full_url in seen_urls:
+                continue
+
+            price_m = re.search(r'data-testid="cardmfe-price-testid"[^>]*>(.*?)</', c, re.S)
+            rent_eur = _parse_eu_price(_strip_html(price_m.group(1))) if price_m else 0.0
+            if rent_eur < 200:
+                continue
+
+            photos: List[str] = []
+            for u in re.findall(r'https://mms\.immowelt\.de/[^\s"\'<>?]+\.(?:jpg|jpeg|webp)(?:\?[^\s"\'<>]*)?', c, re.I):
+                uc = html_lib.unescape(u)
+                if "h=50" in uc or "w=50" in uc:
+                    continue
+                if uc not in photos:
+                    photos.append(uc)
+            if not photos:
+                continue
+
+            title_m = re.search(r'title="([^"]+)"', c)
+            raw_title = _strip_html(title_m.group(1)) if title_m else ""
+            addr_m = re.search(r'data-testid="cardmfe-description-box-address"[^>]*>(.*?)</', c, re.S)
+            address = _strip_html(addr_m.group(1)) if addr_m else info["name"]
+            district = address.split(",")[1].strip() if "," in address else (address.split(",")[0].strip() or info["name"])
+
+            km_m = re.search(r'data-testid="cardmfe-description-box-text-test-id"[^>]*>(.*?)data-testid="cardmfe-description-box-address"', c, re.S)
+            meta_txt = f"{raw_title} {_strip_html(km_m.group(1)) if km_m else ''}"
+            rm_m = re.search(r"(\d+(?:,\d+)?)\s*Zimmer", meta_txt, re.I)
+            ar_m = re.search(r"(\d+(?:,\d+)?)\s*m²", meta_txt, re.I)
+            rooms = max(1, int(round(float(rm_m.group(1).replace(",", "."))))) if rm_m else 1
+            if rooms > 12:
+                rooms = 1
+            area_m2 = int(round(float(ar_m.group(1).replace(",", ".")))) if ar_m else 0
+
+            avail = _de_date_to_iso(raw_title)
+            title = f"{rooms}-Zimmer-Wohnung · {district}" if not raw_title else raw_title.split(" - ")[0].strip()
+            if title.lower() in ("wohnung zur miete", ""):
+                title = f"{rooms}-Zimmer-Wohnung · {district}"
+
+            lat, lng = _resolve_district_coords(cid, district, address, info["lat"], info["lng"], full_url)
+            pt = _classify_national_pt(raw_title, address, rooms=rooms, area_m2=area_m2)
+
+            flat = _local_flat(
+                flat_id=id_start + len(pool),
+                city_id=cid,
+                provider="Immowelt",
+                title=title,
+                url=full_url,
+                lat=lat,
+                lng=lng,
+                district=district,
+                address=address,
+                rooms=rooms,
+                area_m2=area_m2,
+                rent_eur=rent_eur,
+                cc="DE",
+                photos=photos[:10],
+                description=raw_title or title,
+                dishwasher="geschirrspüler" in raw_title.lower(),
+                washer="waschmaschine" in raw_title.lower(),
+                furnished=("möbliert" in raw_title.lower() and "unmöbliert" not in raw_title.lower()),
+                property_type=pt,
+                available_from=avail,
+            )
+            if flat:
+                seen_urls.add(full_url)
+                pool.append(flat)
+                added_pg += 1
+        if added_pg == 0 or len(pool) >= max_items:
+            break
 
     if pool:
         cache_set(pool_key, pool)
@@ -1821,12 +2049,12 @@ def fetch_tecnocasa_it(
     max_eur: float = 2000.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 25,
+    max_items: int = 60,
     id_start: int = 15500,
     check_in: str = "",
     flex_days: int = 0,
 ) -> List[Dict[str, Any]]:
-    """Fetch public Tecnocasa rental apartments via embedded :estates JSON (IT, 0% fee)."""
+    """Fetch public Tecnocasa rental apartments via embedded :estates JSON (IT, pages 1-3, 0% fee)."""
     cid = (city_id or "").lower().strip()
     pt_norm = _normalize_property_type(property_type)
     info = get_city_info(cid)
@@ -1839,7 +2067,7 @@ def fetch_tecnocasa_it(
 
     rm_req = max(1, int(min_rooms or 1))
     pb = _price_bucket(max_eur)
-    pool_key = f"tecnocasa:v9:{cid}:{rm_req}:{pb}"
+    pool_key = f"tecnocasa:v10:{cid}:{rm_req}:{pb}"
     cached = cache_get(pool_key)
     if isinstance(cached, list) and cached:
         return _filter_national_pool(
@@ -1850,21 +2078,34 @@ def fetch_tecnocasa_it(
     if is_circuit_open("https://www.tecnocasa.it/"):
         return []
 
-    url = f"https://www.tecnocasa.it/affitto/appartamenti/{path}.html"
-    status, _, html_txt = polite_fetch_text(
-        url, timeout=14, headers={"Accept-Language": "it-IT,it;q=0.9"}
-    )
-    if status != 200 or not html_txt:
-        return []
-
-    m = re.search(r':estates="(\[.*?\])"', html_txt, re.S) or re.search(r":estates='(\[.*?\])'", html_txt, re.S)
-    if not m:
-        return []
-    try:
-        estates = json.loads(html_lib.unescape(m.group(1)))
-    except Exception:
-        return []
-    if not isinstance(estates, list):
+    estates: List[Dict[str, Any]] = []
+    seen_det = set()
+    for pg in (1, 2, 3):
+        url = f"https://www.tecnocasa.it/affitto/appartamenti/{path}.html" + (f"?page={pg}" if pg > 1 else "")
+        status, _, html_txt = polite_fetch_text(
+            url, timeout=14, headers={"Accept-Language": "it-IT,it;q=0.9"}
+        )
+        if status != 200 or not html_txt:
+            break
+        m = re.search(r':estates="(\[.*?\])"', html_txt, re.S) or re.search(r":estates='(\[.*?\])'", html_txt, re.S)
+        if not m:
+            break
+        try:
+            batch = json.loads(html_lib.unescape(m.group(1)))
+        except Exception:
+            break
+        if not isinstance(batch, list) or not batch:
+            break
+        added_pg = 0
+        for e in batch:
+            du = str((e or {}).get("detail_url") or "")
+            if du and du not in seen_det:
+                seen_det.add(du)
+                estates.append(e)
+                added_pg += 1
+        if added_pg == 0 or len(batch) < 10:
+            break
+    if not estates:
         return []
 
     pool: List[Dict[str, Any]] = []
@@ -1901,7 +2142,7 @@ def fetch_tecnocasa_it(
         if e.get("bathrooms"):
             desc += f" · {e['bathrooms']}"
 
-        lat, lng = _jitter_coords(info["lat"], info["lng"], str(e.get("id") or detail_url))
+        lat, lng = _resolve_district_coords(cid, district, subtitle, info["lat"], info["lng"], str(e.get("id") or detail_url))
         pt = _classify_national_pt(title, desc, rooms=rooms, area_m2=area_m2)
 
         flat = _local_flat(
@@ -1936,19 +2177,19 @@ def fetch_tecnocasa_it(
 
 
 # ---------------------------------------------------------------------------
-# 11. Wunderflats (Pan-EU: DE, AT, CH, ES, FR, IT) — JSON-LD / SSR cards
+# 11. Wunderflats (Pan-EU: DE, AT, CH, ES, FR, IT, BE, PT, LU) — data-hydrant JSON
 # ---------------------------------------------------------------------------
 def fetch_wunderflats_eu(
     city_id: str,
     max_eur: float = 2200.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 25,
+    max_items: int = 75,
     id_start: int = 16000,
     check_in: str = "",
     flex_days: int = 0,
 ) -> List[Dict[str, Any]]:
-    """Fetch furnished Wunderflats apartments via JSON-LD / SSR cards (0% tenant fee)."""
+    """Fetch furnished Wunderflats apartments via data-hydrant JSON (pages 1-3, 0% tenant fee)."""
     cid = (city_id or "").lower().strip()
     pt_norm = _normalize_property_type(property_type)
     info = get_city_info(cid)
@@ -1958,7 +2199,7 @@ def fetch_wunderflats_eu(
 
     rm_req = max(1, int(min_rooms or 1))
     pb = _price_bucket(max_eur)
-    pool_key = f"wunderflats:v9:{cid}:{rm_req}:{pb}"
+    pool_key = f"wunderflats:v10:{cid}:{rm_req}:{pb}"
     cached = cache_get(pool_key)
     if isinstance(cached, list) and cached:
         return _filter_national_pool(
@@ -1969,84 +2210,178 @@ def fetch_wunderflats_eu(
     if is_circuit_open("https://wunderflats.com/"):
         return []
 
-    params: Dict[str, Any] = {}
-    if max_eur and max_eur > 0:
-        params["maxPrice"] = int(round(max_eur * 1.15))
-    if rm_req >= 2:
-        params["minRooms"] = rm_req
-    qs = f"?{urllib.parse.urlencode(params)}" if params else ""
-    url = f"https://wunderflats.com/en/furnished-apartments/{slug}{qs}"
-
-    # Short polite timeout so a slow Wunderflats edge never blocks other portals
-    status, _, html_txt = polite_fetch_text(url, timeout=4)
-    if status != 200 or not html_txt:
-        if status is None:
-            trip_circuit("https://wunderflats.com/", None)
-        return []
-
     pool: List[Dict[str, Any]] = []
-    seen_urls = set()
+    seen_ids = set()
 
-    # Try JSON-LD ItemList / Accommodation nodes first
-    for ld_raw in _LD_JSON_RX.findall(html_txt):
-        try:
-            ld = json.loads(ld_raw)
-        except Exception:
-            continue
-        nodes = ld if isinstance(ld, list) else (
-            ld.get("itemListElement") if isinstance(ld, dict) and isinstance(ld.get("itemListElement"), list) else [ld]
-        )
-        for node in nodes:
-            if not isinstance(node, dict):
-                continue
-            item = node.get("item") if isinstance(node.get("item"), dict) else node
-            u = str(item.get("url") or "").strip()
-            if not u or "/furnished-apartment/" not in u or u in seen_urls:
-                continue
-            offers = item.get("offers") if isinstance(item.get("offers"), dict) else {}
-            rent_eur = _parse_float_safe(offers.get("price") or item.get("price"), 0.0)
-            if rent_eur < 300:
-                continue
-            img_raw = item.get("image")
-            photos = [img_raw] if isinstance(img_raw, str) and img_raw.startswith("http") else (
-                [str(x) for x in img_raw if str(x).startswith("http")] if isinstance(img_raw, list) else []
-            )
-            if not photos:
-                continue
-            title = _strip_html(str(item.get("name") or f"Furnished apartment in {info['name']}"))
-            desc = _strip_html(str(item.get("description") or title))
-            rooms = max(1, _parse_int_safe(item.get("numberOfRooms"), 0))
-            fs = item.get("floorSize") if isinstance(item.get("floorSize"), dict) else {}
-            area_m2 = _parse_int_safe(fs.get("value"), 0)
-            geo = item.get("geo") if isinstance(item.get("geo"), dict) else {}
-            lat = _parse_float_safe(geo.get("latitude"), 0.0)
-            lng = _parse_float_safe(geo.get("longitude"), 0.0)
-            if not lat or not lng:
-                lat, lng = _jitter_coords(info["lat"], info["lng"], u)
-            pt = _classify_national_pt(title, desc, rooms=rooms, area_m2=area_m2)
-            flat = _local_flat(
-                flat_id=id_start + len(pool),
-                city_id=cid,
-                provider="Wunderflats",
-                title=title,
-                url=u,
-                lat=lat,
-                lng=lng,
-                district=info["name"],
-                address=title,
-                rooms=rooms,
-                area_m2=area_m2,
-                rent_eur=rent_eur,
-                cc=info["cc"],
-                photos=photos[:10],
-                description=desc[:700],
-                furnished=True,
-                property_type=pt,
-                fee_label="0,00 € (Sin tasa inquilino)",
-            )
-            if flat:
-                seen_urls.add(u)
-                pool.append(flat)
+    for pg in (1, 2, 3):
+        params: Dict[str, Any] = {}
+        if max_eur and max_eur > 0:
+            params["maxPrice"] = int(round(max_eur * 1.15))
+        if rm_req >= 2:
+            params["minRooms"] = rm_req
+        if pg > 1:
+            params["page"] = pg
+        qs = f"?{urllib.parse.urlencode(params)}" if params else ""
+        url = f"https://wunderflats.com/en/furnished-apartments/{slug}{qs}"
+
+        status, _, html_txt = polite_fetch_text(url, timeout=10)
+        if status != 200 or not html_txt:
+            break
+
+        # Map listing _id -> canonical full slug path from page anchors
+        href_map: Dict[str, str] = {}
+        for rel_p, oid_m in re.findall(r'href="(/en/furnished-apartment/[^"?#]+/([0-9a-f]{24}))', html_txt):
+            href_map[oid_m] = f"https://wunderflats.com{rel_p}"
+
+        added_pg = 0
+        m_hyd = re.search(r'<script[^>]*id="data-hydrant"[^>]*>(.*?)</script>', html_txt, re.S)
+        if m_hyd:
+            try:
+                hyd = json.loads(m_hyd.group(1))
+                items = (((hyd.get("pageData") or {}).get("listingResults") or {}).get("items")) or []
+            except Exception:
+                items = []
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                oid = str(it.get("_id") or it.get("id") or "").strip()
+                if not oid or oid in seen_ids:
+                    continue
+                raw_p = _parse_float_safe(it.get("price"), 0.0)
+                if raw_p <= 0:
+                    continue
+                rent_eur = round(raw_p / 100.0 if raw_p >= 15000 else raw_p, 2)
+                if rent_eur < 250 or rent_eur > 15000:
+                    continue
+                photos: List[str] = []
+                for im in (it.get("images") or []):
+                    if isinstance(im, dict):
+                        uo = im.get("urls") or {}
+                        if isinstance(uo, dict):
+                            pu = str(uo.get("original") or uo.get("large") or uo.get("thumbnail") or "").strip()
+                            if pu.startswith("http") and pu not in photos:
+                                photos.append(pu)
+                if not photos:
+                    continue
+                title_raw = it.get("title")
+                if isinstance(title_raw, dict):
+                    title = _strip_html(str(title_raw.get("en") or title_raw.get("de") or next(iter(title_raw.values()), "")))
+                else:
+                    title = _strip_html(str(title_raw or ""))
+                if not title:
+                    title = f"Furnished apartment in {info['name']}"
+                rooms = max(1, int(round(_parse_float_safe(it.get("rooms"), 1.0))))
+                if rooms > 12:
+                    rooms = 1
+                area_m2 = int(round(_parse_float_safe(it.get("area"), 0.0)))
+                addr_obj = it.get("address") or {}
+                street = str(addr_obj.get("street") or "").strip() if isinstance(addr_obj, dict) else ""
+                district = str(addr_obj.get("district") or street or info["name"]).strip() if isinstance(addr_obj, dict) else info["name"]
+                address = ", ".join(x for x in (street, district if district != street else "", info["name"]) if x)
+                coords = ((addr_obj.get("location") or {}).get("coordinates")) if isinstance(addr_obj, dict) else None
+                if isinstance(coords, list) and len(coords) >= 2:
+                    lng, lat = _parse_float_safe(coords[0], 0.0), _parse_float_safe(coords[1], 0.0)
+                else:
+                    lat, lng = 0.0, 0.0
+                if not lat or not lng:
+                    lat, lng = _resolve_district_coords(cid, district, address, info["lat"], info["lng"], oid)
+                avail = _normalize_iso_date(it.get("availableFrom"))
+                amen = it.get("amenities") if isinstance(it.get("amenities"), dict) else {}
+                full_url = href_map.get(oid) or f"https://wunderflats.com/en/furnished-apartment/{oid}"
+                desc = f"{title} · {address}"
+                pt = _classify_national_pt(title, desc, rooms=rooms, area_m2=area_m2)
+                flat = _local_flat(
+                    flat_id=id_start + len(pool),
+                    city_id=cid,
+                    provider="Wunderflats",
+                    title=title,
+                    url=full_url,
+                    lat=lat,
+                    lng=lng,
+                    district=district,
+                    address=address,
+                    rooms=rooms,
+                    area_m2=area_m2,
+                    rent_eur=rent_eur,
+                    cc=info["cc"],
+                    photos=photos[:12],
+                    description=desc[:700],
+                    dishwasher=bool(amen.get("dishwasher")),
+                    washer=bool(amen.get("washingMachine") or amen.get("washer")),
+                    furnished=True,
+                    property_type=pt,
+                    fee_label="0,00 € (Sin tasa inquilino)",
+                    available_from=avail,
+                )
+                if flat:
+                    seen_ids.add(oid)
+                    pool.append(flat)
+                    added_pg += 1
+        else:
+            # Fallback JSON-LD parser
+            for ld_raw in _LD_JSON_RX.findall(html_txt):
+                try:
+                    ld = json.loads(ld_raw)
+                except Exception:
+                    continue
+                nodes = ld if isinstance(ld, list) else (
+                    ld.get("itemListElement") if isinstance(ld, dict) and isinstance(ld.get("itemListElement"), list) else [ld]
+                )
+                for node in nodes:
+                    if not isinstance(node, dict):
+                        continue
+                    item = node.get("item") if isinstance(node.get("item"), dict) else node
+                    u = str(item.get("url") or "").strip()
+                    if not u or "/furnished-apartment/" not in u or u in seen_ids:
+                        continue
+                    offers = item.get("offers") if isinstance(item.get("offers"), dict) else {}
+                    rent_eur = _parse_float_safe(offers.get("price") or item.get("price"), 0.0)
+                    if rent_eur < 300:
+                        continue
+                    img_raw = item.get("image")
+                    photos = [img_raw] if isinstance(img_raw, str) and img_raw.startswith("http") else (
+                        [str(x) for x in img_raw if str(x).startswith("http")] if isinstance(img_raw, list) else []
+                    )
+                    if not photos:
+                        continue
+                    title = _strip_html(str(item.get("name") or f"Furnished apartment in {info['name']}"))
+                    desc = _strip_html(str(item.get("description") or title))
+                    rooms = max(1, _parse_int_safe(item.get("numberOfRooms"), 1))
+                    fs = item.get("floorSize") if isinstance(item.get("floorSize"), dict) else {}
+                    area_m2 = _parse_int_safe(fs.get("value"), 0)
+                    geo = item.get("geo") if isinstance(item.get("geo"), dict) else {}
+                    lat = _parse_float_safe(geo.get("latitude"), 0.0)
+                    lng = _parse_float_safe(geo.get("longitude"), 0.0)
+                    if not lat or not lng:
+                        lat, lng = _resolve_district_coords(cid, info["name"], title, info["lat"], info["lng"], u)
+                    pt = _classify_national_pt(title, desc, rooms=rooms, area_m2=area_m2)
+                    flat = _local_flat(
+                        flat_id=id_start + len(pool),
+                        city_id=cid,
+                        provider="Wunderflats",
+                        title=title,
+                        url=u,
+                        lat=lat,
+                        lng=lng,
+                        district=info["name"],
+                        address=title,
+                        rooms=rooms,
+                        area_m2=area_m2,
+                        rent_eur=rent_eur,
+                        cc=info["cc"],
+                        photos=photos[:10],
+                        description=desc[:700],
+                        furnished=True,
+                        property_type=pt,
+                        fee_label="0,00 € (Sin tasa inquilino)",
+                    )
+                    if flat:
+                        seen_ids.add(u)
+                        pool.append(flat)
+                        added_pg += 1
+
+        if added_pg < 18 or len(pool) >= max_items:
+            break
 
     if pool:
         cache_set(pool_key, pool)
@@ -2058,32 +2393,32 @@ def fetch_wunderflats_eu(
 
 
 # ---------------------------------------------------------------------------
-# 12. Kleinanzeigen (Germany - DE) — SSR data-adid cards + JSON-LD (0% fee)
+# 12. Kleinanzeigen (Germany - DE) — Multi-page, room+price filtered, WG support
 # ---------------------------------------------------------------------------
 def fetch_kleinanzeigen_de(
     city_id: str,
     max_eur: float = 1800.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 25,
+    max_items: int = 75,
     id_start: int = 16500,
     check_in: str = "",
     flex_days: int = 0,
 ) -> List[Dict[str, Any]]:
-    """Fetch public Kleinanzeigen rental apartments via SSR cards + JSON-LD (DE, 0% fee)."""
+    """Fetch public Kleinanzeigen rental apartments & WGs via SSR cards + JSON-LD (DE, 0% fee)."""
     cid = (city_id or "").lower().strip()
     pt_norm = _normalize_property_type(property_type)
     info = get_city_info(cid)
-    if not info or info["cc"] != "DE" or pt_norm == "privateRoom":
+    if not info or info["cc"] != "DE":
         return []
 
     loc_path = _KLEINANZEIGEN_LOCS.get(cid)
-    if not loc_path:
+    if not loc_path or "/" not in loc_path:
         return []
 
     rm_req = max(1, int(min_rooms or 1))
     pb = _price_bucket(max_eur)
-    pool_key = f"kleinanzeigen:v9:{cid}:{rm_req}:{pb}"
+    pool_key = f"kleinanzeigen:v10:{cid}:{pt_norm}:{rm_req}:{pb}"
     cached = cache_get(pool_key)
     if isinstance(cached, list) and cached:
         return _filter_national_pool(
@@ -2094,100 +2429,120 @@ def fetch_kleinanzeigen_de(
     if is_circuit_open("https://www.kleinanzeigen.de/"):
         return []
 
-    url = f"https://www.kleinanzeigen.de/s-wohnung-mieten/{loc_path}"
-    status, _, html_txt = polite_fetch_text(
-        url, timeout=12, headers={"Accept-Language": "de-DE,de;q=0.9"}
-    )
-    if status != 200 or not html_txt:
-        return []
+    city_slug, code = loc_path.split("/", 1)
+    l_code = code[code.index("l"):] if "l" in code else code
+    p_seg = f"preis::{int(round(max_eur * 1.15))}/" if max_eur and max_eur > 0 else ""
 
-    # Build title -> rich description lookup from embedded ImageObject JSON-LD
-    ld_desc_by_img: Dict[str, str] = {}
-    for ld_raw in _LD_JSON_RX.findall(html_txt):
-        try:
-            ld = json.loads(ld_raw)
-        except Exception:
-            continue
-        if isinstance(ld, dict) and ld.get("contentUrl") and ld.get("description"):
-            ld_desc_by_img[str(ld["contentUrl"])] = _strip_html(str(ld["description"]))
+    page_urls: List[str] = []
+    if pt_norm in ("privateRoom", "residence"):
+        page_urls = [
+            f"https://www.kleinanzeigen.de/s-auf-zeit-wg/{city_slug}/c199{l_code}",
+            f"https://www.kleinanzeigen.de/s-auf-zeit-wg/{city_slug}/seite:2/c199{l_code}",
+        ]
+    else:
+        if 2 <= rm_req <= 4 and pt_norm == "entire":
+            page_urls.append(f"https://www.kleinanzeigen.de/s-wohnung-mieten/{city_slug}/{rm_req}-zimmer-wohnung/k0{code}")
+            if rm_req <= 3:
+                page_urls.append(f"https://www.kleinanzeigen.de/s-wohnung-mieten/{city_slug}/{rm_req + 1}-zimmer-wohnung/k0{code}")
+        for pg in (1, 2, 3):
+            pg_seg = "" if pg == 1 else f"seite:{pg}/"
+            page_urls.append(f"https://www.kleinanzeigen.de/s-wohnung-mieten/{city_slug}/{p_seg}{pg_seg}{code}")
+    page_urls = page_urls[:4]
 
-    cards = html_txt.split("data-adid=")[1:]
     pool: List[Dict[str, Any]] = []
     seen_urls = set()
 
-    for c in cards:
-        href_m = re.search(r'data-href="(/s-anzeige/[^"]+)"', c) or re.search(r'href="(/s-anzeige/[^"]+)"', c)
-        if not href_m:
-            continue
-        full_url = f"https://www.kleinanzeigen.de{html_lib.unescape(href_m.group(1)).split('?')[0]}"
-        if full_url in seen_urls:
-            continue
-
-        imgs: List[str] = []
-        for u in re.findall(r'https://img\.kleinanzeigen\.de/[^\s"\'<>]+', c):
-            uc = html_lib.unescape(u)
-            if uc not in imgs:
-                imgs.append(uc)
-        if not imgs:
-            continue
-
-        c_clean = re.sub(r"<(?:script|svg)\b.*?</(?:script|svg)>", " ", c, flags=re.S | re.I)
-        txt = re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " | ", c_clean)))
-        parts = [p.strip() for p in txt.split("|") if p.strip()]
-
-        # Extract price ('1.550 €')
-        price_m = re.search(r"(\d[\d.]*)\s*€", txt)
-        rent_eur = _parse_eu_price(price_m.group(1)) if price_m else 0.0
-        if rent_eur < 250 or rent_eur > 12000:
-            continue
-
-        # Extract area ('54 m²') & rooms ('2 Zi.')
-        ar_m = re.search(r"(\d+(?:,\d+)?)\s*m²", txt)
-        rm_m = re.search(r"(\d+(?:,\d+)?)\s*(?:Zi\.?|Zimmer)", txt, re.I)
-        area_m2 = int(round(float(ar_m.group(1).replace(",", ".")))) if ar_m else 0
-        rooms = max(1, int(round(float(rm_m.group(1).replace(",", "."))))) if rm_m else 1
-
-        # Extract postcode+district ('10557 Mitte') and title
-        loc_m = re.search(r"\b(\d{5})\s+([A-Za-zÄÖÜäöüß\- ]{2,35})", txt)
-        district = loc_m.group(2).strip() if loc_m else info["name"]
-        address = f"{loc_m.group(1)} {district}, {info['name']}" if loc_m else info["name"]
-
-        title = ""
-        for p in parts:
-            if len(p) >= 12 and not p.startswith('"') and "€" not in p and "m²" not in p and not re.match(r"^\d{5}\s", p) and p not in ("TOP",):
-                title = p
-                break
-        if not title:
-            title = f"{rooms}-Zimmer-Wohnung · {district}"
-
-        desc = ld_desc_by_img.get(imgs[0], title)
-        lat, lng = _jitter_coords(info["lat"], info["lng"], full_url)
-        pt = _classify_national_pt(title, desc, rooms=rooms, area_m2=area_m2)
-
-        flat = _local_flat(
-            flat_id=id_start + len(pool),
-            city_id=cid,
-            provider="Kleinanzeigen",
-            title=title,
-            url=full_url,
-            lat=lat,
-            lng=lng,
-            district=district,
-            address=address,
-            rooms=rooms,
-            area_m2=area_m2,
-            rent_eur=rent_eur,
-            cc="DE",
-            photos=imgs[:6],
-            description=desc[:700],
-            dishwasher="geschirrspüler" in desc.lower(),
-            washer="waschmaschine" in desc.lower(),
-            furnished=("möbliert" in desc.lower() and "unmöbliert" not in desc.lower()),
-            property_type=pt,
+    for url in page_urls:
+        status, _, html_txt = polite_fetch_text(
+            url, timeout=12, headers={"Accept-Language": "de-DE,de;q=0.9"}
         )
-        if flat:
-            seen_urls.add(full_url)
-            pool.append(flat)
+        if status != 200 or not html_txt:
+            continue
+
+        ld_desc_by_img: Dict[str, str] = {}
+        for ld_raw in _LD_JSON_RX.findall(html_txt):
+            try:
+                ld = json.loads(ld_raw)
+            except Exception:
+                continue
+            if isinstance(ld, dict) and ld.get("contentUrl") and ld.get("description"):
+                ld_desc_by_img[str(ld["contentUrl"])] = _strip_html(str(ld["description"]))
+
+        cards = html_txt.split("data-adid=")[1:]
+        for c in cards:
+            href_m = re.search(r'data-href="(/s-anzeige/[^"]+)"', c) or re.search(r'href="(/s-anzeige/[^"]+)"', c)
+            if not href_m:
+                continue
+            full_url = f"https://www.kleinanzeigen.de{html_lib.unescape(href_m.group(1)).split('?')[0]}"
+            if full_url in seen_urls:
+                continue
+
+            imgs: List[str] = []
+            for u in re.findall(r'https://img\.kleinanzeigen\.de/[^\s"\'<>]+', c):
+                uc = html_lib.unescape(u)
+                if uc not in imgs:
+                    imgs.append(uc)
+            if not imgs:
+                continue
+
+            c_clean = re.sub(r"<(?:script|svg)\b.*?</(?:script|svg)>", " ", c, flags=re.S | re.I)
+            txt = re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " | ", c_clean)))
+            parts = [p.strip() for p in txt.split("|") if p.strip()]
+
+            price_m = re.search(r"(\d[\d.]*)\s*€", txt)
+            rent_eur = _parse_eu_price(price_m.group(1)) if price_m else 0.0
+            if rent_eur < 200 or rent_eur > 12000:
+                continue
+
+            ar_m = re.search(r"(\d+(?:,\d+)?)\s*m²", txt)
+            rm_m = re.search(r"(\d+(?:,\d+)?)\s*(?:Zi\.?|Zimmer)", txt, re.I)
+            area_m2 = int(round(float(ar_m.group(1).replace(",", ".")))) if ar_m else 0
+            rooms = max(1, int(round(float(rm_m.group(1).replace(",", "."))))) if rm_m else 1
+            if rooms > 12:
+                rooms = 1
+
+            loc_m = re.search(r"\b(\d{5})\s+([A-Za-zÄÖÜäöüß\- ]{2,35})", txt)
+            district = loc_m.group(2).strip() if loc_m else info["name"]
+            address = f"{loc_m.group(1)} {district}, {info['name']}" if loc_m else info["name"]
+
+            title = ""
+            for p in parts:
+                if len(p) >= 12 and not p.startswith('"') and "€" not in p and "m²" not in p and not re.match(r"^\d{5}\s", p) and p not in ("TOP",):
+                    title = p
+                    break
+            if not title:
+                title = f"{rooms}-Zimmer-Wohnung · {district}"
+
+            desc = ld_desc_by_img.get(imgs[0], title)
+            lat, lng = _resolve_district_coords(cid, district, address, info["lat"], info["lng"], full_url)
+            pt = "privateRoom" if pt_norm in ("privateRoom", "residence") else _classify_national_pt(title, desc, rooms=rooms, area_m2=area_m2)
+
+            flat = _local_flat(
+                flat_id=id_start + len(pool),
+                city_id=cid,
+                provider="Kleinanzeigen",
+                title=title,
+                url=full_url,
+                lat=lat,
+                lng=lng,
+                district=district,
+                address=address,
+                rooms=1 if pt == "privateRoom" else rooms,
+                area_m2=area_m2,
+                rent_eur=rent_eur,
+                cc="DE",
+                photos=imgs[:6],
+                description=desc[:700],
+                dishwasher="geschirrspüler" in desc.lower(),
+                washer="waschmaschine" in desc.lower(),
+                furnished=("möbliert" in desc.lower() and "unmöbliert" not in desc.lower()),
+                property_type=pt,
+            )
+            if flat:
+                seen_urls.add(full_url)
+                pool.append(flat)
+        if len(pool) >= max_items:
+            break
 
     if pool:
         cache_set(pool_key, pool)
@@ -2320,7 +2675,7 @@ def fetch_alberlet_hu(
     max_eur: float = 1400.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 25,
+    max_items: int = 50,
     id_start: int = 17500,
     check_in: str = "",
     flex_days: int = 0,
@@ -2345,7 +2700,7 @@ def fetch_alberlet_hu(
     if is_circuit_open("https://en.alberlet.hu/"):
         return []
 
-    url = "https://en.alberlet.hu/kiado-alberlet?ingatlan-tipus=lakas&limit=30"
+    url = "https://en.alberlet.hu/kiado-alberlet?ingatlan-tipus=lakas&limit=60"
     status, _, html_txt = polite_fetch_text(url, timeout=12)
     if status != 200 or not html_txt:
         return []
@@ -2444,12 +2799,12 @@ def fetch_casasapo_pt(
     max_eur: float = 2200.0,
     min_rooms: int = 1,
     property_type: str = "entire",
-    max_items: int = 25,
+    max_items: int = 50,
     id_start: int = 18000,
     check_in: str = "",
     flex_days: int = 0,
 ) -> List[Dict[str, Any]]:
-    """Fetch public Casa Sapo rental apartments via SSR cards (PT, 0% fee)."""
+    """Fetch public Casa Sapo rental apartments via SSR cards (PT, pages 1-2, 0% fee)."""
     cid = (city_id or "").lower().strip()
     pt_norm = _normalize_property_type(property_type)
     info = get_city_info(cid)
@@ -2462,7 +2817,7 @@ def fetch_casasapo_pt(
 
     rm_req = max(1, int(min_rooms or 1))
     pb = _price_bucket(max_eur)
-    pool_key = f"casasapo:v9:{cid}:{rm_req}:{pb}"
+    pool_key = f"casasapo:v10:{cid}:{rm_req}:{pb}"
     cached = cache_get(pool_key)
     if isinstance(cached, list) and cached:
         return _filter_national_pool(
@@ -2473,77 +2828,341 @@ def fetch_casasapo_pt(
     if is_circuit_open("https://casa.sapo.pt/"):
         return []
 
-    url = f"https://casa.sapo.pt/alugar-apartamentos/{slug}/"
-    status, _, html_txt = polite_fetch_text(
-        url, timeout=12, headers={"Accept-Language": "pt-PT,pt;q=0.9"}
-    )
-    if status != 200 or not html_txt:
-        return []
-
-    parts = html_txt.split('class="property-info-content"')
     pool: List[Dict[str, Any]] = []
     seen_urls = set()
-
-    for idx in range(1, len(parts)):
-        prev_block = parts[idx - 1][-1800:]
-        cur_block = parts[idx][:2600]
-
-        link_m = re.search(r"l=(https://casa\.sapo\.pt/[^\"&<>]+)", cur_block)
-        if not link_m:
-            continue
-        full_url = html_lib.unescape(urllib.parse.unquote(link_m.group(1))).split("?")[0]
-        if full_url in seen_urls:
-            continue
-
-        imgs = [
-            html_lib.unescape(u)
-            for u in re.findall(r'https://media\.casasapo\.pt/[^\s"\'<>]+\.(?:jpg|jpeg|webp)', prev_block, re.I)
-        ]
-        if not imgs:
-            continue
-
-        txt = re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " | ", cur_block)))
-        price_m = re.search(r"alugar\s*\|\s*(\d[\d.]*)\s*€", txt, re.I) or re.search(r"(\d[\d.]*)\s*€", txt)
-        rent_eur = _parse_eu_price(price_m.group(1)) if price_m else 0.0
-        if rent_eur < 250 or rent_eur > 15000:
-            continue
-
-        t_m = re.search(r"\bT(\d)\b", txt, re.I)
-        bedrooms = int(t_m.group(1)) if t_m else -1
-        rooms = (bedrooms + 1) if bedrooms >= 0 else 1
-        ar_m = re.search(r"(\d{2,4})\s*m(?:²|2)", txt, re.I)
-        area_m2 = int(ar_m.group(1)) if ar_m else 0
-
-        segs = [s.strip() for s in txt.split("|") if s.strip() and not s.strip().startswith(">")]
-        title = segs[0] if segs else f"Apartamento em {info['name']}"
-        address = segs[1] if len(segs) > 1 and "€" not in segs[1] else info["name"]
-        district = address.split(",")[0].strip() if "," in address else address
-        desc = " · ".join(segs[:4])
-
-        lat, lng = _jitter_coords(info["lat"], info["lng"], full_url)
-        pt = _classify_national_pt(title, desc, bedrooms=bedrooms if bedrooms >= 0 else None, rooms=rooms, area_m2=area_m2)
-
-        flat = _local_flat(
-            flat_id=id_start + len(pool),
-            city_id=cid,
-            provider="Casa Sapo",
-            title=f"{title} · {district}",
-            url=full_url,
-            lat=lat,
-            lng=lng,
-            district=district,
-            address=address,
-            rooms=rooms,
-            area_m2=area_m2,
-            rent_eur=rent_eur,
-            cc="PT",
-            photos=list(dict.fromkeys(imgs))[:6],
-            description=desc,
-            property_type=pt,
+    for pg in (1, 2):
+        url = f"https://casa.sapo.pt/alugar-apartamentos/{slug}/" + (f"?pn={pg}" if pg > 1 else "")
+        status, _, html_txt = polite_fetch_text(
+            url, timeout=12, headers={"Accept-Language": "pt-PT,pt;q=0.9"}
         )
-        if flat:
-            seen_urls.add(full_url)
-            pool.append(flat)
+        if status != 200 or not html_txt:
+            break
+
+        parts = html_txt.split('class="property-info-content"')
+        if len(parts) <= 1:
+            break
+        for idx in range(1, len(parts)):
+            prev_block = parts[idx - 1][-1800:]
+            cur_block = parts[idx][:2600]
+
+            link_m = re.search(r"l=(https://casa\.sapo\.pt/[^\"&<>]+)", cur_block)
+            if not link_m:
+                continue
+            full_url = html_lib.unescape(urllib.parse.unquote(link_m.group(1))).split("?")[0]
+            if full_url in seen_urls:
+                continue
+
+            imgs = [
+                html_lib.unescape(u)
+                for u in re.findall(r'https://media\.casasapo\.pt/[^\s"\'<>]+\.(?:jpg|jpeg|webp)', prev_block, re.I)
+            ]
+            if not imgs:
+                continue
+
+            txt = re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " | ", cur_block)))
+            price_m = re.search(r"alugar\s*\|\s*(\d[\d.]*)\s*€", txt, re.I) or re.search(r"(\d[\d.]*)\s*€", txt)
+            rent_eur = _parse_eu_price(price_m.group(1)) if price_m else 0.0
+            if rent_eur < 250 or rent_eur > 15000:
+                continue
+
+            t_m = re.search(r"\bT(\d)\b", txt, re.I)
+            bedrooms = int(t_m.group(1)) if t_m else -1
+            rooms = (bedrooms + 1) if bedrooms >= 0 else 1
+            ar_m = re.search(r"(\d{2,4})\s*m(?:²|2)", txt, re.I)
+            area_m2 = int(ar_m.group(1)) if ar_m else 0
+
+            segs = [s.strip() for s in txt.split("|") if s.strip() and not s.strip().startswith(">")]
+            title = segs[0] if segs else f"Apartamento em {info['name']}"
+            address = segs[1] if len(segs) > 1 and "€" not in segs[1] else info["name"]
+            district = address.split(",")[0].strip() if "," in address else address
+            desc = " · ".join(segs[:4])
+
+            lat, lng = _resolve_district_coords(cid, district, address, info["lat"], info["lng"], full_url)
+            pt = _classify_national_pt(title, desc, bedrooms=bedrooms if bedrooms >= 0 else None, rooms=rooms, area_m2=area_m2)
+
+            flat = _local_flat(
+                flat_id=id_start + len(pool),
+                city_id=cid,
+                provider="Casa Sapo",
+                title=f"{title} · {district}",
+                url=full_url,
+                lat=lat,
+                lng=lng,
+                district=district,
+                address=address,
+                rooms=rooms,
+                area_m2=area_m2,
+                rent_eur=rent_eur,
+                cc="PT",
+                photos=list(dict.fromkeys(imgs))[:6],
+                description=desc,
+                property_type=pt,
+            )
+            if flat:
+                seen_urls.add(full_url)
+                pool.append(flat)
+        if len(pool) >= max_items:
+            break
+
+    if pool:
+        cache_set(pool_key, pool)
+        return _filter_national_pool(
+            pool, max_eur, rm_req, max_items, id_start,
+            property_type=pt_norm, check_in=check_in, flex_days=flex_days,
+        )
+    return []
+
+
+# ---------------------------------------------------------------------------
+# 16. Kamernet (Netherlands - NL) — __NEXT_DATA__ findListingsResponse
+# ---------------------------------------------------------------------------
+def fetch_kamernet_nl(
+    city_id: str,
+    max_eur: float = 2500.0,
+    min_rooms: int = 1,
+    property_type: str = "entire",
+    max_items: int = 50,
+    id_start: int = 18500,
+    check_in: str = "",
+    flex_days: int = 0,
+) -> List[Dict[str, Any]]:
+    """Fetch public Kamernet listings via __NEXT_DATA__ (NL, all property types, pages 1-2)."""
+    cid = (city_id or "").lower().strip()
+    pt_norm = _normalize_property_type(property_type)
+    info = get_city_info(cid)
+    if not info or info["cc"] != "NL":
+        return []
+
+    rm_req = max(1, int(min_rooms or 1))
+    pb = _price_bucket(max_eur)
+    pool_key = f"kamernet:v10:{cid}:{pt_norm}:{rm_req}:{pb}"
+    cached = cache_get(pool_key)
+    if isinstance(cached, list) and cached:
+        return _filter_national_pool(
+            cached, max_eur, rm_req, max_items, id_start,
+            property_type=pt_norm, check_in=check_in, flex_days=flex_days,
+        )
+
+    if is_circuit_open("https://kamernet.nl/"):
+        return []
+
+    slug = re.sub(r"[^a-z0-9]+", "-", _norm_geo_token(info["name"])).strip("-")
+    cat = {"entire": "properties", "studio": "studios", "privateRoom": "rooms", "residence": "rooms"}.get(pt_norm, "properties")
+    pool: List[Dict[str, Any]] = []
+    seen_ids = set()
+
+    for pg in (1, 2):
+        url = f"https://kamernet.nl/en/for-rent/{cat}-{slug}" + (f"?pageNo={pg}" if pg > 1 else "")
+        status, _, html_txt = polite_fetch_text(
+            url, timeout=12, headers={"Accept-Language": "en-US,en;q=0.9"}
+        )
+        if status != 200 or not html_txt:
+            break
+        nd = _extract_next_data(html_txt)
+        tpp = (((nd or {}).get("props") or {}).get("pageProps") or {}).get("targetPageProps") or {}
+        flr = tpp.get("findListingsResponse") or {}
+        batch = list(flr.get("listings") or []) + list(flr.get("topAdListings") or [])
+        if not batch:
+            break
+        for it in batch:
+            if not isinstance(it, dict):
+                continue
+            lid = str(it.get("listingId") or "").strip()
+            if not lid or lid in seen_ids:
+                continue
+            rent_eur = _parse_float_safe(it.get("totalRentalPrice"), 0.0)
+            if rent_eur < 250 or rent_eur > 12000:
+                continue
+            img = str(it.get("fullPreviewImageUrl") or it.get("thumbnailUrl") or "").strip()
+            if not img.startswith("http"):
+                continue
+            lt = _parse_int_safe(it.get("listingType"), 1)
+            if lt == 2:
+                item_pt, url_type, label = "entire", "apartment", "Apartment"
+            elif lt == 4:
+                item_pt, url_type, label = "studio", "studio", "Studio"
+            else:
+                item_pt, url_type, label = "privateRoom", "room", "Room"
+            if pt_norm == "entire" and item_pt == "privateRoom" and lt == 1:
+                # Kamernet properties-* mixes rooms & apartments; respect user filter cleanly
+                pass
+            street = str(it.get("street") or "").strip()
+            street_slug = str(it.get("streetSlug") or "street").strip()
+            city_slug = str(it.get("citySlug") or slug).strip()
+            city_lbl = str(it.get("city") or info["name"]).strip()
+            area_m2 = _parse_int_safe(it.get("surfaceArea"), 0)
+            rooms = 1 if item_pt in ("privateRoom", "studio") else max(1, min(4, (area_m2 // 28) if area_m2 >= 56 else 1))
+            avail = _normalize_iso_date(it.get("availabilityStartDate"))
+            utils_inc = bool(it.get("utilitiesIncluded", False))
+            full_url = f"https://kamernet.nl/en/for-rent/{url_type}-{city_slug}/{street_slug}/{url_type}-{lid}"
+            title = f"{label} · {street or city_lbl}"
+            address = f"{street}, {city_lbl}" if street else city_lbl
+            lat, lng = _resolve_district_coords(cid, street, address, info["lat"], info["lng"], lid)
+            flat = _local_flat(
+                flat_id=id_start + len(pool),
+                city_id=cid,
+                provider="Kamernet",
+                title=title,
+                url=full_url,
+                lat=lat,
+                lng=lng,
+                district=street or city_lbl,
+                address=address,
+                rooms=rooms,
+                area_m2=area_m2,
+                rent_eur=rent_eur,
+                bills_eur=0.0 if utils_inc else round(min(180.0, max(50.0, rent_eur * 0.10)), 2),
+                cc="NL",
+                photos=[img],
+                description=f"{label} in {address} via Kamernet ({'utilities included' if utils_inc else 'utilities extra'}).",
+                furnished=_parse_int_safe(it.get("furnishingId"), 0) >= 2,
+                property_type=item_pt,
+                fee_label="0,00 € (Portal local)",
+                available_from=avail,
+            )
+            if flat:
+                seen_ids.add(lid)
+                pool.append(flat)
+        if len(batch) < 12 or len(pool) >= max_items:
+            break
+
+    if pool:
+        cache_set(pool_key, pool)
+        return _filter_national_pool(
+            pool, max_eur, rm_req, max_items, id_start,
+            property_type=pt_norm, check_in=check_in, flex_days=flex_days,
+        )
+    return []
+
+
+# ---------------------------------------------------------------------------
+# 17. Daft.ie (Ireland - IE) — __NEXT_DATA__ props.pageProps.listings
+# ---------------------------------------------------------------------------
+def fetch_daft_ie(
+    city_id: str,
+    max_eur: float = 3500.0,
+    min_rooms: int = 1,
+    property_type: str = "entire",
+    max_items: int = 45,
+    id_start: int = 19000,
+    check_in: str = "",
+    flex_days: int = 0,
+) -> List[Dict[str, Any]]:
+    """Fetch public Daft.ie rental listings via __NEXT_DATA__ (IE, exact GPS, pages 1-2)."""
+    cid = (city_id or "").lower().strip()
+    pt_norm = _normalize_property_type(property_type)
+    info = get_city_info(cid)
+    if not info or info["cc"] != "IE":
+        return []
+
+    slug = _DAFT_SLUGS.get(cid)
+    if not slug:
+        slug = f"{re.sub(r'[^a-z0-9]+', '-', _norm_geo_token(info['name'])).strip('-')}-city"
+
+    rm_req = max(1, int(min_rooms or 1))
+    pb = _price_bucket(max_eur)
+    pool_key = f"daft:v10:{cid}:{pt_norm}:{rm_req}:{pb}"
+    cached = cache_get(pool_key)
+    if isinstance(cached, list) and cached:
+        return _filter_national_pool(
+            cached, max_eur, rm_req, max_items, id_start,
+            property_type=pt_norm, check_in=check_in, flex_days=flex_days,
+        )
+
+    if is_circuit_open("https://www.daft.ie/"):
+        return []
+
+    base_path = "sharing" if pt_norm in ("privateRoom", "residence") else "property-for-rent"
+    pool: List[Dict[str, Any]] = []
+    seen_ids = set()
+
+    for off in (0, 20):
+        params: Dict[str, Any] = {}
+        if off > 0:
+            params["from"] = off
+            params["pageSize"] = 20
+        if max_eur and max_eur > 0:
+            params["rentalPrice_to"] = int(round(max_eur * 1.15))
+        if pt_norm == "entire" and rm_req >= 2:
+            params["numBeds_from"] = rm_req
+        qs = f"?{urllib.parse.urlencode(params)}" if params else ""
+        url = f"https://www.daft.ie/{base_path}/{slug}{qs}"
+
+        status, _, html_txt = polite_fetch_text(
+            url, timeout=12, headers={"Accept-Language": "en-IE,en;q=0.9"}
+        )
+        if status != 200 or not html_txt:
+            break
+        nd = _extract_next_data(html_txt)
+        listings = (((nd or {}).get("props") or {}).get("pageProps") or {}).get("listings") or []
+        if not listings:
+            break
+        for wrap in listings:
+            it = (wrap or {}).get("listing") if isinstance(wrap, dict) else None
+            if not isinstance(it, dict):
+                continue
+            lid = str(it.get("id") or "").strip()
+            if not lid or lid in seen_ids:
+                continue
+            price_str = str(it.get("price") or "")
+            rent_eur = _parse_eu_price(price_str)
+            if rent_eur <= 0:
+                continue
+            if "week" in price_str.lower():
+                rent_eur = round(rent_eur * (52.0 / 12.0), 2)
+            if rent_eur < 300 or rent_eur > 15000:
+                continue
+            imgs_raw = ((it.get("media") or {}).get("images")) or []
+            photos: List[str] = []
+            for im in imgs_raw:
+                if isinstance(im, dict):
+                    pu = str(im.get("size720x480") or im.get("size600x600") or im.get("size400x300") or "").strip()
+                    if pu.startswith("http") and pu not in photos:
+                        photos.append(pu)
+            if not photos:
+                continue
+            title = _strip_html(str(it.get("title") or info["name"]))
+            beds_raw = str(it.get("numBedrooms") or "")
+            bm = re.search(r"(\d+)", beds_raw)
+            rooms = max(1, int(bm.group(1))) if bm else 1
+            if rooms > 12:
+                rooms = 1
+            coords = ((it.get("point") or {}).get("coordinates")) or []
+            if isinstance(coords, list) and len(coords) >= 2:
+                lng, lat = _parse_float_safe(coords[0], 0.0), _parse_float_safe(coords[1], 0.0)
+            else:
+                lat, lng = 0.0, 0.0
+            if not lat or not lng:
+                lat, lng = _resolve_district_coords(cid, title, title, info["lat"], info["lng"], lid)
+            seo_p = str(it.get("seoFriendlyPath") or f"/for-rent/{lid}")
+            full_url = f"https://www.daft.ie{seo_p}" if seo_p.startswith("/") else seo_p
+            district = title.split(",")[-1].strip() if "," in title else info["name"]
+            raw_pt = str(it.get("propertyType") or "")
+            item_pt = "privateRoom" if pt_norm in ("privateRoom", "residence") else _classify_national_pt(title, raw_pt, rooms=rooms, raw_type=raw_pt)
+            flat = _local_flat(
+                flat_id=id_start + len(pool),
+                city_id=cid,
+                provider="Daft.ie",
+                title=title,
+                url=full_url,
+                lat=lat,
+                lng=lng,
+                district=district,
+                address=title,
+                rooms=1 if item_pt == "privateRoom" else rooms,
+                area_m2=0,
+                rent_eur=rent_eur,
+                cc="IE",
+                photos=photos[:10],
+                description=f"{raw_pt or 'Rental'} · {title}",
+                property_type=item_pt,
+                fee_label="0,00 € (Portal local)",
+            )
+            if flat:
+                seen_ids.add(lid)
+                pool.append(flat)
+        if len(listings) < 15 or len(pool) >= max_items:
+            break
 
     if pool:
         cache_set(pool_key, pool)
@@ -2569,11 +3188,31 @@ def get_national_tasks(
     cid = (city_id or "").lower().strip()
     pt_norm = _normalize_property_type(property_type)
     info = get_city_info(cid)
-    if not info or pt_norm == "privateRoom":
+    if not info:
         return {}
 
     cc = info["cc"]
+    is_room = pt_norm in ("privateRoom", "residence")
     tasks: Dict[str, Callable[[], List[Dict[str, Any]]]] = {}
+
+    if cc == "DE" and cid in _KLEINANZEIGEN_LOCS:
+        tasks["Kleinanzeigen"] = lambda: fetch_kleinanzeigen_de(
+            cid, max_eur=max_eur, min_rooms=min_rooms, property_type=pt_norm,
+            check_in=check_in, flex_days=flex_days,
+        )
+    if cc == "NL":
+        tasks["Kamernet"] = lambda: fetch_kamernet_nl(
+            cid, max_eur=max_eur, min_rooms=min_rooms, property_type=pt_norm,
+            check_in=check_in, flex_days=flex_days,
+        )
+    if cc == "IE":
+        tasks["Daft.ie"] = lambda: fetch_daft_ie(
+            cid, max_eur=max_eur, min_rooms=min_rooms, property_type=pt_norm,
+            check_in=check_in, flex_days=flex_days,
+        )
+
+    if is_room:
+        return tasks
 
     if cc == "ES":
         tasks["Habitaclia"] = lambda: fetch_habitaclia_es(
@@ -2620,11 +3259,6 @@ def get_national_tasks(
             cid, max_eur=max_eur, min_rooms=min_rooms, property_type=pt_norm,
             check_in=check_in, flex_days=flex_days,
         )
-        if cid in _KLEINANZEIGEN_LOCS:
-            tasks["Kleinanzeigen"] = lambda: fetch_kleinanzeigen_de(
-                cid, max_eur=max_eur, min_rooms=min_rooms, property_type=pt_norm,
-                check_in=check_in, flex_days=flex_days,
-            )
     if cc == "NL":
         tasks["Huurwoningen"] = lambda: fetch_huurwoningen_nl(
             cid, max_eur=max_eur, min_rooms=min_rooms, property_type=pt_norm,

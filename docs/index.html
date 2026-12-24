@@ -57,7 +57,22 @@
 
       <div class="search-pill-shell" id="searchPillShell">
         <div class="search-pill" role="search">
-          <div class="sp-indigo-fill" id="spIndigoFill" aria-hidden="true"></div>
+          <div class="sp-paint-layer" id="spPaintLayer" aria-hidden="true">
+            <svg class="sp-paint-svg" viewBox="0 0 1200 100" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="spPaintGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#8F92FF"/>
+                  <stop offset="14%" stop-color="#6E72F5"/>
+                  <stop offset="45%" stop-color="#5E62F0"/>
+                  <stop offset="100%" stop-color="#4F53E2"/>
+                </linearGradient>
+              </defs>
+              <path class="sp-paint-wave-back" fill="#8F92FF" opacity="0.42"
+                d="M 145,0 C 90,14 175,32 105,50 C 48,65 155,84 115,100 L 1200,100 L 1200,0 Z"/>
+              <path class="sp-paint-wave-main" fill="url(#spPaintGrad)"
+                d="M 185,0 C 130,12 225,24 148,40 C 82,54 205,68 135,84 C 102,92 155,97 175,100 L 1200,100 L 1200,0 Z"/>
+            </svg>
+          </div>
           <div class="sp-seg" id="citySeg" role="button" tabindex="0" aria-expanded="false" aria-controls="cityPopover">
             <span class="sp-ico" aria-hidden="true">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
