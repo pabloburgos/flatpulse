@@ -1850,9 +1850,10 @@
       }
     });
     const offsetExpr = [
-      '*',
-      ['coalesce', ['get', 'offsetPx'], 0],
-      ['interpolate', ['linear'], ['zoom'], 10.5, 0.35, 13, 0.9, 15.5, 1.35]
+      'interpolate', ['linear'], ['zoom'],
+      10.5, ['*', ['coalesce', ['get', 'offsetPx'], 0], 0.35],
+      13.0, ['*', ['coalesce', ['get', 'offsetPx'], 0], 0.90],
+      15.5, ['*', ['coalesce', ['get', 'offsetPx'], 0], 1.35]
     ];
 
     addLayerSafe({
@@ -1993,9 +1994,9 @@
       paint: {
         'circle-radius': [
           'interpolate', ['linear'], ['zoom'],
-          10.5, ['case', ['get', 'isInterchange'], 3.8, 2.4],
-          13.0, ['case', ['get', 'isInterchange'], 5.4, ['==', ['get', 'mode'], 'bus'], 3.1, 3.9],
-          15.5, ['case', ['get', 'isInterchange'], 6.8, ['==', ['get', 'mode'], 'bus'], 4.4, 5.0]
+          10.5, ['*', ['coalesce', ['get', 'baseR'], 3.5], 0.72],
+          13.0, ['coalesce', ['get', 'baseR'], 3.5],
+          15.5, ['*', ['coalesce', ['get', 'baseR'], 3.5], 1.32]
         ],
         'circle-color': ['case', ['get', 'isInterchange'], isDark ? '#FFFFFF' : '#111116', ['get', 'color']],
         'circle-stroke-color': isDark ? '#0A0A0E' : '#FFFFFF',
@@ -2074,7 +2075,7 @@
       return normalFeatures.concat(selectedFeatures);
     }
 
-    const GRID = 2200; // ~45m grid for shared road corridor detection
+    const GRID = 4500; // ~22m grid so only exact shared streets fan out side-by-side
     const gridKey = (pt) => `${Math.round(pt[0] * GRID)},${Math.round(pt[1] * GRID)}`;
     const edgeKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
@@ -2161,7 +2162,7 @@
               if (idx >= 0) {
                 const n = list.length;
                 const slot = idx - (n - 1) * 0.5;
-                const stepPx = n <= 3 ? 3.5 : n <= 5 ? 2.9 : 2.35;
+                const stepPx = n <= 3 ? 3.2 : n <= 5 ? 2.6 : 2.1;
                 const dirSign = cA < cB ? 1 : -1;
                 off = Math.round(slot * stepPx * dirSign * 100) / 100;
               }
@@ -2266,6 +2267,7 @@
           const lineCount = (st.lines || []).length;
           const isInterchange = lineCount >= 2;
           const mainColor = (st.lines && st.lines[0] && st.lines[0].color) || (window.FLATEU_TRANSIT && window.FLATEU_TRANSIT.MODES[mode].defaultColor) || '#5E62F0';
+          const baseR = isInterchange ? 5.2 : (mode === 'bus' ? 3.2 : 4.0);
           const stopLabelMinZoom = hasLineFilter ? 11.8 : (mode === 'bus' ? 14.5 : 13.6);
 
           stopFeatures.push({
@@ -2276,6 +2278,7 @@
               name: st.name,
               isInterchange,
               color: mainColor,
+              baseR,
               stopMinZoom,
               strokeWidth: isInterchange ? 2.1 : 1.4,
               labelMinZoom: stopLabelMinZoom,

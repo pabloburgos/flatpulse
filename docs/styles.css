@@ -957,20 +957,25 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 .explorer-layout.view-grid .map-pane { display: none; }
 .explorer-layout.view-map { grid-template-columns: 1fr; }
 .explorer-layout.view-map .cards-pane { display: none; }
+.explorer-layout.view-map .map-pane { margin: 8px 16px 14px 16px; }
 @media (max-width: 1024px) {
   .explorer-layout { grid-template-columns: 1fr; }
-  .explorer-layout:not(.view-grid) .map-pane { height: 340px; order: -1; }
+  .explorer-layout:not(.view-grid) .map-pane { height: 340px; order: -1; margin: 8px 14px 10px; border-radius: 16px; }
 }
 
 .cards-pane { display: block; overflow-y: auto; min-height: 0; padding: 12px 24px 96px; background: var(--bg-stage); }
 .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(295px, 1fr)); gap: 18px; align-items: start; }
 @media (max-width: 768px) {
-  .explorer-layout:not(.view-grid) .map-pane { height: 245px; }
+  .explorer-layout:not(.view-grid) .map-pane { height: 245px; margin: 6px 12px 8px; border-radius: 16px; }
   .cards-pane { padding: 10px 14px 72px; }
 }
 
-.map-pane { position: relative; background: var(--bg-stage); }
-#map { width: 100%; height: 100%; background: var(--bg-stage); }
+.map-pane {
+  position: relative; background: var(--bg-stage);
+  margin: 8px 16px 14px 4px; border-radius: 20px;
+  overflow: hidden; border: none; box-shadow: var(--shadow-float);
+}
+#map { width: 100%; height: 100%; border-radius: inherit; overflow: hidden; background: var(--bg-stage); }
 
 /* Borderless Styled MapLibre GL Controls */
 .maplibregl-map { font-family: var(--font-body); }
