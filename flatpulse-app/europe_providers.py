@@ -891,6 +891,89 @@ def extract_financial_details(
     }
 
 
+_UNFURNISHED_RX = re.compile(
+    r"(?:\bnieumeblowan\w*|\bbez\s+mebli\b|\bpuste\s+mieszkanie\b|"
+    r"wymagane\s+w[łl]asne\s+meble|\bw[łl]asne\s+meble\b|"
+    r"do\s+w[łl]asnej\s+aran[żz]acji|\blokal\s+(?:nieumeblowany|biurowy)\b|"
+    r"\bsin\s+amueblar\b|\bno\s+amueblado\b|\bunfurnished\b|"
+    r"\bunm[öo]bliert\b|\bnon\s+meubl[ée]e?\b|\bnon\s+arredat[oa]\b)",
+    re.I,
+)
+_OFFICE_ONLY_RX = re.compile(
+    r"(?:siedzib[aę]\s+firmy|kancelari[aę]\s+prawn\w*|\bna\s+biuro\b|"
+    r"niezale[żz]n\w*\s+gabinet\w*|\bdziałalno[śs][ćc]\s+gospodarcz\w*)",
+    re.I,
+)
+_FURNISHED_RX = re.compile(
+    r"(?:w\s+pe[łl]ni\s+umeblowan\w*|\bumeblowan\w*|\bz\s+meblami\b|"
+    r"gotow\w*\s+do\s+(?:zamieszkania|wprowadzenia)|"
+    r"\btotalmente\s+amueblad\w*|\bcompletamente\s+amueblad\w*|\bamueblad\w*|"
+    r"\bfully\s+furnished\b|\bfurnished\b|\bvoll\s+m[öo]bliert\b|\bm[öo]bliert\b|"
+    r"\bmeubl[ée]e?s?\b|\barredat[oaie]\b)",
+    re.I,
+)
+_BEDS_RX = re.compile(
+    r"(?:[łl][óo][żz]k\w*|\bwersalk\w*|kanap\w*\s+rozk[łl]adan\w*|"
+    r"sof[aęy]\s+rozk[łl]adan\w*|\btapczan\w*|\bmaterac\w*|"
+    r"\bcamas?\b|\bbeds?\b|\bbetten?\b|\blits?\b|\bletti?\b)",
+    re.I,
+)
+
+
+def extract_furnishing_details(
+    title: str,
+    desc: str = "",
+    *,
+    platform_key: str = "",
+    attrs_text: str = "",
+) -> Dict[str, Any]:
+    """Detect whether a flat is verified furnished (and mentions beds) vs unfurnished / office-only."""
+    full = f"{title or ''}\n{desc or ''}\n{attrs_text or ''}"
+    plat = str(platform_key or "").lower().strip()
+    is_booking = any(p in plat for p in _BOOKING_PLATFORMS)
+
+    has_beds = bool(_BEDS_RX.search(full))
+    # Avoid matching negated "nieumeblowane" inside \bumeblowan\w*
+    has_unfurn = bool(_UNFURNISHED_RX.search(full))
+    has_fully_furn = bool(re.search(r"w\s+pe[łl]ni\s+umeblowan\w*|fully\s+furnished|totalmente\s+amueblad\w*|completamente\s+amueblad\w*", full, re.I))
+    cleaned_for_furn = re.sub(r"\bnieumeblowan\w*|\bunfurnished\b|\bunm[öo]bliert\b|\bno\s+amueblado\b|\bsin\s+amueblar\b", " ", full, flags=re.I)
+    has_furn = bool(_FURNISHED_RX.search(cleaned_for_furn))
+    is_office_only = bool(_OFFICE_ONLY_RX.search(full)) and not has_beds and not has_fully_furn
+
+    if (has_unfurn and not has_fully_furn) or is_office_only:
+        return {
+            "furnished": False,
+            "furnished_verified": False,
+            "beds_mentioned": False,
+            "furnishing_status": "unfurnished",
+            "furnishing_label": "Sin amueblar",
+        }
+    if has_furn or is_booking:
+        lbl = "Amueblado con camas ✓" if has_beds else "Amueblado ✓"
+        return {
+            "furnished": True,
+            "furnished_verified": True,
+            "beds_mentioned": bool(has_beds),
+            "furnishing_status": "furnished",
+            "furnishing_label": lbl,
+        }
+    if has_beds:
+        return {
+            "furnished": True,
+            "furnished_verified": True,
+            "beds_mentioned": True,
+            "furnishing_status": "furnished",
+            "furnishing_label": "Amueblado con camas ✓",
+        }
+    return {
+        "furnished": True,
+        "furnished_verified": False,
+        "beds_mentioned": False,
+        "furnishing_status": "unknown",
+        "furnishing_label": "Mobiliario sin confirmar",
+    }
+
+
 def _classify_property_type(
     title: str,
     desc: str = "",

@@ -277,6 +277,7 @@
     filterNearMetro: false,
     filterDishwasher: false,
     filterWasher: false,
+    filterFurnished: false,
     filterHideSeen: false,
     filterOnlyNew: false,
     filterPriceDrop: false,
@@ -336,6 +337,7 @@
   let listingTransitionToken = 0;
   let listingBlobRafId = null;
   let listingMiniMapTimer = null;
+  let listingDescReqSeq = 0;
   let listingFlipAnims = [];
   let listingRevealTimers = [];
   let transitDataByMode = { metro: null, rail: null, tram: null, bus: null };
@@ -1398,6 +1400,7 @@
     if ($('gNoCommBtn')) $('gNoCommBtn').classList.toggle('active', state.filterNoComm);
     if ($('gDwBtn')) $('gDwBtn').classList.toggle('active', state.filterDishwasher);
     if ($('gWashBtn')) $('gWashBtn').classList.toggle('active', state.filterWasher);
+    if ($('gFurnishedBtn')) $('gFurnishedBtn').classList.toggle('active', state.filterFurnished);
   }
 
   function renderPlatformFilterGroup() {
@@ -1691,6 +1694,7 @@
       if (state.filterNearMetro && !(a.metro_walk_min > 0 && a.metro_walk_min <= 10)) return false;
       if (state.filterDishwasher && !a.dishwasher) return false;
       if (state.filterWasher && !a.washer) return false;
+      if (state.filterFurnished && (a.furnishing_status === 'unfurnished' || a.furnished === false || !a.furnished_verified)) return false;
       if (state.filterHideSeen && state.seenUrls.has(flatUrlKey(a))) return false;
       if (state.filterOnlyNew && !(a.is_recent === true || (a.first_seen_at === undefined && a.is_new))) return false;
       if (state.filterPriceDrop && !(Number(a.price_drop_pln || 0) >= 25)) return false;
@@ -4101,12 +4105,14 @@
     $('fNearMetroBtn').classList.toggle('active', state.filterNearMetro);
     $('fDwBtn').classList.toggle('active', state.filterDishwasher);
     $('fWashBtn').classList.toggle('active', state.filterWasher);
+    if ($('fFurnishedBtn')) $('fFurnishedBtn').classList.toggle('active', state.filterFurnished);
     if ($('fHideSeenBtn')) $('fHideSeenBtn').classList.toggle('active', state.filterHideSeen);
     if ($('fOnlyNewBtn')) $('fOnlyNewBtn').classList.toggle('active', state.filterOnlyNew);
     if ($('fPriceDropBtn')) $('fPriceDropBtn').classList.toggle('active', state.filterPriceDrop);
     if ($('gNoCommBtn')) $('gNoCommBtn').classList.toggle('active', state.filterNoComm);
     if ($('gDwBtn')) $('gDwBtn').classList.toggle('active', state.filterDishwasher);
     if ($('gWashBtn')) $('gWashBtn').classList.toggle('active', state.filterWasher);
+    if ($('gFurnishedBtn')) $('gFurnishedBtn').classList.toggle('active', state.filterFurnished);
     renderPlatformFilterGroup();
     renderRoomsGroupHTML('drawerRoomsGroup');
     renderRoomsGroupHTML('guestsRoomsGroup');
@@ -4115,7 +4121,7 @@
 
     const activeCount = [
       state.filterSalon4r, state.filterNoComm, state.filterNearMetro,
-      state.filterDishwasher, state.filterWasher,
+      state.filterDishwasher, state.filterWasher, state.filterFurnished,
       state.filterHideSeen, state.filterOnlyNew, state.filterPriceDrop,
       state.bedroomsOnly, Boolean(state.selectedCampus),
       state.minRooms > 0, state.minArea > 0, state.maxArea > 0
@@ -4454,6 +4460,7 @@
     state.filterNearMetro = false;
     state.filterDishwasher = false;
     state.filterWasher = false;
+    state.filterFurnished = false;
     state.filterHideSeen = false;
     state.filterOnlyNew = false;
     state.filterPriceDrop = false;
@@ -5955,6 +5962,12 @@
       flags.push({ level: 'warn', title: 'Suministros aparte', detail: `${utilsArr.length ? utilsArr.join(' + ') : 'Electricidad/consumos'} pagados aparte según contador.` });
       termsAdj -= 3;
     }
+    if (apt.furnishing_status === 'unfurnished' || apt.furnished === false || /wymagane\s+w[łl]asne\s+meble|nieumeblowan|bez\s+mebli|sin\s+amueblar|unfurnished/i.test(txt)) {
+      flags.push({ level: 'danger', title: 'Piso sin amueblar / uso oficina', detail: 'El anuncio indica que no tiene muebles o exige muebles propios.' });
+      termsAdj -= 10;
+    } else if (apt.furnished_verified && apt.beds_mentioned) {
+      termsAdj += 2;
+    }
     if (/bez\s+windy|ohne\s+aufzug|sin\s+ascensor/i.test(txt) && /(?:[4-9]|1\d)\s*(?:p\.|pi[ęe]tr|planta|floor|og)/i.test(txt)) {
       flags.push({ level: 'warn', title: 'Sin ascensor en piso alto', detail: 'Comprueba la planta exacta antes de reservar.' });
     }
@@ -6090,6 +6103,7 @@
         )}</div></div></div>
         ${(apt.metro_station && apt.metro_walk_min) ? `<div class="feat-item"><span class="feat-icon">${ico.metro}</span><div class="feat-txt"><div class="feat-k">Metro cercano</div><div class="feat-v num">${apt.metro_walk_min} min · ${escapeHtml(apt.metro_station)}</div></div></div>` : ''}
         ${(apt.dishwasher || apt.washer) ? `<div class="feat-item"><span class="feat-icon">${ico.appl}</span><div class="feat-txt"><div class="feat-k">Equipamiento</div><div class="feat-v">${[apt.dishwasher ? 'Lavavajillas' : '', apt.washer ? 'Lavadora' : ''].filter(Boolean).join(' y ')}</div></div></div>` : ''}
+        <div class="feat-item" id="listingFurnFeatItem"><span class="feat-icon">${ico.rooms}</span><div class="feat-txt"><div class="feat-k">Mobiliario</div><div class="feat-v">${escapeHtml(apt.furnishing_label || (apt.furnished === false ? 'Sin amueblar' : 'Mobiliario sin confirmar'))}</div></div></div>
         <div class="feat-item" id="listingFeeFeatItem"><span class="feat-icon">${ico.fee}</span><div class="feat-txt"><div class="feat-k">Comisión</div><div class="feat-v">${isZeroFee ? 'Sin comisión' : escapeHtml(feeDisplayText)}</div></div></div>
         <div class="feat-item"><span class="feat-icon">${ico.cal}</span><div class="feat-txt"><div class="feat-k">Disponibilidad</div><div class="feat-v num">${apt.available_from ? escapeHtml(apt.available_from) : 'Inmediata'}</div></div></div>
         <div class="feat-item"><span class="feat-icon">${ico.sqm}</span><div class="feat-txt"><div class="feat-k">Precio por m²</div><div class="feat-v num">${fmtMoneyPerM2(effPln, apt.area_m2)}</div></div></div>
@@ -6224,7 +6238,9 @@
               <span class="desc-card-title">${tFallback('descTranslatedTitle', 'Descripción traducida')}</span>
               <span class="desc-lang-pill">${state.lang.toUpperCase()}</span>
             </div>
-            <p class="desc-body desc-body-loading" id="listingDescTranslatedBody">${tFallback('translatingMsg', 'Traduciendo descripción…')}</p>
+            ${(apt._translatedDesc && apt._translatedLang === state.lang)
+              ? `<p class="desc-body" id="listingDescTranslatedBody">${escapeHtml(apt._translatedDesc)}</p>`
+              : `<p class="desc-body desc-body-loading" id="listingDescTranslatedBody">${tFallback('translatingMsg', 'Traduciendo descripción…')}</p>`}
           </div>
           <div class="desc-card desc-card-original" id="listingDescOriginal">
             <div class="desc-card-hdr">
@@ -6445,9 +6461,15 @@
     const needsFullDetail = Boolean(apt.url) && hasLiveBackend() && !apt._fullDescLoaded;
     const transBody = $('listingDescTranslatedBody');
     if (transBody) {
-      const detailKey = `detail_v5:${targetLang}:${apt.url || reqAptId}`;
-      const applyFinancialEnrichment = (finObj) => {
-        if (!finObj || typeof finObj !== 'object' || finObj.bills_pln === undefined) return;
+      if (apt._fullDescLoaded && apt._translatedDesc && apt._translatedLang === targetLang) {
+        if (apt._translatedTitle && $('listingTitleHeading') && !isListingFlipActive) {
+          $('listingTitleHeading').textContent = apt._translatedTitle;
+        }
+        return;
+      }
+      const detailKey = `detail_v6:${targetLang}:${apt.url || reqAptId}`;
+      const applyFinancialEnrichment = (finObj, skipRender = false) => {
+        if (!finObj || typeof finObj !== 'object' || finObj.bills_pln === undefined) return false;
         const fields = [
           'bills_pln', 'bills_verified', 'bills_missing', 'parking_extra_pln',
           'deposit_pln', 'deposit_verified', 'utilities_extra',
@@ -6467,32 +6489,57 @@
         if (changed && Number(apt.area_m2 || 0) > 0 && Number(apt.total_pln || 0) > 0) {
           apt.price_per_m2_pln = Math.round((Number(apt.total_pln) / Number(apt.area_m2)) * 10) / 10;
         }
-        if (changed && !isListingFlipActive && state.activeListingId === reqAptId) {
+        if (changed && !skipRender && !isListingFlipActive && state.activeListingId === reqAptId) {
           renderListingPage({ deferMiniMapMs: 0 });
         }
+        return changed;
       };
-      const applyGalleryEnrichment = (newGal, gatedFlag) => {
+      const applyFurnishingEnrichment = (furnObj) => {
+        if (!furnObj || typeof furnObj !== 'object' || furnObj.furnishing_status === undefined) return false;
+        let changed = false;
+        ['furnished', 'furnished_verified', 'beds_mentioned', 'furnishing_status', 'furnishing_label'].forEach((k) => {
+          if (furnObj[k] === undefined) return;
+          if (apt[k] !== furnObj[k]) { apt[k] = furnObj[k]; changed = true; }
+        });
+        return changed;
+      };
+      const applyGalleryEnrichment = (newGal, gatedFlag, skipRender = false) => {
         const merged = dedupeGalleryUrls([...(apt.gallery || []), ...(Array.isArray(newGal) ? newGal : [])], apt.cover);
         const prevLen = (apt.gallery || []).length;
         const prevGate = Boolean(apt._photosLoginGated);
         if (merged.length > prevLen) apt.gallery = merged;
         if (gatedFlag && apt.gallery.length <= 1) apt._photosLoginGated = true;
         else if (apt.gallery.length > 1) apt._photosLoginGated = false;
-        if (prevLen <= 1 && apt.gallery.length > 1 && !isListingFlipActive) {
+        if (prevLen <= 1 && apt.gallery.length > 1 && !skipRender && !isListingFlipActive) {
           renderListingPage({ deferMiniMapMs: 0 });
-          return;
+          return true;
         }
-        if ((apt.gallery.length !== prevLen || Boolean(apt._photosLoginGated) !== prevGate) && $('listingMosaicMount')) {
+        if ((apt.gallery.length !== prevLen || Boolean(apt._photosLoginGated) !== prevGate) && !skipRender && $('listingMosaicMount')) {
           $('listingMosaicMount').innerHTML = renderListingMosaicHTML(apt, apt.gallery, title, apt.gallery.length <= 1);
         }
+        return prevLen <= 1 && apt.gallery.length > 1;
       };
 
       if (needsFullDetail && translationCache.has(detailKey)) {
         try {
           const cached = JSON.parse(translationCache.get(detailKey));
+          apt._fullDescLoaded = true;
+          if (cached.original) apt.description = cached.original;
           if (cached.translated) {
-            transBody.classList.remove('desc-body-loading');
-            transBody.textContent = cached.translated;
+            apt._translatedDesc = cached.translated;
+            apt._translatedLang = targetLang;
+          }
+          if (cached.title) apt._translatedTitle = cached.title;
+          const finCh = cached.fin ? applyFinancialEnrichment(cached.fin, true) : false;
+          const furnCh = cached.furn ? applyFurnishingEnrichment(cached.furn) : false;
+          const galCh = applyGalleryEnrichment(cached.gallery, cached.photos_login_gated, true);
+          if ((finCh || furnCh || galCh) && !isListingFlipActive) {
+            renderListingPage({ deferMiniMapMs: 0 });
+            return;
+          }
+          if (cached.translated && $('listingDescTranslatedBody')) {
+            $('listingDescTranslatedBody').classList.remove('desc-body-loading');
+            $('listingDescTranslatedBody').textContent = cached.translated;
           }
           if (cached.original && $('listingDescOriginalBody')) {
             $('listingDescOriginalBody').textContent = cached.original;
@@ -6500,14 +6547,12 @@
           if (cached.title && $('listingTitleHeading')) {
             $('listingTitleHeading').textContent = cached.title;
           }
-          apt._fullDescLoaded = true;
-          if (cached.fin) applyFinancialEnrichment(cached.fin);
-          applyGalleryEnrichment(cached.gallery, cached.photos_login_gated);
           return;
         } catch {}
       }
 
       if (needsFullDetail) {
+        const mySeq = ++listingDescReqSeq;
         const qs = new URLSearchParams({
           url: apt.url,
           target: targetLang,
@@ -6516,7 +6561,7 @@
         fetch(`${getApiBase()}/api/listing_detail?${qs.toString()}`)
           .then((r) => { if (!r.ok) throw new Error('detail_http'); return r.json(); })
           .then((data) => {
-            if (state.activeListingId !== reqAptId || state.lang !== targetLang) return;
+            if (state.activeListingId !== reqAptId || state.lang !== targetLang || mySeq !== listingDescReqSeq) return;
             const fullOrig = (data && typeof data.original_description === 'string' && data.original_description.trim())
               ? data.original_description.trim()
               : (data && typeof data.description === 'string' && data.description.trim()
@@ -6530,37 +6575,27 @@
             const detGallery = (data && Array.isArray(data.gallery)) ? data.gallery : [];
             const detGated = Boolean(data && data.photos_login_gated);
             const bestOrig = (fullOrig && fullOrig.length >= rawDesc.length) ? fullOrig : rawDesc;
+
+            // 1. Mutate ALL fields in memory FIRST so any re-render sees FULL desc & FULL translation!
             apt._fullDescLoaded = true;
+            if (bestOrig && bestOrig.length >= rawDesc.length) apt.description = bestOrig;
+            if (fullTrans) {
+              apt._translatedDesc = fullTrans;
+              apt._translatedLang = targetLang;
+            }
+            if (transTitle) apt._translatedTitle = transTitle;
             if (data && data.bedrooms !== undefined) {
               apt.rooms = Number(data.rooms || apt.rooms);
               apt.bedrooms = Number(data.bedrooms || apt.bedrooms);
               apt.bedrooms_verified = Boolean(data.bedrooms_verified);
               apt.has_salon = Boolean(data.has_salon);
               if (data.room_layout_label) apt.room_layout_label = data.room_layout_label;
-              const layoutEl = document.querySelector('#listingMainContent .features-grid .feat-item:nth-child(2) .feat-v');
-              if (layoutEl && apt.room_layout_label) {
-                layoutEl.textContent = `${apt.room_layout_label}${apt.bedrooms_verified ? ' ✓' : ''}`;
-              }
             }
-            if (data && data.bills_pln !== undefined) {
-              applyFinancialEnrichment(data);
-            }
-            applyGalleryEnrichment(detGallery, detGated);
-            if (bestOrig && $('listingDescOriginalBody')) {
-              $('listingDescOriginalBody').textContent = bestOrig;
-              if (bestOrig.length >= rawDesc.length) apt.description = bestOrig;
-            }
-            if (transTitle && $('listingTitleHeading')) {
-              if (isListingFlipActive) {
-                pendingTranslatedTitle = transTitle;
-              } else {
-                $('listingTitleHeading').textContent = transTitle;
-              }
-            }
-            if (fullTrans && fullOrig.length >= rawDesc.length && $('listingDescTranslatedBody')) {
-              const node = $('listingDescTranslatedBody');
-              node.classList.remove('desc-body-loading');
-              node.textContent = fullTrans;
+            const finCh = (data && data.bills_pln !== undefined) ? applyFinancialEnrichment(data, true) : false;
+            const furnCh = (data && data.furnishing_status !== undefined) ? applyFurnishingEnrichment(data) : false;
+            const galCh = applyGalleryEnrichment(detGallery, detGated, true);
+
+            if (fullTrans && fullOrig.length >= rawDesc.length) {
               translationCache.set(detailKey, JSON.stringify({
                 original: bestOrig,
                 translated: fullTrans,
@@ -6581,15 +6616,45 @@
                   commission_status: apt.commission_status,
                   fee_label: apt.fee_label,
                   total_pln: apt.total_pln
+                } : null,
+                furn: (data && data.furnishing_status !== undefined) ? {
+                  furnished: apt.furnished,
+                  furnished_verified: apt.furnished_verified,
+                  beds_mentioned: apt.beds_mentioned,
+                  furnishing_status: apt.furnishing_status,
+                  furnishing_label: apt.furnishing_label
                 } : null
               }));
               saveTranslationCache();
+            }
+
+            // 2. Re-render ONCE if structure/financials/furnishing changed; else patch DOM nodes in place
+            if ((finCh || furnCh || galCh) && !isListingFlipActive) {
+              renderListingPage({ deferMiniMapMs: 0 });
+              if (!fullTrans) throw new Error('detail_no_translation');
+              return;
+            }
+            if (bestOrig && $('listingDescOriginalBody')) {
+              $('listingDescOriginalBody').textContent = bestOrig;
+            }
+            if (apt.room_layout_label) {
+              const layoutEl = document.querySelector('#listingMainContent .features-grid .feat-item:nth-child(2) .feat-v');
+              if (layoutEl) layoutEl.textContent = `${apt.room_layout_label}${apt.bedrooms_verified ? ' ✓' : ''}`;
+            }
+            if (transTitle && $('listingTitleHeading')) {
+              if (isListingFlipActive) pendingTranslatedTitle = transTitle;
+              else $('listingTitleHeading').textContent = transTitle;
+            }
+            if (fullTrans && fullOrig.length >= rawDesc.length && $('listingDescTranslatedBody')) {
+              const node = $('listingDescTranslatedBody');
+              node.classList.remove('desc-body-loading');
+              node.textContent = fullTrans;
               return;
             }
             throw new Error('detail_no_translation');
           })
           .catch(() => {
-            if (state.activeListingId !== reqAptId || state.lang !== targetLang) return;
+            if (state.activeListingId !== reqAptId || state.lang !== targetLang || mySeq !== listingDescReqSeq) return;
             const fallbackText = String(apt.description || rawDesc).trim();
             if (!fallbackText) {
               if ($('listingDescTranslatedBody')) {
@@ -6600,14 +6665,16 @@
             }
             fetchListingTranslation(fallbackText, targetLang)
               .then((translated) => {
-                if (state.activeListingId !== reqAptId || state.lang !== targetLang) return;
+                if (state.activeListingId !== reqAptId || state.lang !== targetLang || mySeq !== listingDescReqSeq) return;
+                apt._translatedDesc = translated;
+                apt._translatedLang = targetLang;
                 const node = $('listingDescTranslatedBody');
                 if (!node) return;
                 node.classList.remove('desc-body-loading');
                 node.textContent = translated;
               })
               .catch(() => {
-                if (state.activeListingId !== reqAptId || state.lang !== targetLang) return;
+                if (state.activeListingId !== reqAptId || state.lang !== targetLang || mySeq !== listingDescReqSeq) return;
                 const node = $('listingDescTranslatedBody');
                 if (!node) return;
                 node.classList.remove('desc-body-loading');
@@ -6618,21 +6685,27 @@
         transBody.classList.remove('desc-body-loading');
         transBody.textContent = '—';
       } else {
+        const mySeq = ++listingDescReqSeq;
         const cacheKey = `${targetLang}:${rawDesc.length}:${hashTextShort(rawDesc)}`;
         if (translationCache.has(cacheKey)) {
+          const cachedT = translationCache.get(cacheKey);
+          apt._translatedDesc = cachedT;
+          apt._translatedLang = targetLang;
           transBody.classList.remove('desc-body-loading');
-          transBody.textContent = translationCache.get(cacheKey);
+          transBody.textContent = cachedT;
         } else {
           fetchListingTranslation(rawDesc, targetLang)
             .then((translated) => {
-              if (state.activeListingId !== reqAptId || state.lang !== targetLang) return;
+              if (state.activeListingId !== reqAptId || state.lang !== targetLang || mySeq !== listingDescReqSeq) return;
+              apt._translatedDesc = translated;
+              apt._translatedLang = targetLang;
               const node = $('listingDescTranslatedBody');
               if (!node) return;
               node.classList.remove('desc-body-loading');
               node.textContent = translated;
             })
             .catch(() => {
-              if (state.activeListingId !== reqAptId || state.lang !== targetLang) return;
+              if (state.activeListingId !== reqAptId || state.lang !== targetLang || mySeq !== listingDescReqSeq) return;
               const node = $('listingDescTranslatedBody');
               if (!node) return;
               node.classList.remove('desc-body-loading');
@@ -7272,6 +7345,7 @@
     if ($('gNoCommBtn')) $('gNoCommBtn').onclick = () => { state.filterNoComm = !state.filterNoComm; syncFilterButtons(); if (!$('appView').classList.contains('hidden')) renderExplorer(); };
     if ($('gDwBtn')) $('gDwBtn').onclick = () => { state.filterDishwasher = !state.filterDishwasher; syncFilterButtons(); if (!$('appView').classList.contains('hidden')) renderExplorer(); };
     if ($('gWashBtn')) $('gWashBtn').onclick = () => { state.filterWasher = !state.filterWasher; syncFilterButtons(); if (!$('appView').classList.contains('hidden')) renderExplorer(); };
+    if ($('gFurnishedBtn')) $('gFurnishedBtn').onclick = () => { state.filterFurnished = !state.filterFurnished; syncFilterButtons(); if (!$('appView').classList.contains('hidden')) renderExplorer(); };
 
     const positionFiltersPopover = () => {
       const btn = $('openFiltersBtn');
@@ -7313,6 +7387,7 @@
     };
     $('fDwBtn').onclick = () => { state.filterDishwasher = !state.filterDishwasher; renderExplorer(); };
     $('fWashBtn').onclick = () => { state.filterWasher = !state.filterWasher; renderExplorer(); };
+    if ($('fFurnishedBtn')) $('fFurnishedBtn').onclick = () => { state.filterFurnished = !state.filterFurnished; renderExplorer(); };
     if ($('fHideSeenBtn')) $('fHideSeenBtn').onclick = () => { state.filterHideSeen = !state.filterHideSeen; renderExplorer(); };
     if ($('fOnlyNewBtn')) $('fOnlyNewBtn').onclick = () => { state.filterOnlyNew = !state.filterOnlyNew; renderExplorer(); };
     if ($('fPriceDropBtn')) $('fPriceDropBtn').onclick = () => { state.filterPriceDrop = !state.filterPriceDrop; renderExplorer(); };

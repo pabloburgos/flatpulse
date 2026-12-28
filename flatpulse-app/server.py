@@ -51,6 +51,7 @@ from europe_providers import (
     _SEPARATE_ROOM_RENTAL_RX,
     extract_real_bedrooms,
     extract_financial_details,
+    extract_furnishing_details,
     _strip_html,
 )
 from cache_db import (
@@ -1309,6 +1310,12 @@ def _enrich_flat_bedrooms(f, default_cc="PL", extra_desc="", detail_env=None):
         out.update(fin)
         area_v = max(1, int(round(float(out.get("area_m2") or 40))))
         out["price_per_m2_pln"] = round(float(fin["total_pln"]) / area_v, 1)
+    furn = extract_furnishing_details(
+        title_txt,
+        best_desc,
+        platform_key=str(out.get("platform_key") or out.get("platform") or ""),
+    )
+    out.update(furn)
     return out
 
 
@@ -1885,7 +1892,7 @@ def search_europe_city(
             "bed_type": "mixed",
             "dishwasher": bool(flags["has_dw"]),
             "washer": bool(flags["has_w"]),
-            "furnished": True,
+            **extract_furnishing_details(p["title"], p["description"], platform_key=plat_key, attrs_text=p.get("attrs") or ""),
             "total_pln": total_pln,
             "rent_pln": int(round(base)),
             "bills_pln": fin["bills_pln"],
@@ -2690,6 +2697,7 @@ def fetch_listing_detail(url, target="es", title=""):
     full_desc = _clean_description_for_display(str(full_desc or "").strip(), target=target)
     bed_info = None
     fin_info = None
+    furn_info = None
     try:
         row_match = get_listing_by_slug_or_id(compute_listing_slug(raw_u))
         cid_m = str((row_match or {}).get("city_id") or "warsaw").lower()
@@ -2697,6 +2705,11 @@ def fetch_listing_detail(url, target="es", title=""):
         rm_m = int((row_match or {}).get("rooms") or 1)
         if full_desc:
             bed_info = extract_real_bedrooms(title or (row_match or {}).get("raw_title") or "", full_desc, rooms=rm_m, cc=cc_m, has_salon=bool((row_match or {}).get("has_salon")))
+        furn_info = extract_furnishing_details(
+            title or ((row_match or {}).get("raw_title") or ""),
+            full_desc or str((row_match or {}).get("description") or ""),
+            platform_key=str((row_match or {}).get("platform_key") or (row_match or {}).get("platform") or ""),
+        )
         if row_match and int(round(float(row_match.get("rent_pln") or 0))) > 0:
             fin_info = extract_financial_details(
                 title or row_match.get("raw_title") or "",
@@ -2743,6 +2756,8 @@ def fetch_listing_detail(url, target="es", title=""):
         resp["room_layout_label"] = bed_info["room_layout_label"]
     if fin_info:
         resp.update(fin_info)
+    if furn_info:
+        resp.update(furn_info)
     return resp
 
 
