@@ -49,6 +49,7 @@ from europe_providers import (
     _SALON_RX,
     _PRIVATE_ROOM_RX,
     _SEPARATE_ROOM_RENTAL_RX,
+    extract_real_bedrooms,
     _strip_html,
 )
 from cache_db import (
@@ -470,7 +471,7 @@ def translate_text(text, target="es"):
     clean = _clean_description_for_display(text, target=tl)
     if not clean:
         return {"ok": True, "translated": "", "source_lang": "auto", "target": tl, "provider": "none", "cached": True}
-    cache_key = f"v3:{tl}:{hashlib.sha1(clean.encode('utf-8')).hexdigest()}"
+    cache_key = f"v4:{tl}:{hashlib.sha1(clean.encode('utf-8')).hexdigest()}"
     with _TRANS_LOCK:
         _load_trans_cache_locked()
         if cache_key in _TRANS_CACHE:
@@ -493,7 +494,7 @@ def translate_text(text, target="es"):
     detected = "auto"
     used_provider = "none"
 
-    # Build batches of consecutive non-blank line bodies joined by '\n' (<= 360 chars)
+    # Large batches (<= 1350 chars) minimize external HTTP calls & prevent 429/timeouts
     batches = []
     cur_batch = []
     cur_len = 0
@@ -514,7 +515,7 @@ def translate_text(text, target="es"):
             out_lines[idx] = f"{pref}{body}"
             continue
         add_len = len(body) + (1 if cur_batch else 0)
-        if cur_batch and cur_len + add_len > 360:
+        if cur_batch and cur_len + add_len > 1350:
             batches.append(cur_batch)
             cur_batch = [item]
             cur_len = len(body)
@@ -524,64 +525,116 @@ def translate_text(text, target="es"):
     if cur_batch:
         batches.append(cur_batch)
 
-    for batch in batches:
-        # Single long line (>360 chars) -> sentence-chunk cleanly
-        if len(batch) == 1 and len(batch[0][2]) > 360:
-            idx, pref, body, _ = batch[0]
-            sub_chunks = _chunk_text_sentences(body, max_len=360)
-            tr_parts = []
-            for sc in sub_chunks:
-                tr_s, sl, prov = _translate_chunk_online(sc, tl)
-                if not tr_s:
-                    return {
-                        "ok": False,
-                        "translated": clean,
-                        "source_lang": detected,
-                        "target": tl,
-                        "provider": "fallback",
-                        "cached": False,
-                    }
-                tr_parts.append(tr_s)
-                if detected == "auto" and sl:
-                    detected = sl
-                used_provider = prov
-            joined_tr = " ".join(tr_parts).strip()
-            out_lines[idx] = f"{pref}{_restore_line_casing(body, joined_tr)}"
-            continue
+    # Merge consecutive small batches separated by blank lines into super-chunks (<= 1350 chars)
+    # so a typical 1,500-char listing translates in 1-2 fast HTTP requests!
+    def _group_batches(batch_list, max_chars=1350):
+        grouped = []
+        cur = []
+        cur_sz = 0
+        for b in batch_list:
+            b_txt = "\n".join(it[2] for it in b)
+            add_sz = len(b_txt) + (2 if cur else 0)
+            if cur and cur_sz + add_sz > max_chars:
+                grouped.append(cur)
+                cur = [b]
+                cur_sz = len(b_txt)
+            else:
+                cur.append(b)
+                cur_sz += add_sz
+        if cur:
+            grouped.append(cur)
+        return grouped
 
-        batch_text = "\n".join(it[2] for it in batch)
-        tr_batch, sl, prov = _translate_chunk_online(batch_text, tl)
-        if not tr_batch:
-            return {
-                "ok": False,
-                "translated": clean,
-                "source_lang": detected,
-                "target": tl,
-                "provider": "fallback",
-                "cached": False,
-            }
-        if detected == "auto" and sl:
-            detected = sl
-        used_provider = prov
+    cache_key = f"v4:{tl}:{hashlib.sha1(clean.encode('utf-8')).hexdigest()}"
+    with _TRANS_LOCK:
+        _load_trans_cache_locked()
+        if cache_key in _TRANS_CACHE:
+            entry = dict(_TRANS_CACHE[cache_key])
+            entry["cached"] = True
+            return entry
 
-        tr_lines = tr_batch.replace("\r\n", "\n").split("\n")
-        if len(tr_lines) == len(batch):
-            for (idx, pref, body, _), tr_ln in zip(batch, tr_lines):
-                out_lines[idx] = f"{pref}{_restore_line_casing(body, tr_ln.strip())}"
-        else:
-            # Provider merged or split lines -> translate each line individually to guarantee 1:1 formatting!
-            for idx, pref, body, _ in batch:
-                tr_one, sl1, prov1 = _translate_chunk_online(body, tl)
-                final_body = tr_one.strip() if tr_one else body
-                if detected == "auto" and sl1:
-                    detected = sl1
-                if prov1 and prov1 != "none":
-                    used_provider = prov1
-                out_lines[idx] = f"{pref}{_restore_line_casing(body, final_body)}"
+    def _safe_tr_fail():
+        # NEVER put raw untranslated text into `translated`!
+        return {
+            "ok": False,
+            "translated": "",
+            "source_lang": detected,
+            "target": tl,
+            "provider": "fallback",
+            "cached": False,
+        }
 
+    super_groups = _group_batches(batches, max_chars=1350)
+    for sg in super_groups:
+        # Join paragraph batches with sentinel blank lines "\n\n"
+        para_texts = []
+        for b in sg:
+            para_texts.append("\n".join(it[2] for it in b))
+        sg_text = "\n\n".join(para_texts)
+        if len(sg_text) <= 1400:
+            tr_sg, sl, prov = _translate_chunk_online(sg_text, tl)
+            if not tr_sg:
+                return _safe_tr_fail()
+            if detected == "auto" and sl:
+                detected = sl
+            used_provider = prov
+            tr_paras = re.split(r"\n\s*\n", tr_sg.replace("\r\n", "\n").strip())
+            if len(tr_paras) == len(sg):
+                for b, tr_p in zip(sg, tr_paras):
+                    tr_lns = [ln.strip() for ln in tr_p.split("\n")]
+                    if len(tr_lns) == len(b):
+                        for (idx, pref, body, _), tr_ln in zip(b, tr_lns):
+                            out_lines[idx] = f"{pref}{_restore_line_casing(body, tr_ln)}"
+                    else:
+                        # Cleanly preserve paragraph text on first line without firing 15 single-line HTTP calls!
+                        joined_orig = " ".join(it[2] for it in b)
+                        out_lines[b[0][0]] = f"{b[0][1]}{_restore_line_casing(joined_orig, tr_p.strip())}"
+                        for it_rest in b[1:]:
+                            out_lines[it_rest[0]] = None
+                continue
+            # Fallback: translate each paragraph in this super-group (still max 2-4 calls, NEVER per-line storm)
+            if len(sg) == 1:
+                b = sg[0]
+                out_lines[b[0][0]] = f"{b[0][1]}{_restore_line_casing(b[0][2], tr_sg.strip())}"
+                for it_rest in b[1:]:
+                    out_lines[it_rest[0]] = None
+                continue
+
+        for b in sg:
+            b_txt = "\n".join(it[2] for it in b)
+            if len(b) == 1 and len(b[0][2]) > 1200:
+                idx, pref, body, _ = b[0]
+                sub_chunks = _chunk_text_sentences(body, max_len=1100)
+                tr_parts = []
+                for sc in sub_chunks:
+                    tr_s, sl, prov = _translate_chunk_online(sc, tl)
+                    if not tr_s:
+                        return _safe_tr_fail()
+                    tr_parts.append(tr_s)
+                    if detected == "auto" and sl:
+                        detected = sl
+                    used_provider = prov
+                out_lines[idx] = f"{pref}{_restore_line_casing(body, ' '.join(tr_parts).strip())}"
+                continue
+            tr_batch, sl, prov = _translate_chunk_online(b_txt, tl)
+            if not tr_batch:
+                return _safe_tr_fail()
+            if detected == "auto" and sl:
+                detected = sl
+            used_provider = prov
+            tr_lines = [ln.strip() for ln in tr_batch.replace("\r\n", "\n").split("\n")]
+            if len(tr_lines) == len(b):
+                for (idx, pref, body, _), tr_ln in zip(b, tr_lines):
+                    out_lines[idx] = f"{pref}{_restore_line_casing(body, tr_ln)}"
+            else:
+                out_lines[b[0][0]] = f"{b[0][1]}{_restore_line_casing(b[0][2], tr_batch.strip())}"
+                for it_rest in b[1:]:
+                    out_lines[it_rest[0]] = None
+
+    final_lines = [ln for ln in out_lines if ln is not None]
     result = {
         "ok": True,
-        "translated": "\n".join(out_lines).strip(),
+        "translated": "\n".join(final_lines).strip(),
         "source_lang": detected,
         "target": tl,
         "provider": used_provider,
@@ -1207,6 +1260,25 @@ def _dedupe_geo_dist_m(lat1, lng1, lat2, lng2):
     return math.hypot(dx, dy)
 
 
+def _enrich_flat_bedrooms(f, default_cc="PL"):
+    cid = str(f.get("city_id") or "warsaw").lower()
+    cc = str((EUROPE_CITY_SLUGS.get(cid) or {}).get("cc") or default_cc).upper()
+    info = extract_real_bedrooms(
+        f.get("raw_title") or f.get("name") or "",
+        f.get("description") or "",
+        rooms=int(f.get("rooms") or 1),
+        cc=cc,
+        has_salon=bool(f.get("has_salon")),
+    )
+    out = dict(f)
+    out["rooms"] = info["rooms"]
+    out["bedrooms"] = info["bedrooms"]
+    out["bedrooms_verified"] = info["bedrooms_verified"]
+    out["has_salon"] = info["has_salon"]
+    out["room_layout_label"] = info["room_layout_label"]
+    return out
+
+
 def _dedupe_cross_portal_flats(flats):
     """Strictly cluster identical listings across portals, keeping cheapest / 0%-commission."""
     n = len(flats or [])
@@ -1394,6 +1466,7 @@ def search_europe_city(
                         if not _SEPARATE_ROOM_RENTAL_RX.search(f"{r.get('raw_title') or ''} {r.get('name') or ''}\n{r.get('description') or ''}")
                     ]
                 rows = enrich_flats_with_history(rows)
+                rows = [_enrich_flat_bedrooms(r) for r in rows]
                 rows, deduped_cnt = _dedupe_cross_portal_flats(rows)
                 pmeta = get_pool_meta(pool_key) or {}
                 seed_p = list((pmeta.get("providers") or {}).keys())
@@ -1443,6 +1516,7 @@ def search_europe_city(
             and _is_available_for_dates(str(f.get("available_from") or ""), ci, fx)
         ]
         filtered = enrich_flats_with_history(filtered)
+        filtered = [_enrich_flat_bedrooms(r) for r in filtered]
         filtered, eu_deduped = _dedupe_cross_portal_flats(filtered)
         # Recompute provider counts after strict price/type/rooms/date filtering
         post_providers = _build_provider_counts(filtered, seed_keys=(eu_providers or {}).keys())
@@ -1821,6 +1895,7 @@ def search_europe_city(
         if min_pln_loose <= int(f.get("total_pln", 0)) <= ret_max_pln
     ]
     all_flats = enrich_flats_with_history(all_flats)
+    all_flats = [_enrich_flat_bedrooms(r) for r in all_flats]
     all_flats, pl_deduped = _dedupe_cross_portal_flats(all_flats)
     post_providers = _build_provider_counts(all_flats, seed_keys=providers_count.keys())
     payload = {
@@ -2521,11 +2596,12 @@ def fetch_listing_detail(url, target="es", title=""):
             photos_login_gated = True
 
     full_desc = _clean_description_for_display(str(full_desc or "").strip(), target=target)
-    tr_desc_res = translate_text(full_desc, target=target) if full_desc else {"translated": "", "source_lang": "auto", "provider": "none", "cached": True}
-    tr_title_res = translate_text(title, target=target) if str(title or "").strip() else {"translated": ""}
-    tr_desc = tr_desc_res.get("translated", full_desc)
+    tr_desc_res = translate_text(full_desc, target=target) if full_desc else {"ok": False, "translated": "", "source_lang": "auto", "provider": "none", "cached": True}
+    tr_title_res = translate_text(title, target=target) if str(title or "").strip() else {"ok": False, "translated": ""}
+    tr_desc = tr_desc_res.get("translated", "") if tr_desc_res.get("ok") else ""
+    tr_title = tr_title_res.get("translated", "") if tr_title_res.get("ok") else ""
     return {
-        "ok": bool(full_desc or gallery),
+        "ok": True,
         "url": raw_u,
         "cached": detail_cached,
         "target": target,
@@ -2536,7 +2612,7 @@ def fetch_listing_detail(url, target="es", title=""):
         "translated": tr_desc,
         "translated_description": tr_desc,
         "original_title": str(title or "").strip(),
-        "translated_title": tr_title_res.get("translated", str(title or "").strip()),
+        "translated_title": tr_title,
         "gallery": gallery,
         "photos_login_gated": bool(photos_login_gated),
     }
@@ -3396,6 +3472,67 @@ def analyze_image_corners(urls):
     return {"ok": True, "corners": corners}
 
 
+def compute_price_histogram(city_id="warsaw", property_type="entire", people=3, per_person=True, min_rooms=0, bedrooms_only=False, curr="EUR"):
+    cid = str(city_id or "warsaw").lower().strip()
+    pt_norm = _normalize_property_type(property_type)
+    ppl = max(1, int(people or 1))
+    eff_rm = max(int(min_rooms or 0), ppl if (pt_norm == "entire" and int(min_rooms or 0) <= 0) else 1)
+    curr_u = str(curr or "EUR").upper().strip()
+    fx = fetch_fx_latest().get("rates_from_pln") or _FX_STATIC_FROM_PLN
+    rate = float(fx.get(curr_u) or fx.get("EUR") or 0.2267)
+
+    rows = query_listings(cid, property_type=pt_norm, min_rooms=1 if bedrooms_only else eff_rm, min_pln=0, max_pln=45000, max_age_sec=SWR_STALE_TTL_SEC)
+    if not rows:
+        return {"ok": True, "city": cid, "curr": curr_u, "total_count": 0, "min_val": 0, "max_val": 1000, "buckets": [], "prices_sample": []}
+
+    vals = []
+    for r in rows:
+        if pt_norm == "entire" and _SEPARATE_ROOM_RENTAL_RX.search(f"{r.get('raw_title') or ''} {r.get('name') or ''}\n{r.get('description') or ''}"):
+            continue
+        rb = _enrich_flat_bedrooms(r)
+        if pt_norm == "entire" and eff_rm > 1:
+            if bedrooms_only and int(rb.get("bedrooms") or 1) < eff_rm:
+                continue
+            if not bedrooms_only and int(rb.get("rooms") or 1) < eff_rm:
+                continue
+        tot = float(r.get("total_pln") or 0)
+        fee = float(r.get("agency_fee_pln") or 0)
+        eff_pln = tot + fee / 4.0
+        div = ppl if per_person else 1
+        val = (eff_pln / div) * rate
+        if val > 0:
+            vals.append(int(round(val)))
+
+    if not vals:
+        return {"ok": True, "city": cid, "curr": curr_u, "total_count": 0, "min_val": 0, "max_val": 1000, "buckets": [], "prices_sample": []}
+
+    vals.sort()
+    n = len(vals)
+    p98 = vals[min(n - 1, int(n * 0.98))]
+    lo_raw = max(0, (vals[0] // 25) * 25)
+    hi_raw = max(lo_raw + 100, ((p98 + 24) // 25) * 25)
+    num_buckets = 28
+    step = max(1.0, (hi_raw - lo_raw) / num_buckets)
+    buckets = []
+    for i in range(num_buckets):
+        b_lo = lo_raw + i * step
+        b_hi = lo_raw + (i + 1) * step
+        cnt = sum(1 for v in vals if (v >= b_lo and (v < b_hi or i == num_buckets - 1)))
+        buckets.append({"lo": int(round(b_lo)), "hi": int(round(b_hi)), "count": cnt})
+
+    sample = vals if n <= 800 else [vals[int(i * (n - 1) / 799)] for i in range(800)]
+    return {
+        "ok": True,
+        "city": cid,
+        "curr": curr_u,
+        "total_count": n,
+        "min_val": int(lo_raw),
+        "max_val": int(hi_raw),
+        "buckets": buckets,
+        "prices_sample": sample,
+    }
+
+
 class EuroNestHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=APP_DIR, **kwargs)
@@ -3470,6 +3607,23 @@ class EuroNestHandler(SimpleHTTPRequestHandler):
                 "cities_supported": len(EUROPE_CITY_SLUGS),
                 "open_circuits": get_circuit_status(),
             })
+            return
+        if parsed.path == "/api/price_histogram":
+            qs = urllib.parse.parse_qs(parsed.query)
+            city_q = qs.get("city", ["warsaw"])[0].lower().strip()
+            pt_q = qs.get("property_type", ["entire"])[0].strip()
+            curr_q = qs.get("curr", ["EUR"])[0].strip()
+            try:
+                ppl_q = int(qs.get("people", ["3"])[0] or "3")
+                min_rm_q = int(qs.get("min_rooms", ["0"])[0] or "0")
+            except (ValueError, TypeError):
+                ppl_q, min_rm_q = 3, 0
+            per_p_q = qs.get("per_person", ["1"])[0].lower() in ("1", "true", "yes")
+            bed_only_q = qs.get("bedrooms_only", ["0"])[0].lower() in ("1", "true", "yes")
+            self._send_json(200, compute_price_histogram(
+                city_id=city_q, property_type=pt_q, people=ppl_q,
+                per_person=per_p_q, min_rooms=min_rm_q, bedrooms_only=bed_only_q, curr=curr_q,
+            ))
             return
         if parsed.path == "/api/fx/latest":
             self._send_json(200, fetch_fx_latest())

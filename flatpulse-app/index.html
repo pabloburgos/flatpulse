@@ -186,7 +186,8 @@
 
         <div class="popover-panel hidden" id="budgetPopover" role="region" aria-label="Budget and rooms">
           <div class="pop-sec-title" id="popBudgetTitle">Presupuesto</div>
-          <div class="range-inputs-row">
+          <div id="landBudgetHistMount"></div>
+          <div class="range-inputs-row" style="margin-top:8px;">
             <div class="range-box">
               <label for="landMinPrice" id="landMinPriceLbl">Mín.</label>
               <input id="landMinPrice" class="range-num-input" type="number" min="0" step="25" value="0">
@@ -196,10 +197,14 @@
               <input id="landMaxPrice" class="range-num-input" type="number" min="0" step="25" value="450">
             </div>
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;" id="landBudgetPresets"></div>
-          <div style="margin-top:16px;padding-top:10px;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;" id="landBudgetPresets"></div>
+          <div style="margin-top:14px;padding-top:10px;">
             <div class="pop-sec-title" id="popRoomsTitle">Habitaciones</div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;" id="landRoomsGroup"></div>
+            <label class="bedrooms-inline-row" for="landBedroomsOnlyCheck">
+              <span>Solo dormitorios reales <small>(sin contar salón)</small></span>
+              <span class="ios-switch"><input type="checkbox" id="landBedroomsOnlyCheck"><span class="ios-slider"></span></span>
+            </label>
           </div>
         </div>
       </div>
@@ -289,6 +294,7 @@
           <div class="sort-pill-wrap">
             <svg class="sort-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15l5 5 5-5"/><path d="M7 9l5-5 5 5"/></svg>
             <select id="sortFilterSelect" class="pill-select sort-select" aria-label="Sort by">
+              <option value="score" id="optSortScore">Mejor calidad/precio (Erasmus)</option>
               <option value="price_asc" id="optSortAsc">Precio: menor a mayor</option>
               <option value="price_desc" id="optSortDesc">Precio: mayor a menor</option>
               <option value="value" id="optSortVal">Mejor €/m²</option>
@@ -466,68 +472,84 @@
   <div class="dropdown-menu hidden" id="langMenu" role="menu"></div>
   <div class="dropdown-menu hidden" id="currMenu" role="menu"></div>
 
-  <!-- ANCHORED FLOATING FILTERS POPOVER -->
-  <div class="filters-popover hidden" id="filtersDrawer" role="dialog" aria-labelledby="filtersHeading">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <h2 id="filtersHeading" style="font-family:var(--font-display);font-size:1.05rem;font-weight:800;">Filtros</h2>
+  <!-- ANCHORED INLINE POPOVER HOST FOR EXPLORER TOPBAR (EDIT WITHOUT LEAVING!) -->
+  <div class="explorer-pop-backdrop hidden" id="explorerPopBackdrop"></div>
+  <div class="explorer-pop-host hidden" id="explorerPopHost"></div>
+
+  <!-- AIRBNB-STYLE INTERACTIVE FILTERS MODAL -->
+  <div class="filters-modal-backdrop hidden" id="filtersDrawerBackdrop"></div>
+  <div class="filters-popover hidden" id="filtersDrawer" role="dialog" aria-modal="true" aria-labelledby="filtersHeading">
+    <div class="filters-modal-hdr">
+      <h2 id="filtersHeading" class="filters-modal-title">Filtros</h2>
       <button type="button" class="icon-btn" id="closeFiltersBtn" aria-label="Cerrar">✕</button>
     </div>
 
-    <div class="setting-group">
-      <span class="setting-label" id="budgetFilterLbl">Presupuesto</span>
-      <div class="range-inputs-row">
-        <div class="range-box">
-          <label for="drawerMinPrice" id="drawerMinLbl">Mín.</label>
-          <input id="drawerMinPrice" class="range-num-input" type="number" min="0" step="25" value="0">
+    <div class="filters-modal-scroll">
+      <div class="setting-group">
+        <span class="setting-label" id="budgetFilterLbl">Rango de precio</span>
+        <div id="drawerBudgetHistMount"></div>
+        <div class="range-inputs-row" style="margin-top:8px;">
+          <div class="range-box">
+            <label for="drawerMinPrice" id="drawerMinLbl">Mín.</label>
+            <input id="drawerMinPrice" class="range-num-input" type="number" min="0" step="25" value="0">
+          </div>
+          <div class="range-box">
+            <label for="drawerMaxPrice" id="drawerMaxLbl">Máx.</label>
+            <input id="drawerMaxPrice" class="range-num-input" type="number" min="0" step="25" value="450">
+          </div>
         </div>
-        <div class="range-box">
-          <label for="drawerMaxPrice" id="drawerMaxLbl">Máx.</label>
-          <input id="drawerMaxPrice" class="range-num-input" type="number" min="0" step="25" value="450">
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label" id="drawerRoomsLbl">Dormitorios y distribución</span>
+        <div style="display:flex;flex-wrap:wrap;gap:7px;" id="drawerRoomsGroup"></div>
+        <label class="bedrooms-toggle-card" for="drawerBedroomsOnlyCheck">
+          <div class="bedrooms-toggle-txt">
+            <strong>Solo dormitorios reales (sin contar salón)</strong>
+            <span>En Polonia, Alemania, Francia y Chequia «3 hab.» suele incluir el salón.</span>
+          </div>
+          <span class="ios-switch"><input type="checkbox" id="drawerBedroomsOnlyCheck"><span class="ios-slider"></span></span>
+        </label>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label" id="areaRangeLbl">Superficie (m²)</span>
+        <div class="range-inputs-row">
+          <div class="range-box">
+            <label for="minAreaInput" id="areaMinLbl">Mín.</label>
+            <input id="minAreaInput" class="range-num-input" type="number" min="0" step="5" value="0">
+          </div>
+          <div class="range-box">
+            <label for="maxAreaInput" id="areaMaxLbl">Máx.</label>
+            <input id="maxAreaInput" class="range-num-input" type="number" min="0" step="5" value="0" placeholder="∞">
+          </div>
         </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label" id="quickRulesLbl">Comodidades y condiciones</span>
+        <div class="filter-icon-grid">
+          <button type="button" class="filter-toggle-card" id="fNoCommBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg><span id="fNoCommTxt">0% Comisión</span></button>
+          <button type="button" class="filter-toggle-card" id="fNearMetroBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 17l-2 4M16 17l2 4"/></svg><span id="fNearMetroTxt">≤ 10 min Metro</span></button>
+          <button type="button" class="filter-toggle-card" id="fDwBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></svg><span id="fDwTxt">Lavavajillas</span></button>
+          <button type="button" class="filter-toggle-card" id="fWashBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13" r="4"/></svg><span id="fWashTxt">Lavadora</span></button>
+          <button type="button" class="filter-toggle-card" id="f4rBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12v6M21 12v6M3 15h18M5 12V9a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/></svg><span id="f4rTxt">Con Salón / 4+ Hab</span></button>
+          <button type="button" class="filter-toggle-card" id="fHideSeenBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg><span id="fHideSeenTxt">Ocultar ya vistos</span></button>
+          <button type="button" class="filter-toggle-card" id="fOnlyNewBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="fOnlyNewTxt">Solo nuevos (48h)</span></button>
+          <button type="button" class="filter-toggle-card" id="fPriceDropBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 18l-9.5-9.5-5 5L1 6"/><polyline points="17 18 23 18 23 12"/></svg><span id="fPriceDropTxt">Con bajada de precio</span></button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label" id="platformsLbl">Portales</span>
+        <div class="plat-logo-grid" id="platformFilterGroup"></div>
       </div>
     </div>
 
-    <div class="setting-group">
-      <span class="setting-label" id="drawerRoomsLbl">Habitaciones</span>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;" id="drawerRoomsGroup"></div>
+    <div class="filters-modal-foot">
+      <button type="button" class="filters-clear-link" id="drawerResetFiltersBtn">Limpiar filtros</button>
+      <button type="button" class="pill-btn primary-solid" id="drawerApplyFiltersBtn">Mostrar pisos</button>
     </div>
-
-    <div class="setting-group">
-      <span class="setting-label" id="areaRangeLbl">Superficie (m²)</span>
-      <div class="range-inputs-row">
-        <div class="range-box">
-          <label for="minAreaInput" id="areaMinLbl">Mín.</label>
-          <input id="minAreaInput" class="range-num-input" type="number" min="0" step="5" value="0">
-        </div>
-        <div class="range-box">
-          <label for="maxAreaInput" id="areaMaxLbl">Máx.</label>
-          <input id="maxAreaInput" class="range-num-input" type="number" min="0" step="5" value="0" placeholder="∞">
-        </div>
-      </div>
-    </div>
-
-    <div class="setting-group">
-      <span class="setting-label" id="platformsLbl">Plataformas</span>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;" id="platformFilterGroup"></div>
-    </div>
-
-    <div class="setting-group">
-      <span class="setting-label" id="quickRulesLbl">Características</span>
-      <button type="button" class="pill-btn" id="f4rBtn" style="justify-content:flex-start;border-radius:10px;padding:9px 12px;"><span id="f4rTxt">Con Salón / 4+ Hab</span></button>
-      <button type="button" class="pill-btn" id="fNoCommBtn" style="justify-content:flex-start;border-radius:10px;padding:9px 12px;"><span id="fNoCommTxt">0% Comisión</span></button>
-      <button type="button" class="pill-btn" id="fNearMetroBtn" style="justify-content:flex-start;border-radius:10px;padding:9px 12px;"><span id="fNearMetroTxt">≤ 10 min Metro</span></button>
-      <button type="button" class="pill-btn" id="fDwBtn" style="justify-content:flex-start;border-radius:10px;padding:9px 12px;"><span id="fDwTxt">Lavavajillas</span></button>
-      <button type="button" class="pill-btn" id="fWashBtn" style="justify-content:flex-start;border-radius:10px;padding:9px 12px;"><span id="fWashTxt">Lavadora</span></button>
-    </div>
-
-    <div class="setting-group">
-      <span class="setting-label" id="activityFilterLbl">Actividad y precios</span>
-      <button type="button" class="pill-btn" id="fHideSeenBtn" style="justify-content:flex-start;border-radius:10px;padding:9px 12px;"><span id="fHideSeenTxt">Ocultar ya vistos</span></button>
-      <button type="button" class="pill-btn" id="fOnlyNewBtn" style="justify-content:flex-start;border-radius:10px;padding:9px 12px;"><span id="fOnlyNewTxt">Solo nuevos (48h)</span></button>
-      <button type="button" class="pill-btn" id="fPriceDropBtn" style="justify-content:flex-start;border-radius:10px;padding:9px 12px;"><span id="fPriceDropTxt">Con bajada de precio</span></button>
-    </div>
-
-    <button type="button" class="pill-btn primary-solid" id="drawerResetFiltersBtn" style="justify-content:center;border-radius:10px;padding:10px;">Limpiar filtros</button>
   </div>
 
   <!-- COMPARE DOCK -->

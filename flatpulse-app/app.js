@@ -280,6 +280,7 @@
     filterHideSeen: false,
     filterOnlyNew: false,
     filterPriceDrop: false,
+    bedroomsOnly: false,
     filterFavsOnly: false,
     filterPlatforms: new Set(),
     minEur: 0,
@@ -723,7 +724,7 @@
   }
 
   async function fetchListingTranslation(text, targetLang) {
-    const key = `${targetLang}:${text.length}:${hashTextShort(text)}`;
+    const key = `v4:${targetLang}:${text.length}:${hashTextShort(text)}`;
     if (translationCache.has(key)) return translationCache.get(key);
     const res = await fetch(`${getApiBase()}/api/translate`, {
       method: 'POST',
@@ -732,6 +733,7 @@
     });
     if (!res.ok) throw new Error('translate_failed');
     const data = await res.json();
+    if (data && data.ok === false) throw new Error('translate_provider_failed');
     const translated = (data && typeof data.translated === 'string' && data.translated.trim())
       ? data.translated.trim()
       : (data && typeof data.text === 'string' && data.text.trim() ? data.text.trim() : '');
@@ -915,6 +917,183 @@
     if ($('maxAreaInput') && document.activeElement !== $('maxAreaInput')) $('maxAreaInput').value = state.maxArea ? String(state.maxArea) : '';
   }
 
+  const histogramCache = new Map();
+  let activeExplorerInlinePop = null;
+
+  function computeLocalHistogramData(cityId, currCode) {
+    const rate = RATES_FROM_PLN[currCode] || RATES_FROM_PLN.EUR;
+    const effMinRooms = getEffectiveMinRooms();
+    const div = state.perPerson ? Math.max(1, state.people) : 1;
+    const vals = [];
+    FLATS.forEach((a) => {
+      if ((a.city_id || 'warsaw') !== cityId) return;
+      if (state.propertyType === 'entire' && ['privateRoom', 'studio', 'residence'].includes(a.property_type)) return;
+      if (state.propertyType === 'privateRoom' && a.property_type && a.property_type !== 'privateRoom') return;
+      if (state.propertyType === 'studio' && a.property_type && a.property_type !== 'studio') return;
+      if (state.propertyType === 'entire' && effMinRooms > 1) {
+        const rmCheck = state.bedroomsOnly ? Number(a.bedrooms || a.rooms) : Number(a.rooms);
+        if (rmCheck < effMinRooms) return;
+      }
+      const v = Math.round((effectiveMonthlyPln(a) / div) * rate);
+      if (v > 0) vals.push(v);
+    });
+    if (!vals.length) return { total_count: 0, min_val: 0, max_val: 1000, buckets: [], prices_sample: [] };
+    vals.sort((a, b) => a - b);
+    const p98 = vals[Math.min(vals.length - 1, Math.floor(vals.length * 0.98))];
+    const lo = Math.max(0, Math.floor(vals[0] / 25) * 25);
+    const hi = Math.max(lo + 100, Math.ceil(p98 / 25) * 25);
+    const numB = 28;
+    const step = Math.max(1, (hi - lo) / numB);
+    const buckets = Array.from({ length: numB }, (_, i) => {
+      const bLo = lo + i * step;
+      const bHi = lo + (i + 1) * step;
+      const count = vals.filter((v) => v >= bLo && (v < bHi || i === numB - 1)).length;
+      return { lo: Math.round(bLo), hi: Math.round(bHi), count };
+    });
+    return { total_count: vals.length, min_val: lo, max_val: hi, buckets, prices_sample: vals };
+  }
+
+  function fetchCityPriceHistogram(cb) {
+    const cityId = state.cityId || 'warsaw';
+    const effRm = getEffectiveMinRooms();
+    const key = `${cityId}:${state.propertyType}:${state.people}:${state.perPerson ? 1 : 0}:${effRm}:${state.bedroomsOnly ? 1 : 0}:${state.curr}`;
+    const local = computeLocalHistogramData(cityId, state.curr);
+    if (local.total_count >= 12) cb(local);
+    if (histogramCache.has(key)) {
+      cb(histogramCache.get(key));
+      return;
+    }
+    if (!hasLiveBackend()) {
+      cb(local);
+      return;
+    }
+    const qs = new URLSearchParams({
+      city: cityId,
+      property_type: state.propertyType,
+      people: String(state.people),
+      per_person: state.perPerson ? '1' : '0',
+      min_rooms: String(effRm),
+      bedrooms_only: state.bedroomsOnly ? '1' : '0',
+      curr: state.curr
+    });
+    fetch(`${getApiBase()}/api/price_histogram?${qs.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || !Array.isArray(data.buckets)) return;
+        histogramCache.set(key, data);
+        cb(data);
+      })
+      .catch(() => cb(local));
+  }
+
+  function mountHistogramBudgetWidget(mountId) {
+    const mount = $(mountId);
+    if (!mount) return;
+    const renderWithData = (data) => {
+      if (!$(mountId)) return;
+      const buckets = (data && data.buckets) || [];
+      const minBound = Number(data && data.min_val) || 0;
+      const maxBound = Math.max(minBound + 100, Number(data && data.max_val) || 1000);
+      const sample = (data && Array.isArray(data.prices_sample)) ? data.prices_sample : [];
+      const sym = CURR_SYMBOLS[state.curr] || '€';
+      const city = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
+      const cityName = getCityDisplayName(city);
+      const curMin = Math.max(minBound, Math.min(maxBound, eurToCurr(state.minEur || 0)));
+      const curMax = state.maxEur >= 9000 ? maxBound : Math.max(curMin, Math.min(maxBound, eurToCurr(state.maxEur)));
+
+      if (!buckets.length) {
+        mount.innerHTML = '';
+        return;
+      }
+      const maxCnt = Math.max(1, ...buckets.map((b) => b.count || 0));
+      const countInRange = (loV, hiV) => {
+        if (!sample.length) return Number(data.total_count || 0);
+        const hiEff = hiV >= maxBound ? Infinity : hiV;
+        return sample.filter((v) => v >= loV && v <= hiEff).length;
+      };
+      const pct = (v) => Math.max(0, Math.min(100, ((v - minBound) / Math.max(1, maxBound - minBound)) * 100));
+
+      mount.innerHTML = `
+        <div class="hist-slider-box">
+          <div class="hist-head-row">
+            <span class="hist-count-badge num" data-hist-count>~${countInRange(curMin, curMax)} pisos en ${escapeHtml(cityName)}</span>
+            <span class="hist-tooltip num" data-hist-tip></span>
+          </div>
+          <div class="hist-bars">
+            ${buckets.map((b) => {
+              const hPct = b.count > 0 ? Math.max(10, Math.round((b.count / maxCnt) * 100)) : 4;
+              const inR = b.hi >= curMin && b.lo <= curMax;
+              return `<span class="hist-bar ${inR ? 'in-range' : ''}" data-lo="${b.lo}" data-hi="${b.hi}" data-cnt="${b.count}" style="height:${hPct}%;"></span>`;
+            }).join('')}
+          </div>
+          <div class="hist-range-wrap">
+            <span class="hist-track-bg"></span>
+            <span class="hist-track-fill" data-hist-fill style="left:${pct(curMin)}%;width:${Math.max(0, pct(curMax) - pct(curMin))}%;"></span>
+            <input type="range" class="hist-range-input" data-hist-min min="${minBound}" max="${maxBound}" step="10" value="${curMin}" aria-label="Precio mínimo">
+            <input type="range" class="hist-range-input" data-hist-max min="${minBound}" max="${maxBound}" step="10" value="${curMax}" aria-label="Precio máximo">
+          </div>
+        </div>
+      `;
+
+      const minEl = mount.querySelector('[data-hist-min]');
+      const maxEl = mount.querySelector('[data-hist-max]');
+      const fillEl = mount.querySelector('[data-hist-fill]');
+      const countEl = mount.querySelector('[data-hist-count]');
+      const tipEl = mount.querySelector('[data-hist-tip]');
+      const barEls = Array.from(mount.querySelectorAll('.hist-bar'));
+
+      const paintRange = (loV, hiV) => {
+        if (fillEl) {
+          fillEl.style.left = `${pct(loV)}%`;
+          fillEl.style.width = `${Math.max(0, pct(hiV) - pct(loV))}%`;
+        }
+        barEls.forEach((b) => {
+          const bLo = Number(b.getAttribute('data-lo'));
+          const bHi = Number(b.getAttribute('data-hi'));
+          b.classList.toggle('in-range', bHi >= loV && bLo <= hiV);
+        });
+        if (countEl) {
+          const n = countInRange(loV, hiV);
+          const cap = hiV >= maxBound ? '+' : '';
+          countEl.textContent = `~${n} pisos${cap ? ' (' + cityName + ')' : ' en ' + cityName}`;
+        }
+      };
+
+      const commitRange = (loV, hiV) => {
+        state.minEur = loV <= minBound ? 0 : currToEur(loV);
+        state.maxEur = hiV >= maxBound ? 9999 : currToEur(hiV);
+        syncBudgetInputs();
+        updateSearchSummaries();
+        if (!$('appView').classList.contains('hidden')) renderExplorer();
+      };
+
+      if (minEl && maxEl) {
+        minEl.addEventListener('input', () => {
+          let lo = Number(minEl.value);
+          const hi = Number(maxEl.value);
+          if (lo > hi - 20) { lo = Math.max(minBound, hi - 20); minEl.value = String(lo); }
+          paintRange(lo, hi);
+          commitRange(lo, hi);
+        });
+        maxEl.addEventListener('input', () => {
+          const lo = Number(minEl.value);
+          let hi = Number(maxEl.value);
+          if (hi < lo + 20) { hi = Math.min(maxBound, lo + 20); maxEl.value = String(hi); }
+          paintRange(lo, hi);
+          commitRange(lo, hi);
+        });
+      }
+      barEls.forEach((b) => {
+        b.addEventListener('mouseenter', () => {
+          if (tipEl) tipEl.textContent = `${b.getAttribute('data-lo')}–${b.getAttribute('data-hi')} ${sym} · ${b.getAttribute('data-cnt')} pisos`;
+        });
+        b.addEventListener('mouseleave', () => { if (tipEl) tipEl.textContent = ''; });
+      });
+    };
+
+    fetchCityPriceHistogram(renderWithData);
+  }
+
   function renderBudgetPopover() {
     const presetsEur = [350, 450, 600, 9999];
     $('landBudgetPresets').innerHTML = presetsEur.map((val) => {
@@ -923,6 +1102,9 @@
       return `<button type="button" class="pill-btn ${active ? 'active' : ''}" data-budget-preset="${val}">${label}</button>`;
     }).join('');
     renderRoomsGroupHTML('landRoomsGroup');
+    if ($('landBedroomsOnlyCheck')) $('landBedroomsOnlyCheck').checked = Boolean(state.bedroomsOnly);
+    if ($('drawerBedroomsOnlyCheck')) $('drawerBedroomsOnlyCheck').checked = Boolean(state.bedroomsOnly);
+    mountHistogramBudgetWidget('landBudgetHistMount');
   }
 
   function renderRoomsGroupHTML(targetId) {
@@ -1049,8 +1231,22 @@
     }
 
     const existingIds = new Set(matched.map((c) => c.id));
+    const knownNameCc = new Set();
+    CITIES.forEach((c) => {
+      const cc = String(c.cc || '').toUpperCase();
+      [c.en, c.native, ...Object.values(c.names || {}), ...(c.aliases || [])].forEach((nm) => {
+        const nk = normText(nm);
+        if (nk) knownNameCc.add(`${nk}|${cc}`);
+      });
+    });
+    const isNearKnownCity = (lat, lng, list) => list.some((c) => isFinite(c.lat) && isFinite(c.lng) && distanceMeters(lat, lng, c.lat, c.lng) < 25000);
     const extras = qNorm && liveCityResults.length
-      ? liveCityResults.filter((c) => !existingIds.has(c.id))
+      ? liveCityResults.filter((c) => {
+          if (existingIds.has(c.id)) return false;
+          if (knownNameCc.has(`${normText(c.en)}|${String(c.cc || '').toUpperCase()}`)) return false;
+          if (isNearKnownCity(c.lat, c.lng, matched)) return false;
+          return true;
+        })
       : [];
 
     const combined = matched.concat(extras);
@@ -1059,14 +1255,14 @@
         <span class="city-row-left">
           ${svgFlag(c.cc)}
           <span class="city-primary">${escapeHtml(getCityDisplayName(c))}</span>
-          ${c._liveGeo ? '<span class="city-live-badge">OSM</span>' : ''}
         </span>
         <span class="city-cc-tag">${escapeHtml(c.cc)}</span>
       </button>
     `).join('') : `<div style="padding:10px;color:var(--text-muted);font-size:0.82rem;grid-column:1/-1;">${t('noResults')}</div>`;
 
-    // Live Europe-wide geocoder fallback (Photon / OpenStreetMap) for any town/city
-    if (qNorm.length >= 3 && matched.length < 5 && lastCityGeoQuery !== qNorm) {
+    // Only call Photon fallback if curated registry has NO exact match and fewer than 3 hits
+    const hasExactCurated = matched.some((c) => [c.en, c.native, ...Object.values(c.names || {})].some((nm) => normText(nm) === qNorm));
+    if (qNorm.length >= 3 && !hasExactCurated && matched.length < 3 && lastCityGeoQuery !== qNorm) {
       clearTimeout(cityGeoTimer);
       cityGeoTimer = setTimeout(() => {
         if (cityGeoAbort) { try { cityGeoAbort.abort(); } catch {} }
@@ -1089,20 +1285,18 @@
               const name = String(p.name || '').trim();
               const cc = String(p.countrycode || 'EU').toUpperCase();
               if (!name || cc.length !== 2) return;
+              const nKey = `${normText(name)}|${cc}`;
+              if (knownNameCc.has(nKey)) return;
+              const lat = Math.round(coords[1] * 10000) / 10000;
+              const lng = Math.round(coords[0] * 10000) / 10000;
+              if (isNearKnownCity(lat, lng, CITIES) || isNearKnownCity(lat, lng, out)) return;
               const slug = `${name}-${cc}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
               if (seen.has(slug)) return;
               seen.add(slug);
               out.push({
-                id: slug,
-                cc,
-                lat: Math.round(coords[1] * 10000) / 10000,
-                lng: Math.round(coords[0] * 10000) / 10000,
-                active: true,
-                flatCount: 0,
-                avgPriceEur: 340,
-                portals: CORE_EU_PLATFORMS,
-                en: name,
-                native: name,
+                id: slug, cc, lat, lng,
+                active: true, flatCount: 0, avgPriceEur: 340, portals: CORE_EU_PLATFORMS,
+                en: name, native: name,
                 names: { es: name, en: name, pl: name, fr: name, de: name, it: name, pt: name, nl: name },
                 aliases: [p.state || '', p.country || ''].filter(Boolean),
                 _liveGeo: true
@@ -1202,7 +1396,7 @@
     $('platformFilterGroup').innerHTML = activePlats.map((p) => {
       const count = cityFlats.filter((a) => a.platform_key === p).length;
       const active = state.filterPlatforms.has(p);
-      return `<button type="button" class="pill-btn ${active ? 'active' : ''}" data-plat-toggle="${p}">${p} <span class="num" style="opacity:0.75;">${count}</span></button>`;
+      return `<button type="button" class="plat-logo-chip ${active ? 'active' : ''}" data-plat-toggle="${escapeHtml(p)}" title="${escapeHtml(p)}">${getPortalMonochromeLogoHTML(p, true)}<span class="num" style="opacity:0.75;">${count}</span></button>`;
     }).join('');
   }
 
@@ -1329,7 +1523,7 @@
           <div class="card-line-2">${apt.district || ''}${apt.metro_station && apt.metro_walk_min ? ` · Metro ${apt.metro_station} (${apt.metro_walk_min} min)` : ''}</div>
 
           <div class="card-line-3 num">
-            <span>${fmtArea(apt.area_m2)} · ${apt.rooms} ${t('rooms')} · ${fmtMoneyPerM2(effPln, apt.area_m2)}</span>
+            <span>${fmtArea(apt.area_m2)} · ${escapeHtml(apt.room_layout_label || `${apt.rooms} ${t('rooms')}`)} · ${fmtMoneyPerM2(effPln, apt.area_m2)}</span>
             <span class="card-stay-total">${fmtMoneyFromPln(stayPln)}</span>
           </div>
         </div>
@@ -1468,7 +1662,10 @@
       if (state.minEur > 0 && eurCheck < state.minEur - 0.5) return false;
       if (state.maxEur < 9000 && eurCheck > state.maxEur + 0.5) return false;
       const effMinRooms = getEffectiveMinRooms();
-      if ((state.propertyType === 'entire' || state.minRooms > 1) && effMinRooms > 1 && Number(a.rooms) < effMinRooms) return false;
+      if ((state.propertyType === 'entire' || state.minRooms > 1) && effMinRooms > 1) {
+        const rmActual = state.bedroomsOnly ? Number(a.bedrooms || a.rooms) : Number(a.rooms);
+        if (rmActual < effMinRooms) return false;
+      }
       if (state.minArea > 0 && a.area_m2 < state.minArea) return false;
       if (state.maxArea > 0 && a.area_m2 > state.maxArea) return false;
       if (state.filterSalon4r && !(a.has_salon || a.rooms >= 4)) return false;
@@ -1495,7 +1692,27 @@
       return true;
     });
 
+    const cityMediansCache = new Map();
+    const getCityMedians = (cid, pt) => {
+      const k = `${cid}|${pt}`;
+      if (cityMediansCache.has(k)) return cityMediansCache.get(k);
+      const grp = FLATS.filter((f) => (f.city_id || 'warsaw') === cid && (!pt || f.property_type === pt));
+      const sqmArr = grp.map((f) => effectiveMonthlyPln(f) / Math.max(Number(f.area_m2 || 40), 1)).sort((x, y) => x - y);
+      const totArr = grp.map((f) => effectiveMonthlyPln(f)).sort((x, y) => x - y);
+      const med = {
+        sqm: sqmArr.length ? sqmArr[Math.floor(sqmArr.length / 2)] : 70,
+        eff: totArr.length ? totArr[Math.floor(totArr.length / 2)] : 4200
+      };
+      cityMediansCache.set(k, med);
+      return med;
+    };
+
     list.sort((a, b) => {
+      if (state.sortBy === 'score') {
+        const mA = getCityMedians(a.city_id || 'warsaw', a.property_type);
+        const mB = getCityMedians(b.city_id || 'warsaw', b.property_type);
+        return computeErasmusIntelligence(b, mB).score - computeErasmusIntelligence(a, mA).score;
+      }
       if (state.sortBy === 'price_desc') return effectiveMonthlyPln(b) - effectiveMonthlyPln(a);
       if (state.sortBy === 'value') return (effectiveMonthlyPln(a) / Math.max(a.area_m2, 1)) - (effectiveMonthlyPln(b) / Math.max(b.area_m2, 1));
       if (state.sortBy === 'largest') return b.area_m2 - a.area_m2;
@@ -3868,8 +4085,16 @@
       state.filterSalon4r, state.filterNoComm, state.filterNearMetro,
       state.filterDishwasher, state.filterWasher,
       state.filterHideSeen, state.filterOnlyNew, state.filterPriceDrop,
+      state.bedroomsOnly,
       state.minRooms > 0, state.minArea > 0, state.maxArea > 0
     ].filter(Boolean).length + state.filterPlatforms.size;
+
+    if ($('drawerBedroomsOnlyCheck')) $('drawerBedroomsOnlyCheck').checked = Boolean(state.bedroomsOnly);
+    if ($('landBedroomsOnlyCheck')) $('landBedroomsOnlyCheck').checked = Boolean(state.bedroomsOnly);
+    if ($('drawerApplyFiltersBtn')) {
+      const cnt = getFilteredFlats({ ignoreMapBounds: true }).length;
+      $('drawerApplyFiltersBtn').textContent = `Mostrar ${cnt} pisos`;
+    }
 
     $('activeFilterCount').textContent = String(activeCount);
     $('activeFilterCount').classList.toggle('hidden', activeCount === 0);
@@ -4200,6 +4425,7 @@
     state.filterHideSeen = false;
     state.filterOnlyNew = false;
     state.filterPriceDrop = false;
+    state.bedroomsOnly = false;
     state.filterFavsOnly = false;
     state.filterPlatforms.clear();
     state.minEur = 0;
@@ -5052,6 +5278,103 @@
       .catch(() => {});
   }
 
+  function computeErasmusIntelligence(apt, medians) {
+    const effPln = effectiveMonthlyPln(apt);
+    const area = Math.max(Number(apt.area_m2 || 40), 1);
+    const sqm = effPln / area;
+    const medSqm = (medians && medians.sqm) || sqm;
+    const medEff = (medians && medians.eff) || effPln;
+    const ratio = sqm / Math.max(medSqm, 1);
+    const priceScore = ratio <= 0.72 ? 35 : (ratio <= 0.88 ? 31 : (ratio <= 1.02 ? 25 : (ratio <= 1.18 ? 18 : (ratio <= 1.38 ? 12 : 7))));
+    const walk = Number(apt.metro_walk_min || 0);
+    const transitScore = walk <= 0 ? 12 : (walk <= 5 ? 25 : (walk <= 10 ? 20 : (walk <= 15 ? 15 : (walk <= 25 ? 9 : 4))));
+    const termsScore = (apt.no_commission ? 15 : 0) + (apt.washer ? 5 : 0) + (apt.dishwasher ? 5 : 0);
+    const ppl = Math.max(1, state.people || 1);
+    const perPersArea = area / ppl;
+    const beds = Number(apt.bedrooms || apt.rooms || 1);
+    const spaceScore = (perPersArea >= 18 ? 10 : (perPersArea >= 14 ? 7 : 4)) + (beds >= ppl ? 5 : 1);
+    const score = Math.max(0, Math.min(100, Math.round(priceScore + transitScore + termsScore + spaceScore)));
+
+    const txt = `${apt.name || ''}\n${apt.description || ''}`;
+    const flags = [];
+    const fee = getBookingFeePln(apt);
+    const rent = Number(apt.rent_pln || 2000);
+    if (fee >= rent * 0.85 && fee > 100) {
+      flags.push({ level: 'danger', title: 'Comisión de agencia alta', detail: `Aprox. ${fmtMoneyFromPln(fee, false)} (≈ 1 mensualidad o más).` });
+    }
+    if (/min(?:imum|\.)?\s*12\s*(?:mies|m-cy|month|mes|monat)|na\s+minimum\s+rok|roczna\s+umowa|mindestmietdauer\s*12/i.test(txt)) {
+      flags.push({ level: 'warn', title: 'Contrato mínimo de 12 meses', detail: 'Puede complicar estancias Erasmus de 1 solo semestre.' });
+    }
+    if (/najem\s+okazjonalny|umowa\s+najmu\s+okazjonalnego/i.test(txt)) {
+      flags.push({ level: 'warn', title: 'Najem okazjonalny (notario)', detail: 'Suele exigir una dirección alternativa en Polonia firmada ante notario.' });
+    }
+    if ((Number(apt.deposit_pln || 0)) >= rent * 1.8 && rent > 500) {
+      flags.push({ level: 'warn', title: 'Fianza elevada', detail: `${fmtMoneyFromPln(apt.deposit_pln, false)} de depósito inicial.` });
+    }
+    if (/bez\s+windy|ohne\s+aufzug|sin\s+ascensor/i.test(txt) && /(?:[4-9]|1\d)\s*(?:p\.|pi[ęe]tr|planta|floor|og)/i.test(txt)) {
+      flags.push({ level: 'warn', title: 'Sin ascensor en piso alto', detail: 'Comprueba la planta exacta antes de reservar.' });
+    }
+    if (beds < Number(apt.rooms || 1) && state.propertyType === 'entire' && ppl > beds) {
+      flags.push({ level: 'warn', title: 'Salón contado como habitación', detail: `Anunciado como ${apt.rooms} hab., pero tiene ${beds} ${beds === 1 ? 'dormitorio real' : 'dormitorios reales'} + salón.` });
+    }
+    if (effPln < medEff * 0.48) {
+      flags.push({ level: 'danger', title: 'Precio inusualmente bajo', detail: 'Revisa que no sea una habitación suelta o falten gastos por sumar.' });
+    }
+
+    const tone = score >= 80 ? 'good' : (score >= 64 ? 'mid' : 'warn');
+    const verdict = score >= 80 ? 'Excelente relación calidad/precio' : (score >= 64 ? 'Buena opción Erasmus' : 'Revisar condiciones');
+    return { score, priceScore, transitScore, termsScore, spaceScore, tone, verdict, flags };
+  }
+
+  function renderErasmusIntelHTML(apt) {
+    const grp = FLATS.filter((f) => (f.city_id || 'warsaw') === (apt.city_id || state.cityId) && (!apt.property_type || f.property_type === apt.property_type));
+    const sqmArr = grp.map((f) => effectiveMonthlyPln(f) / Math.max(Number(f.area_m2 || 40), 1)).sort((x, y) => x - y);
+    const effArr = grp.map((f) => effectiveMonthlyPln(f)).sort((x, y) => x - y);
+    const intel = computeErasmusIntelligence(apt, {
+      sqm: sqmArr.length ? sqmArr[Math.floor(sqmArr.length / 2)] : 70,
+      eff: effArr.length ? effArr[Math.floor(effArr.length / 2)] : 4200
+    });
+    const r = 27;
+    const circ = 2 * Math.PI * r;
+    const dash = circ * (1 - intel.score / 100);
+    const strokeCol = intel.tone === 'good' ? '#34D399' : (intel.tone === 'mid' ? '#8588FF' : '#F59E0B');
+
+    return `
+      <section class="listing-sec">
+        <h2 class="listing-sec-title">Análisis Erasmus</h2>
+        <div class="erasmus-intel-card">
+          <div class="erasmus-intel-top">
+            <div class="erasmus-ring-wrap">
+              <svg viewBox="0 0 66 66" aria-hidden="true">
+                <circle cx="33" cy="33" r="${r}" fill="none" stroke="rgba(142,142,155,0.18)" stroke-width="5.5"/>
+                <circle cx="33" cy="33" r="${r}" fill="none" stroke="${strokeCol}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dash.toFixed(1)}"/>
+              </svg>
+              <div class="erasmus-ring-num num">${intel.score}</div>
+            </div>
+            <div class="erasmus-intel-meta">
+              <div class="erasmus-verdict ${intel.tone}">${intel.verdict}</div>
+              <div class="erasmus-intel-sub">Puntuación calculada sobre precio/m², transporte, condiciones y dormitorios reales</div>
+            </div>
+          </div>
+          <div class="erasmus-subbars">
+            <div class="erasmus-bar-item"><div class="erasmus-bar-lbl"><span>Precio/m²</span><span class="num">${intel.priceScore}/35</span></div><div class="erasmus-bar-track"><div class="erasmus-bar-fill" style="width:${Math.round(intel.priceScore / 35 * 100)}%;"></div></div></div>
+            <div class="erasmus-bar-item"><div class="erasmus-bar-lbl"><span>Transporte</span><span class="num">${intel.transitScore}/25</span></div><div class="erasmus-bar-track"><div class="erasmus-bar-fill" style="width:${Math.round(intel.transitScore / 25 * 100)}%;"></div></div></div>
+            <div class="erasmus-bar-item"><div class="erasmus-bar-lbl"><span>Condiciones</span><span class="num">${intel.termsScore}/25</span></div><div class="erasmus-bar-track"><div class="erasmus-bar-fill" style="width:${Math.round(intel.termsScore / 25 * 100)}%;"></div></div></div>
+            <div class="erasmus-bar-item"><div class="erasmus-bar-lbl"><span>Espacio</span><span class="num">${intel.spaceScore}/15</span></div><div class="erasmus-bar-track"><div class="erasmus-bar-fill" style="width:${Math.round(intel.spaceScore / 15 * 100)}%;"></div></div></div>
+          </div>
+          <div class="erasmus-flags-list">
+            ${intel.flags.length ? intel.flags.map((fl) => `
+              <div class="erasmus-flag-row ${fl.level}">
+                <span class="erasmus-flag-dot" aria-hidden="true"></span>
+                <div><strong>${escapeHtml(fl.title)}</strong><span>${escapeHtml(fl.detail)}</span></div>
+              </div>
+            `).join('') : `<div class="erasmus-flag-row clean">✓ Sin alertas ni cláusulas problemáticas detectadas</div>`}
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
   function renderListingPage(opts = {}) {
     const apt = FLATS.find((a) => a.id === state.activeListingId);
     if (!apt) return;
@@ -5106,7 +5429,11 @@
     const featuresGridHTML = `
       <div class="features-grid">
         <div class="feat-item"><span class="feat-icon">${ico.area}</span><div class="feat-txt"><div class="feat-k">Superficie</div><div class="feat-v num">${fmtArea(apt.area_m2)}</div></div></div>
-        <div class="feat-item"><span class="feat-icon">${ico.rooms}</span><div class="feat-txt"><div class="feat-k">Habitaciones</div><div class="feat-v">${apt.rooms} ${apt.rooms === 1 ? 'habitación' : 'habitaciones'}${apt.has_salon ? ' + salón' : ''}</div></div></div>
+        <div class="feat-item"><span class="feat-icon">${ico.rooms}</span><div class="feat-txt"><div class="feat-k">Distribución</div><div class="feat-v">${escapeHtml(
+          apt.room_layout_label
+            ? `${apt.room_layout_label}${apt.bedrooms_verified ? ' ✓' : ''}`
+            : `${apt.rooms} ${apt.rooms === 1 ? 'habitación' : 'habitaciones'}${apt.has_salon ? ' + salón' : ''}`
+        )}</div></div></div>
         ${(apt.metro_station && apt.metro_walk_min) ? `<div class="feat-item"><span class="feat-icon">${ico.metro}</span><div class="feat-txt"><div class="feat-k">Metro cercano</div><div class="feat-v num">${apt.metro_walk_min} min · ${escapeHtml(apt.metro_station)}</div></div></div>` : ''}
         ${(apt.dishwasher || apt.washer) ? `<div class="feat-item"><span class="feat-icon">${ico.appl}</span><div class="feat-txt"><div class="feat-k">Equipamiento</div><div class="feat-v">${[apt.dishwasher ? 'Lavavajillas' : '', apt.washer ? 'Lavadora' : ''].filter(Boolean).join(' y ')}</div></div></div>` : ''}
         <div class="feat-item"><span class="feat-icon">${ico.fee}</span><div class="feat-txt"><div class="feat-k">Comisión</div><div class="feat-v">${isZeroFee ? 'Sin comisión' : escapeHtml(feeDisplayText)}</div></div></div>
@@ -5267,6 +5594,7 @@
                 <h2 class="listing-sec-title">${t('featuresTitle')}</h2>
                 ${featuresGridHTML}
               </section>
+              ${renderErasmusIntelHTML(apt)}
               ${alsoOnHTML}
               ${descAndMapHTML}
             </div>
@@ -5288,6 +5616,7 @@
                 <h2 class="listing-sec-title">${t('featuresTitle')}</h2>
                 ${featuresGridHTML}
               </section>
+              ${renderErasmusIntelHTML(apt)}
               ${alsoOnHTML}
               ${descAndMapHTML}
             </div>
@@ -5342,7 +5671,7 @@
     const needsFullDetail = Boolean(apt.url) && hasLiveBackend() && !apt._fullDescLoaded;
     const transBody = $('listingDescTranslatedBody');
     if (transBody) {
-      const detailKey = `detail_v3:${targetLang}:${apt.url || reqAptId}`;
+      const detailKey = `detail_v4:${targetLang}:${apt.url || reqAptId}`;
       const applyGalleryEnrichment = (newGal, gatedFlag) => {
         const merged = dedupeGalleryUrls([...(apt.gallery || []), ...(Array.isArray(newGal) ? newGal : [])], apt.cover);
         const prevLen = (apt.gallery || []).length;
@@ -5696,7 +6025,73 @@
     }
   }
 
+  function closeExplorerInlinePopover() {
+    if (!activeExplorerInlinePop) return;
+    const pop = $(`${activeExplorerInlinePop}Popover`);
+    const shell = $('searchPillShell');
+    if (pop && shell) {
+      const inlineInp = pop.querySelector('#expCityInlineInput');
+      if (inlineInp) inlineInp.remove();
+      pop.classList.add('hidden');
+      shell.appendChild(pop);
+    }
+    if ($('explorerPopHost')) $('explorerPopHost').classList.add('hidden');
+    if ($('explorerPopBackdrop')) $('explorerPopBackdrop').classList.add('hidden');
+    activeExplorerInlinePop = null;
+  }
+
+  function openExplorerInlinePopover(which, anchorEl) {
+    if (activeExplorerInlinePop === which) { closeExplorerInlinePopover(); return; }
+    closeExplorerInlinePopover();
+    const pop = $(`${which}Popover`);
+    const host = $('explorerPopHost');
+    const bd = $('explorerPopBackdrop');
+    if (!pop || !host || !bd) return;
+    if (which === 'budget') renderBudgetPopover();
+    if (which === 'guests') renderGuestsPopover();
+    if (which === 'date') renderDatePopover();
+    if (which === 'city') {
+      if (!pop.querySelector('#expCityInlineInput')) {
+        const inp = document.createElement('input');
+        inp.id = 'expCityInlineInput';
+        inp.type = 'text';
+        inp.placeholder = 'Buscar ciudad de Europa…';
+        inp.className = 'search-filter-input';
+        inp.style.cssText = 'width:100%;margin-bottom:10px;padding:10px 14px;border-radius:12px;background:var(--surface-btn);border:none;color:var(--text-primary);';
+        inp.addEventListener('input', (ev) => { state.cityQuery = ev.target.value; renderCityPopover(); });
+        pop.insertBefore(inp, pop.firstChild);
+      }
+      const inp = pop.querySelector('#expCityInlineInput');
+      if (inp) { inp.value = ''; state.cityQuery = ''; setTimeout(() => inp.focus(), 40); }
+      renderCityPopover();
+    }
+    host.appendChild(pop);
+    pop.classList.remove('hidden');
+    host.classList.remove('hidden');
+    bd.classList.remove('hidden');
+    if (anchorEl) {
+      const r = anchorEl.getBoundingClientRect();
+      host.style.top = `${Math.max(58, Math.round(r.bottom + 8))}px`;
+    }
+    activeExplorerInlinePop = which;
+  }
+
+  function closeFiltersModal() {
+    if ($('filtersDrawer')) $('filtersDrawer').classList.add('hidden');
+    if ($('filtersDrawerBackdrop')) $('filtersDrawerBackdrop').classList.add('hidden');
+  }
+
+  function openFiltersModal() {
+    closeExplorerInlinePopover();
+    syncFilterButtons();
+    mountHistogramBudgetWidget('drawerBudgetHistMount');
+    if ($('filtersDrawerBackdrop')) $('filtersDrawerBackdrop').classList.remove('hidden');
+    if ($('filtersDrawer')) $('filtersDrawer').classList.remove('hidden');
+  }
+
   function backToLanding(pushHash = true) {
+    closeExplorerInlinePopover();
+    closeFiltersModal();
     ++transitionToken;
     setOpenPopover(null);
     closeFloatingMenus();
@@ -5780,10 +6175,30 @@
     }
     $('liveScrapeBtn').onclick = () => runSearchScanner({ fromLanding: false, forceRefresh: true });
 
-    $('cspCityBtn').onclick = () => { backToLanding(); setOpenPopover('city'); $('citySearchInput').focus(); };
-    $('cspDatesBtn').onclick = () => { backToLanding(); setOpenPopover('date'); };
-    $('cspGuestsBtn').onclick = () => { backToLanding(); setOpenPopover('guests'); };
-    $('cspBudgetBtn').onclick = () => { backToLanding(); setOpenPopover('budget'); };
+    $('cspCityBtn').onclick = (e) => { e.stopPropagation(); openExplorerInlinePopover('city', $('cspCityBtn')); };
+    $('cspDatesBtn').onclick = (e) => { e.stopPropagation(); openExplorerInlinePopover('date', $('cspDatesBtn')); };
+    $('cspGuestsBtn').onclick = (e) => { e.stopPropagation(); openExplorerInlinePopover('guests', $('cspGuestsBtn')); };
+    $('cspBudgetBtn').onclick = (e) => { e.stopPropagation(); openExplorerInlinePopover('budget', $('cspBudgetBtn')); };
+    if ($('explorerPopBackdrop')) $('explorerPopBackdrop').onclick = () => closeExplorerInlinePopover();
+    if ($('filtersDrawerBackdrop')) $('filtersDrawerBackdrop').onclick = () => closeFiltersModal();
+    if ($('drawerApplyFiltersBtn')) $('drawerApplyFiltersBtn').onclick = () => { closeFiltersModal(); renderExplorer(); };
+    if ($('landBedroomsOnlyCheck')) {
+      $('landBedroomsOnlyCheck').onchange = (e) => {
+        state.bedroomsOnly = Boolean(e.target.checked);
+        persistPrefs();
+        renderBudgetPopover();
+        if (!$('appView').classList.contains('hidden')) renderExplorer();
+      };
+    }
+    if ($('drawerBedroomsOnlyCheck')) {
+      $('drawerBedroomsOnlyCheck').onchange = (e) => {
+        state.bedroomsOnly = Boolean(e.target.checked);
+        persistPrefs();
+        syncFilterButtons();
+        mountHistogramBudgetWidget('drawerBudgetHistMount');
+        renderExplorer();
+      };
+    }
     if ($('mobileSearchTrigger')) {
       $('mobileSearchTrigger').onclick = () => { backToLanding(); setOpenPopover('city'); $('citySearchInput').focus(); };
     }
@@ -5822,10 +6237,10 @@
       const currPick = e.target.closest('[data-pick-curr]');
       if (currPick) { state.curr = currPick.getAttribute('data-pick-curr'); closeFloatingMenus(); persistPrefs(); applyTranslations(); return; }
       if (!e.target.closest('.menu-anchor') && !e.target.closest('.dropdown-menu')) closeFloatingMenus();
-      if (state.openPopover && !$('searchPillShell').contains(e.target)) setOpenPopover(null);
+      if (state.openPopover && !$('searchPillShell').contains(e.target) && !activeExplorerInlinePop) setOpenPopover(null);
       const filtersPop = $('filtersDrawer');
       if (filtersPop && !filtersPop.classList.contains('hidden') && !filtersPop.contains(e.target) && !e.target.closest('#openFiltersBtn')) {
-        filtersPop.classList.add('hidden');
+        closeFiltersModal();
       }
       const transitPop = $('transitLinesPopover');
       if (transitPop && !transitPop.classList.contains('hidden') && !transitPop.contains(e.target) && !e.target.closest('#trLinesBtn')) {
@@ -5858,8 +6273,14 @@
         state.cityId = nextCityId;
         state.cityQuery = '';
         updateSearchSummaries(); renderCityPopover();
-        if (cityBtn.hasAttribute('data-pick-city')) enterExplorer();
-        else setOpenPopover('date');
+        if (activeExplorerInlinePop === 'city') {
+          closeExplorerInlinePopover();
+          runSearchScanner({ fromLanding: false });
+        } else if (cityBtn.hasAttribute('data-pick-city')) {
+          enterExplorer();
+        } else {
+          setOpenPopover('date');
+        }
         return;
       }
 
@@ -5893,7 +6314,13 @@
       if (flexBtn) { state.flexibility = flexBtn.getAttribute('data-flex-id'); renderDatePopover(); updateSearchSummaries(); return; }
 
       const ptBtn = e.target.closest('[data-prop-type]');
-      if (ptBtn) { state.propertyType = ptBtn.getAttribute('data-prop-type'); renderGuestsPopover(); updateSearchSummaries(); return; }
+      if (ptBtn) {
+        state.propertyType = ptBtn.getAttribute('data-prop-type');
+        renderGuestsPopover();
+        updateSearchSummaries();
+        if (!$('appView').classList.contains('hidden')) renderExplorer();
+        return;
+      }
 
       const bPresetBtn = e.target.closest('[data-budget-preset]');
       if (bPresetBtn) {
@@ -5901,6 +6328,7 @@
         syncBudgetInputs();
         renderBudgetPopover();
         updateSearchSummaries();
+        if (!$('appView').classList.contains('hidden')) renderExplorer();
         return;
       }
 
@@ -6022,15 +6450,10 @@
     $('openFiltersBtn').onclick = (e) => {
       e.stopPropagation();
       const pop = $('filtersDrawer');
-      const willOpen = pop.classList.contains('hidden');
-      if (willOpen) {
-        positionFiltersPopover();
-        pop.classList.remove('hidden');
-      } else {
-        pop.classList.add('hidden');
-      }
+      if (pop.classList.contains('hidden')) openFiltersModal();
+      else closeFiltersModal();
     };
-    $('closeFiltersBtn').onclick = () => $('filtersDrawer').classList.add('hidden');
+    $('closeFiltersBtn').onclick = () => closeFiltersModal();
     window.addEventListener('resize', () => {
       if ($('filtersDrawer') && !$('filtersDrawer').classList.contains('hidden')) positionFiltersPopover();
     });

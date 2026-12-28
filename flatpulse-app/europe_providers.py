@@ -410,6 +410,147 @@ def _matches_property_type(item_pt: str, requested_pt: str) -> bool:
     return True
 
 
+LIVING_ROOM_COUNTED_CCS = {
+    "PL", "DE", "AT", "CH", "FR", "CZ", "SK", "HU",
+    "NL", "BE", "SE", "DK", "NO", "FI", "RO", "BG", "HR", "SI", "RS",
+}
+
+_NUM_WORD_MAP = {
+    "1": 1, "one": 1, "jeden": 1, "jedna": 1, "jednej": 1, "jednego": 1, "un": 1, "una": 1, "ein": 1, "eine": 1, "uno": 1, "jeden_cs": 1,
+    "2": 2, "two": 2, "dwa": 2, "dwie": 2, "dwóch": 2, "dwoch": 2, "dwu": 2, "deux": 2, "zwei": 2, "dos": 2, "due": 2,
+    "3": 3, "three": 3, "trzy": 3, "trzech": 3, "trois": 3, "drei": 3, "tres": 3, "tre": 3,
+    "4": 4, "four": 4, "cztery": 4, "czterech": 4, "quatre": 4, "vier": 4, "cuatro": 4, "quattro": 4,
+    "5": 5, "five": 5, "pięć": 5, "piec": 5, "pięciu": 5, "pieciu": 5, "cinq": 5, "fünf": 5, "funf": 5, "cinco": 5, "cinque": 5,
+    "6": 6, "six": 6, "sześć": 6, "szesc": 6, "sześciu": 6, "sechs": 6, "seis": 6, "sei": 6,
+}
+_NUM_PAT = r"(\d|one|two|three|four|five|six|jeden|jedna|jednej|jednego|dwa|dwie|dw[oó]ch|trzy|trzech|cztery|czterech|pi[ęe][ćc]|pi[ęe]ciu|sze[śs][ćc]|un|una|deux|trois|quatre|cinq|ein|eine|zwei|drei|vier|dos|tres|cuatro|cinco|due|tre|quattro)"
+
+_TITLE_2ROOM_RX = re.compile(
+    r"(?:\bdwa\s+pokoje\b|\bdwupokojow|\b2[-\s]?pokojow|\b2\s*pok(?:\.|\b)|\b2[-\s]?zimmer\b|\b2\s*zi\b|\bt2\b|\b2\s*pi[èe]ces\b)",
+    re.I,
+)
+_TITLE_3ROOM_RX = re.compile(
+    r"(?:\btrzy\s+pokoje\b|\btrzypokojow|\b3[-\s]?pokojow|\b3\s*pok(?:\.|\b)|\b3[-\s]?zimmer\b|\bt3\b|\b3\s*pi[èe]ces\b)",
+    re.I,
+)
+_PL_SYPIALNIA_RX = re.compile(
+    rf"\b{_NUM_PAT}\s+(?:(?:niezale[żz]n\w*|osobn\w*|nieprzechodni\w*|oddzieln\w*|zamykan\w*|przestronn\w*|umeblowan\w*|jasn\w*|du[żz]\w*|ma[łl]\w*|przytuln\w*)\s*,?\s*){{0,4}}sypialn\w*",
+    re.I,
+)
+_PL_IND_ROOMS_RX = re.compile(
+    rf"\b{_NUM_PAT}\s+(?:niezale[żz]n\w*|osobn\w*|nieprzechodni\w*|oddzieln\w*|zamykan\w*)\s+(?:niezale[żz]n\w*|nieprzechodni\w*|osobn\w*|oddzieln\w*\s*,?\s*){{0,2}}pok[oó]j\w*",
+    re.I,
+)
+_SALON_PLUS_BED_RX = re.compile(
+    rf"(?:salon\w*(?:\s+z\s+aneksem(?:\s+kuchennym)?)?|living\s*room|wohnzimmer|s[ée]jour)\s*(?:\+|i|and|oraz|und|et|con)\s*{_NUM_PAT}\s*(?:(?:niezale[żz]n\w*|osobn\w*|oddzieln\w*|separate|private)\s*,?\s*){{0,2}}(?:sypialn\w*|pok[oó]j\w*|bedrooms?|schlafzimmer|chambres?|dormitorios?)",
+    re.I,
+)
+_EN_BEDROOM_RX = re.compile(rf"\b{_NUM_PAT}\s+(?:(?:separate|independent|private|spacious|furnished|bright)\s*,?\s*){{0,2}}bedrooms?\b", re.I)
+_DE_BEDROOM_RX = re.compile(rf"\b{_NUM_PAT}\s+schlafzimmer\b", re.I)
+_FR_BEDROOM_RX = re.compile(rf"\b{_NUM_PAT}\s+chambres?(?:\s+[àa]\s+coucher)?\b", re.I)
+_ES_BEDROOM_RX = re.compile(rf"\b{_NUM_PAT}\s+dormitorios?\b", re.I)
+_IT_BEDROOM_RX = re.compile(rf"\b{_NUM_PAT}\s+camere?\s+da\s+letto\b", re.I)
+_CZ_KK_RX = re.compile(r"\b(\d)\s*\+\s*(?:kk|1)\b", re.I)
+_CZ_LOZNICE_RX = re.compile(r"\b(\d)\s+lo[žz]nic", re.I)
+_SALON_CUE_RX = re.compile(
+    r"(?:\bsalon\w*\b|\bpok[oó]j\s+dzienny\b|\baneks\w*\s+kuchenn|\bliving\s*room\b|\bwohnzimmer\b|\bs[ée]jour\b|\bob[ýy]vac|\bwoonkamer\b|\bvardagsrum\b|\bnappali\b|\bsoggiorno\b)",
+    re.I,
+)
+
+
+def _word_to_int(tok: str) -> int:
+    return _NUM_WORD_MAP.get(str(tok or "").lower().strip(), 0)
+
+
+def extract_real_bedrooms(
+    title: str,
+    desc: str = "",
+    rooms: int = 1,
+    cc: str = "PL",
+    has_salon: bool = False,
+) -> Dict[str, Any]:
+    """Infer real sleeping bedrooms across European conventions (PL/DE/FR/CZ count living room)."""
+    t = str(title or "")
+    d = str(desc or "")
+    full = f"{t}\n{d}"
+    cc_u = str(cc or "PL").upper().strip()
+    rm = max(1, int(rooms or 1))
+
+    # Step A: Fix wrong badge counts when title explicitly states fewer rooms
+    if rm == 3 and _TITLE_2ROOM_RX.search(t) and not _TITLE_3ROOM_RX.search(t):
+        if not re.search(r"\b(?:3|trzy|trzech)\s*(?:sypialn|pokoj|niezale[żz]n)", d, re.I):
+            rm = 2
+
+    salon_negated = bool(re.search(r"\b(?:bez\s+salonu|no\s+living\s*room|sin\s+sal[oó]n|ohne\s+wohnzimmer|sans\s+s[ée]jour)\b", full, re.I))
+    salon_detected = (not salon_negated) and (bool(has_salon) or bool(_SALON_CUE_RX.search(full)))
+    explicit_beds = 0
+    verified = False
+
+    # Step B: High-confidence explicit bedroom phrases
+    m_cz_kk = _CZ_KK_RX.search(full)
+    if m_cz_kk and cc_u in ("CZ", "SK"):
+        tot_kk = int(m_cz_kk.group(1))
+        if tot_kk >= 2:
+            explicit_beds = max(1, tot_kk - 1)
+            salon_detected = True
+            verified = True
+
+    if not explicit_beds:
+        m_sp = _SALON_PLUS_BED_RX.search(full)
+        if m_sp:
+            n_b = _word_to_int(m_sp.group(1))
+            if 1 <= n_b <= 8:
+                explicit_beds = n_b
+                salon_detected = True
+                verified = True
+
+    if not explicit_beds:
+        for rx in (_PL_SYPIALNIA_RX, _EN_BEDROOM_RX, _DE_BEDROOM_RX, _FR_BEDROOM_RX, _ES_BEDROOM_RX, _IT_BEDROOM_RX, _CZ_LOZNICE_RX):
+            m = rx.search(full)
+            if m:
+                n_b = _word_to_int(m.group(1))
+                if 1 <= n_b <= 8:
+                    explicit_beds = n_b
+                    verified = True
+                    break
+
+    if not explicit_beds and cc_u == "PL":
+        m_ind = _PL_IND_ROOMS_RX.search(full)
+        if m_ind:
+            n_i = _word_to_int(m_ind.group(1))
+            if 1 <= n_i <= 8:
+                # If salon is also explicitly mentioned alongside "N niezależne pokoje", treat N as bedrooms only if N < rm
+                if not salon_detected or n_i < rm:
+                    explicit_beds = n_i
+                    verified = True
+
+    if explicit_beds > 0:
+        beds = min(explicit_beds, max(rm, explicit_beds))
+        # Guard: if explicit says 2 bedrooms in a 3-room flat, salon definitely exists
+        if beds < rm:
+            salon_detected = True
+    elif cc_u in LIVING_ROOM_COUNTED_CCS and rm >= 2 and salon_detected:
+        # Step C: European living-room convention fallback
+        beds = max(1, rm - 1)
+        verified = False
+    else:
+        beds = rm
+        verified = (cc_u not in LIVING_ROOM_COUNTED_CCS)
+
+    if salon_detected and beds < rm:
+        label = f"{beds} dorm. + salón"
+    else:
+        label = f"{beds} dorm."
+
+    return {
+        "rooms": rm,
+        "bedrooms": beds,
+        "bedrooms_verified": bool(verified),
+        "has_salon": bool(salon_detected),
+        "room_layout_label": label,
+    }
+
+
 def _classify_property_type(
     title: str,
     desc: str = "",
