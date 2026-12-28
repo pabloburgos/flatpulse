@@ -202,7 +202,7 @@
             <div class="pop-sec-title" id="popRoomsTitle">Habitaciones</div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;" id="landRoomsGroup"></div>
             <label class="bedrooms-inline-row" for="landBedroomsOnlyCheck">
-              <span>Solo dormitorios reales <small>(sin contar salón)</small></span>
+              <span>Solo dormitorios reales confirmados</span>
               <span class="ios-switch"><input type="checkbox" id="landBedroomsOnlyCheck"><span class="ios-slider"></span></span>
             </label>
           </div>
@@ -300,6 +300,7 @@
               <option value="value" id="optSortVal">Mejor €/m²</option>
               <option value="largest" id="optSortArea">Más amplios</option>
               <option value="metro" id="optSortMetro">Más cerca metro</option>
+              <option value="campus" id="optSortCampus">Más cerca de mi universidad</option>
             </select>
           </div>
         </div>
@@ -505,11 +506,34 @@
         <div style="display:flex;flex-wrap:wrap;gap:7px;" id="drawerRoomsGroup"></div>
         <label class="bedrooms-toggle-card" for="drawerBedroomsOnlyCheck">
           <div class="bedrooms-toggle-txt">
-            <strong>Solo dormitorios reales (sin contar salón)</strong>
-            <span>En Polonia, Alemania, Francia y Chequia «3 hab.» suele incluir el salón.</span>
+            <strong>Solo dormitorios reales confirmados</strong>
+            <span>Solo pisos que confirman explícitamente los dormitorios (ej. «3 sypialnie» o 4+ hab.).</span>
           </div>
           <span class="ios-switch"><input type="checkbox" id="drawerBedroomsOnlyCheck"><span class="ios-slider"></span></span>
         </label>
+      </div>
+
+      <div class="setting-group" id="campusFilterGroup">
+        <div class="campus-hdr-row">
+          <span class="setting-label" style="margin-bottom:0;">Universidad / Campus</span>
+          <button type="button" class="campus-clear-btn hidden" id="campusClearBtn">Quitar campus</button>
+        </div>
+        <div class="campus-preset-grid" id="campusPresetGrid"></div>
+        <div class="campus-search-wrap" id="campusSearchWrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="campusSearchInput" class="campus-search-input" type="search" autocomplete="off" placeholder="Buscar facultad, campus o dirección…">
+          <div class="campus-search-dropdown hidden" id="campusSearchDropdown"></div>
+        </div>
+        <div class="campus-max-wrap hidden" id="campusMaxTimeWrap">
+          <span class="campus-max-lbl">Tiempo máximo de trayecto</span>
+          <div class="campus-max-row" id="campusMaxRow">
+            <button type="button" class="campus-time-pill active" data-max-commute="0">Cualquiera</button>
+            <button type="button" class="campus-time-pill" data-max-commute="15">≤ 15 min</button>
+            <button type="button" class="campus-time-pill" data-max-commute="25">≤ 25 min</button>
+            <button type="button" class="campus-time-pill" data-max-commute="35">≤ 35 min</button>
+            <button type="button" class="campus-time-pill" data-max-commute="45">≤ 45 min</button>
+          </div>
+        </div>
       </div>
 
       <div class="setting-group">
@@ -830,6 +854,7 @@
   <script src="./transit.js"></script>
   <script src="./vehicles3d.js"></script>
   <script src="./globe-earth.js"></script>
+  <script src="./universities.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

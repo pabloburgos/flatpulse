@@ -66,6 +66,7 @@ from cache_db import (
     save_partner_keys,
     compute_listing_slug,
     get_listing_by_slug_or_id,
+    get_cached_details_batch,
 )
 import cache_db as _cache_db_mod
 
@@ -1262,12 +1263,15 @@ def _dedupe_geo_dist_m(lat1, lng1, lat2, lng2):
     return math.hypot(dx, dy)
 
 
-def _enrich_flat_bedrooms(f, default_cc="PL"):
+def _enrich_flat_bedrooms(f, default_cc="PL", extra_desc=""):
     cid = str(f.get("city_id") or "warsaw").lower()
     cc = str((EUROPE_CITY_SLUGS.get(cid) or {}).get("cc") or default_cc).upper()
+    base_desc = str(f.get("description") or "").strip()
+    ext_desc = str(extra_desc or "").strip()
+    best_desc = ext_desc if len(ext_desc) > len(base_desc) else base_desc
     info = extract_real_bedrooms(
         f.get("raw_title") or f.get("name") or "",
-        f.get("description") or "",
+        best_desc,
         rooms=int(f.get("rooms") or 1),
         cc=cc,
         has_salon=bool(f.get("has_salon")),
@@ -1279,6 +1283,27 @@ def _enrich_flat_bedrooms(f, default_cc="PL"):
     out["bedrooms_verified"] = info["bedrooms_verified"]
     out["has_salon"] = info["has_salon"]
     out["room_layout_label"] = info["room_layout_label"]
+    if best_desc and len(best_desc) > len(base_desc):
+        out["description"] = best_desc
+    return out
+
+
+def _enrich_flats_bedrooms_batch(flats, default_cc="PL"):
+    if not flats:
+        return []
+    cached_map = {}
+    try:
+        urls = [str(f.get("url") or "") for f in flats]
+        cached_map = get_cached_details_batch(urls, ttl=86400 * 30)
+    except Exception:
+        cached_map = {}
+    out = []
+    for f in flats:
+        uk = _normalize_url_key(f.get("url") or "")
+        ext = cached_map.get(uk, "") if uk else ""
+        if not ext and hasattr(_cache_db_mod, "_normalize_url_key"):
+            ext = cached_map.get(_cache_db_mod._normalize_url_key(f.get("url") or ""), "")
+        out.append(_enrich_flat_bedrooms(f, default_cc=default_cc, extra_desc=ext))
     return out
 
 
@@ -1463,13 +1488,13 @@ def search_europe_city(
                 max_age_sec=SWR_STALE_TTL_SEC,
             )
             if rows:
+                rows = enrich_flats_with_history(rows)
+                rows = _enrich_flats_bedrooms_batch(rows)
                 if pt_norm == "entire":
                     rows = [
                         r for r in rows
                         if not _SEPARATE_ROOM_RENTAL_RX.search(f"{r.get('raw_title') or ''} {r.get('name') or ''}\n{r.get('description') or ''}")
                     ]
-                rows = enrich_flats_with_history(rows)
-                rows = [_enrich_flat_bedrooms(r) for r in rows]
                 rows, deduped_cnt = _dedupe_cross_portal_flats(rows)
                 pmeta = get_pool_meta(pool_key) or {}
                 seed_p = list((pmeta.get("providers") or {}).keys())
@@ -1519,7 +1544,7 @@ def search_europe_city(
             and _is_available_for_dates(str(f.get("available_from") or ""), ci, fx)
         ]
         filtered = enrich_flats_with_history(filtered)
-        filtered = [_enrich_flat_bedrooms(r) for r in filtered]
+        filtered = _enrich_flats_bedrooms_batch(filtered)
         filtered, eu_deduped = _dedupe_cross_portal_flats(filtered)
         # Recompute provider counts after strict price/type/rooms/date filtering
         post_providers = _build_provider_counts(filtered, seed_keys=(eu_providers or {}).keys())
@@ -1898,7 +1923,7 @@ def search_europe_city(
         if min_pln_loose <= int(f.get("total_pln", 0)) <= ret_max_pln
     ]
     all_flats = enrich_flats_with_history(all_flats)
-    all_flats = [_enrich_flat_bedrooms(r) for r in all_flats]
+    all_flats = _enrich_flats_bedrooms_batch(all_flats)
     all_flats, pl_deduped = _dedupe_cross_portal_flats(all_flats)
     post_providers = _build_provider_counts(all_flats, seed_keys=providers_count.keys())
     payload = {
@@ -2599,11 +2624,21 @@ def fetch_listing_detail(url, target="es", title=""):
             photos_login_gated = True
 
     full_desc = _clean_description_for_display(str(full_desc or "").strip(), target=target)
+    bed_info = None
+    if full_desc:
+        try:
+            row_match = get_listing_by_slug_or_id(compute_listing_slug(raw_u))
+            cid_m = str((row_match or {}).get("city_id") or "warsaw").lower()
+            cc_m = str((EUROPE_CITY_SLUGS.get(cid_m) or {}).get("cc") or "PL").upper()
+            rm_m = int((row_match or {}).get("rooms") or 1)
+            bed_info = extract_real_bedrooms(title or (row_match or {}).get("raw_title") or "", full_desc, rooms=rm_m, cc=cc_m, has_salon=bool((row_match or {}).get("has_salon")))
+        except Exception:
+            bed_info = None
     tr_desc_res = translate_text(full_desc, target=target) if full_desc else {"ok": False, "translated": "", "source_lang": "auto", "provider": "none", "cached": True}
     tr_title_res = translate_text(title, target=target) if str(title or "").strip() else {"ok": False, "translated": ""}
     tr_desc = tr_desc_res.get("translated", "") if tr_desc_res.get("ok") else ""
     tr_title = tr_title_res.get("translated", "") if tr_title_res.get("ok") else ""
-    return {
+    resp = {
         "ok": True,
         "url": raw_u,
         "cached": detail_cached,
@@ -2619,6 +2654,13 @@ def fetch_listing_detail(url, target="es", title=""):
         "gallery": gallery,
         "photos_login_gated": bool(photos_login_gated),
     }
+    if bed_info:
+        resp["rooms"] = bed_info["rooms"]
+        resp["bedrooms"] = bed_info["bedrooms"]
+        resp["bedrooms_verified"] = bed_info["bedrooms_verified"]
+        resp["has_salon"] = bed_info["has_salon"]
+        resp["room_layout_label"] = bed_info["room_layout_label"]
+    return resp
 
 
 # ---------------------------------------------------------------------------
@@ -3489,17 +3531,17 @@ def compute_price_histogram(city_id="warsaw", property_type="entire", people=3, 
         return {"ok": True, "city": cid, "curr": curr_u, "total_count": 0, "min_val": 0, "max_val": 1000, "buckets": [], "prices_sample": []}
 
     vals = []
-    for r in rows:
-        if pt_norm == "entire" and _SEPARATE_ROOM_RENTAL_RX.search(f"{r.get('raw_title') or ''} {r.get('name') or ''}\n{r.get('description') or ''}"):
+    enriched_rows = _enrich_flats_bedrooms_batch(rows)
+    for rb in enriched_rows:
+        if pt_norm == "entire" and _SEPARATE_ROOM_RENTAL_RX.search(f"{rb.get('raw_title') or ''} {rb.get('name') or ''}\n{rb.get('description') or ''}"):
             continue
-        rb = _enrich_flat_bedrooms(r)
         if pt_norm == "entire" and eff_rm > 1:
-            if bedrooms_only and int(rb.get("bedrooms") or 1) < eff_rm:
+            if bedrooms_only and (int(rb.get("bedrooms") or 0) < eff_rm or not bool(rb.get("bedrooms_verified"))):
                 continue
             if not bedrooms_only and int(rb.get("rooms") or 1) < eff_rm:
                 continue
-        tot = float(r.get("total_pln") or 0)
-        fee = float(r.get("agency_fee_pln") or 0)
+        tot = float(rb.get("total_pln") or 0)
+        fee = float(rb.get("agency_fee_pln") or 0)
         eff_pln = tot + fee / 4.0
         div = ppl if per_person else 1
         val = (eff_pln / div) * rate
@@ -3649,7 +3691,7 @@ class EuroNestHandler(SimpleHTTPRequestHandler):
                 self._send_json(404, {"ok": False, "error": "Listing not found"})
                 return
             flat = enrich_flats_with_history([flat])[0]
-            flat = _enrich_flat_bedrooms(flat)
+            flat = _enrich_flats_bedrooms_batch([flat])[0]
             self._send_json(200, {"ok": True, "flat": flat})
             return
         if parsed.path == "/api/listing_detail":

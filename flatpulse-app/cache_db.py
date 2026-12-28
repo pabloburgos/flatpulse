@@ -689,6 +689,52 @@ def get_cached_detail(url_key: str, ttl: int = 86400) -> str | None:
     return desc
 
 
+def get_cached_details_batch(url_keys: list[str], ttl: int = 86400 * 30) -> dict[str, str]:
+    """Batch-fetch cached full descriptions from detail_cache keyed by normalized URL."""
+    keys = []
+    seen = set()
+    for raw_k in (url_keys or []):
+        nk = _normalize_url_key(raw_k)
+        if nk and nk not in seen:
+            seen.add(nk)
+            keys.append(nk)
+    if not keys:
+        return {}
+
+    now = time.time()
+    min_ts = (now - float(ttl)) if (ttl is not None and ttl > 0) else 0.0
+    out: dict[str, str] = {}
+    conn = _get_conn()
+    for i in range(0, len(keys), 400):
+        chunk = keys[i:i + 400]
+        placeholders = ",".join("?" for _ in chunk)
+        if min_ts > 0:
+            rows = conn.execute(
+                f"SELECT url_key, full_description FROM detail_cache WHERE url_key IN ({placeholders}) AND updated_at >= ?",
+                (*chunk, min_ts),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                f"SELECT url_key, full_description FROM detail_cache WHERE url_key IN ({placeholders})",
+                tuple(chunk),
+            ).fetchall()
+        for r in rows:
+            raw_d = r["full_description"]
+            if not isinstance(raw_d, str) or not raw_d.strip():
+                continue
+            txt = raw_d.strip()
+            if txt.lstrip().startswith("{"):
+                try:
+                    env = json.loads(txt)
+                    if isinstance(env, dict):
+                        txt = str(env.get("desc") or "").strip()
+                except Exception:
+                    pass
+            if txt:
+                out[str(r["url_key"])] = txt
+    return out
+
+
 def set_cached_detail(url_key: str, full_description: str) -> None:
     """Cache an untruncated full listing description keyed by normalized URL."""
     key = _normalize_url_key(url_key)

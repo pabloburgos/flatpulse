@@ -434,7 +434,7 @@ _TITLE_3ROOM_RX = re.compile(
     re.I,
 )
 _PL_SYPIALNIA_RX = re.compile(
-    rf"\b{_NUM_PAT}\s+(?:(?:niezale[żz]n\w*|osobn\w*|nieprzechodni\w*|oddzieln\w*|zamykan\w*|przestronn\w*|umeblowan\w*|jasn\w*|du[żz]\w*|ma[łl]\w*|przytuln\w*)\s*,?\s*){{0,4}}sypialn\w*",
+    rf"\b{_NUM_PAT}\s+(?:(?:niezale[żz]n\w*|osobn\w*|nieprzechodni\w*|oddzieln\w*|zamykan\w*|przestronn\w*|umeblowan\w*|jasn\w*|du[żz]\w*|ma[łl]\w*|przytuln\w*|pe[łl]nowymiarow\w*)\s*,?\s*){{0,4}}(?:sypialn\w*|pok[oó]j\w*\s+sypialnian\w*)",
     re.I,
 )
 _PL_IND_ROOMS_RX = re.compile(
@@ -442,7 +442,21 @@ _PL_IND_ROOMS_RX = re.compile(
     re.I,
 )
 _SALON_PLUS_BED_RX = re.compile(
-    rf"(?:salon\w*(?:\s+z\s+aneksem(?:\s+kuchennym)?)?|living\s*room|wohnzimmer|s[ée]jour)\s*(?:\+|i|and|oraz|und|et|con)\s*{_NUM_PAT}\s*(?:(?:niezale[żz]n\w*|osobn\w*|oddzieln\w*|separate|private)\s*,?\s*){{0,2}}(?:sypialn\w*|pok[oó]j\w*|bedrooms?|schlafzimmer|chambres?|dormitorios?)",
+    rf"(?:salon\w*(?:\s+z\s+aneksem(?:\s+kuchennym)?)?|living\s*room|wohnzimmer|s[ée]jour)\s*(?:\+|i|and|oraz|und|et|con)\s*{_NUM_PAT}\s*(?:(?:niezale[żz]n\w*|osobn\w*|oddzieln\w*|nieprzechodni\w*|separate|private)\s*,?\s*){{0,2}}(?:sypialn\w*|pok[oó]j\w*|bedrooms?|schlafzimmer|chambres?|dormitorios?)",
+    re.I,
+)
+_BED_PLUS_SALON_RX = re.compile(
+    rf"\b{_NUM_PAT}\s*(?:(?:niezale[żz]n\w*|osobn\w*|oddzieln\w*|nieprzechodni\w*|separate|private)\s*,?\s*){{0,2}}(?:sypialn\w*|pok[oó]j\w*|bedrooms?|schlafzimmer|chambres?|dormitorios?)\s*(?:\+|i|and|oraz|und|et|con)\s*(?:salon\w*|living\s*room|wohnzimmer|s[ée]jour|pok[oó]j\s+dzienny)",
+    re.I,
+)
+_ENUM_BED_ORD_RX = {
+    1: re.compile(r"\b(?:pierwsz\w*\s+sypialn\w*|sypialni[aiąe]\s*(?:nr\.?\s*)?1\b|bedroom\s*(?:#|no\.?\s*)?1\b|first\s+bedroom\b|schlafzimmer\s*1\b|chambre\s*1\b|dormitorio\s*1\b)", re.I),
+    2: re.compile(r"\b(?:drug\w*\s+sypialn\w*|sypialni[aiąe]\s*(?:nr\.?\s*)?2\b|bedroom\s*(?:#|no\.?\s*)?2\b|second\s+bedroom\b|schlafzimmer\s*2\b|chambre\s*2\b|dormitorio\s*2\b)", re.I),
+    3: re.compile(r"\b(?:trzeci\w*\s+sypialn\w*|sypialni[aiąe]\s*(?:nr\.?\s*)?3\b|bedroom\s*(?:#|no\.?\s*)?3\b|third\s+bedroom\b|schlafzimmer\s*3\b|chambre\s*3\b|dormitorio\s*3\b)", re.I),
+    4: re.compile(r"\b(?:czwart\w*\s+sypialn\w*|sypialni[aiąe]\s*(?:nr\.?\s*)?4\b|bedroom\s*(?:#|no\.?\s*)?4\b|fourth\s+bedroom\b|schlafzimmer\s*4\b|chambre\s*4\b|dormitorio\s*4\b)", re.I),
+}
+_BULLET_BED_LINE_RX = re.compile(
+    r"^\s*(?:[-•*–—]|\d+[.)])\s*(?:sypialni\w*|bedroom\b|dormitorio\b|schlafzimmer\b|chambre\b)",
     re.I,
 )
 _EN_BEDROOM_RX = re.compile(rf"\b{_NUM_PAT}\s+(?:(?:separate|independent|private|spacious|furnished|bright)\s*,?\s*){{0,2}}bedrooms?\b", re.I)
@@ -496,7 +510,7 @@ def extract_real_bedrooms(
             verified = True
 
     if not explicit_beds:
-        m_sp = _SALON_PLUS_BED_RX.search(full)
+        m_sp = _SALON_PLUS_BED_RX.search(full) or _BED_PLUS_SALON_RX.search(full)
         if m_sp:
             n_b = _word_to_int(m_sp.group(1))
             if 1 <= n_b <= 8:
@@ -514,6 +528,19 @@ def extract_real_bedrooms(
                     verified = True
                     break
 
+    if not explicit_beds:
+        # Check enumerated bedrooms: "pierwsza sypialnia ... druga sypialnia ... trzecia sypialnia", "sypialnia 1 / 2 / 3"
+        enum_hits = sum(1 for rx in _ENUM_BED_ORD_RX.values() if rx.search(full))
+        if enum_hits >= 2:
+            explicit_beds = min(enum_hits, 6)
+            verified = True
+        else:
+            # Check distinct bullet/numbered lines describing separate bedrooms
+            bullet_hits = sum(1 for ln in full.splitlines() if _BULLET_BED_LINE_RX.search(ln))
+            if bullet_hits >= 2:
+                explicit_beds = min(bullet_hits, 6)
+                verified = True
+
     if not explicit_beds and cc_u == "PL":
         m_ind = _PL_IND_ROOMS_RX.search(full)
         if m_ind:
@@ -523,23 +550,37 @@ def extract_real_bedrooms(
                 if not salon_detected or n_i < rm:
                     explicit_beds = n_i
                     verified = True
+                elif salon_negated:
+                    explicit_beds = n_i
+                    verified = True
 
     if explicit_beds > 0:
-        beds = min(explicit_beds, max(rm, explicit_beds))
-        # Guard: if explicit says 2 bedrooms in a 3-room flat, salon definitely exists
+        beds = explicit_beds
+        verified = True
         if beds < rm:
             salon_detected = True
-    elif cc_u in LIVING_ROOM_COUNTED_CCS and rm >= 2 and salon_detected:
-        # Step C: European living-room convention fallback
-        beds = max(1, rm - 1)
-        verified = False
+        if salon_detected:
+            label = f"{beds} dorm. + salón"
+        else:
+            label = f"{beds} dorm."
+    elif cc_u in LIVING_ROOM_COUNTED_CCS:
+        if rm >= 4:
+            beds = rm - 1
+            salon_detected = True
+            verified = True
+            label = f"{beds} dorm. + salón"
+        elif rm >= 2:
+            beds = max(1, rm - 1)
+            salon_detected = True
+            verified = False
+            label = f"{rm} hab. · est. {beds} dorm."
+        else:
+            beds = 1
+            verified = True
+            label = "1 dorm."
     else:
         beds = rm
-        verified = (cc_u not in LIVING_ROOM_COUNTED_CCS)
-
-    if salon_detected and beds < rm:
-        label = f"{beds} dorm. + salón"
-    else:
+        verified = True
         label = f"{beds} dorm."
 
     return {
