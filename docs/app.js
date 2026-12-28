@@ -4503,6 +4503,10 @@
     }
     const listingView = $('listingView');
     if (listingView) {
+      listingView.classList.remove(
+        'listing-fade-out', 'listing-exit-left', 'listing-exit-right', 'listing-exit-up',
+        'listing-reveal-item', 'listing-reveal-in', 'listing-from-left', 'listing-from-right'
+      );
       listingView.style.position = '';
       listingView.style.inset = '';
       listingView.style.zIndex = '';
@@ -4530,11 +4534,24 @@
     }
   }
 
+  function getListingPermalinkHash(apt) {
+    if (!apt) return '#/';
+    const citySlug = encodeURIComponent(String(apt.city_id || state.cityId || 'warsaw').toLowerCase());
+    const idSlug = encodeURIComponent(String(apt.slug_id || apt.id));
+    return `#/listing/${citySlug}/${idSlug}`;
+  }
+
   function openListingPage(id, pushHash = true, sourceCardEl = null) {
     const apt = FLATS.find((a) => a.id === id);
     if (!apt) return;
     const myTok = ++listingTransitionToken;
     cleanupListingTransitionStage();
+    const lv = $('listingView');
+    if (lv) {
+      lv.classList.remove('listing-fade-out');
+      lv.style.opacity = '';
+      lv.style.pointerEvents = '';
+    }
 
     const cardsPane = $('cardsPane');
     if (cardsPane && !$('appView').classList.contains('hidden')) {
@@ -4571,7 +4588,8 @@
       if (window.FLATEU_VEHICLES_3D) window.FLATEU_VEHICLES_3D.setEnabled(false);
       $('listingView').classList.remove('hidden');
       if (pushHash) {
-        try { history.pushState(null, '', `#/listing/${id}`); } catch { try { location.hash = `#/listing/${id}`; } catch {} }
+        const permHash = getListingPermalinkHash(apt);
+        try { history.pushState(null, '', permHash); } catch { try { location.hash = permHash; } catch {} }
       }
       window.scrollTo({ top: 0, behavior: 'auto' });
       renderListingPage();
@@ -4794,7 +4812,8 @@
         ctxPillEl.style.opacity = '1';
       }
       if (pushHash) {
-        try { history.pushState(null, '', `#/listing/${id}`); } catch {}
+        const permHash = getListingPermalinkHash(apt);
+        try { history.pushState(null, '', permHash); } catch {}
       }
     }, 340));
 
@@ -4869,6 +4888,9 @@
         listingRevealTimers.push(setTimeout(() => {
           if (myTok !== listingTransitionToken) return;
           cleanupListingTransitionStage();
+          listingView.classList.remove('listing-fade-out');
+          listingView.style.opacity = '';
+          listingView.style.pointerEvents = '';
           listingView.classList.add('hidden');
           $('landingView').classList.add('hidden');
           appView.classList.remove('hidden', 'view-entering');
@@ -5083,6 +5105,95 @@
       }
     }, 820));
   }
+  function renderListingLoadingOrMissing(mode, cityHint) {
+    const lv = $('listingView');
+    $('landingView').classList.add('hidden');
+    $('appView').classList.add('hidden');
+    if (lv) {
+      lv.classList.remove('hidden', 'listing-fade-out');
+      lv.style.opacity = '';
+      lv.style.pointerEvents = '';
+    }
+    const cityObj = CITIES.find((c) => c.id === (cityHint || state.cityId)) || CITIES[0];
+    const cityLabel = getCityDisplayName(cityObj);
+    const mc = $('listingMainContent');
+    if (!mc) return;
+    if (mode === 'loading') {
+      mc.innerHTML = `
+        <div style="padding:80px 24px;text-align:center;color:var(--text-secondary);">
+          <div style="font-size:1.05rem;font-weight:700;color:var(--text-primary);margin-bottom:8px;">Cargando piso…</div>
+          <div style="font-size:0.86rem;">Recuperando datos y disponibilidad actualizada en ${escapeHtml(cityLabel)}</div>
+        </div>
+      `;
+    } else {
+      mc.innerHTML = `
+        <div style="padding:90px 24px;text-align:center;max-width:480px;margin:0 auto;">
+          <div style="font-size:1.25rem;font-weight:800;color:var(--text-primary);margin-bottom:10px;">Este anuncio ya no está disponible</div>
+          <div style="font-size:0.9rem;color:var(--text-secondary);margin-bottom:22px;line-height:1.5;">Puede que el propietario haya retirado el piso o que el enlace haya expirado.</div>
+          <button type="button" class="pill-btn primary-solid" id="missingListingBackBtn" style="padding:11px 22px;font-size:0.88rem;">Ver pisos en ${escapeHtml(cityLabel)}</button>
+        </div>
+      `;
+      if ($('missingListingBackBtn')) {
+        $('missingListingBackBtn').onclick = () => {
+          if (cityHint) state.cityId = cityHint;
+          enterExplorer(true, true);
+        };
+      }
+    }
+  }
+
+  async function openListingByHash(rawHash) {
+    const h = String(rawHash || '');
+    const mNew = h.match(/^#\/listing\/([^/?#]+)\/([^/?#]+)/);
+    const mOld = !mNew ? h.match(/^#\/listing\/([^/?#]+)/) : null;
+    if (!mNew && !mOld) return false;
+    const cityHint = mNew ? decodeURIComponent(mNew[1]).toLowerCase() : '';
+    const token = decodeURIComponent((mNew ? mNew[2] : mOld[1]) || '').trim();
+    if (!token) return false;
+
+    const matchLocal = FLATS.find((a) => String(a.slug_id || '').toLowerCase() === token.toLowerCase() || String(a.id) === token);
+    if (matchLocal) {
+      if (matchLocal.city_id) state.cityId = matchLocal.city_id;
+      openListingPage(matchLocal.id, false, null);
+      return true;
+    }
+
+    if (cityHint) state.cityId = cityHint;
+    renderListingLoadingOrMissing('loading', cityHint);
+    if (!hasLiveBackend()) {
+      renderListingLoadingOrMissing('missing', cityHint);
+      return true;
+    }
+    try {
+      const res = await fetch(`${getApiBase()}/api/listing?id=${encodeURIComponent(token)}`);
+      if (!res.ok) throw new Error('not_found');
+      const data = await res.json();
+      if (!data || !data.flat) throw new Error('empty_flat');
+      const flat = data.flat;
+      if (flat.city_id) state.cityId = flat.city_id;
+      mergeIncomingFlats([flat]);
+      updateSearchSummaries();
+      const loaded = FLATS.find((a) =>
+        (flat.slug_id && String(a.slug_id || '') === String(flat.slug_id)) ||
+        (flat.url && flatUrlKey(a) === flatUrlKey(flat))
+      );
+      if (loaded) {
+        openListingPage(loaded.id, false, null);
+        // Quietly warm up explorer city cache in background so clicking < works cleanly
+        fetch(`${getApiBase()}/api/search?city=${encodeURIComponent(state.cityId)}&min_pln=0&max_pln=6000&min_rooms=3&people=${state.people}&property_type=${encodeURIComponent(state.propertyType)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => { if (d && Array.isArray(d.flats)) mergeIncomingFlats(d.flats); })
+          .catch(() => {});
+        return true;
+      }
+      throw new Error('merge_failed');
+    } catch {
+      renderListingLoadingOrMissing('missing', cityHint);
+      return true;
+    }
+  }
+  window.__fpOpenListingByHash = openListingByHash;
+
   window.__fpOpenListing = (id, pushHash = true) => openListingPage(id, pushHash, null);
 
   function dedupeGalleryUrls(rawList, fallbackCover) {
@@ -6910,18 +7021,20 @@
       return true;
     };
 
-    window.addEventListener('hashchange', () => {
+    const handleRouteHash = () => {
       const h = location.hash || '#/';
-      const m = h.match(/^#\/listing\/(\d+)$/);
-      if (m) openListingPage(Number(m[1]), false);
-      else if (h.startsWith('#/explore')) {
+      if (h.startsWith('#/listing/')) {
+        openListingByHash(h);
+      } else if (h.startsWith('#/explore')) {
         applyExploreHashParams(h);
         applyTranslations();
         enterExplorer(false, false);
       } else {
         backToLanding(false);
       }
-    });
+    };
+    window.addEventListener('hashchange', handleRouteHash);
+    window.addEventListener('popstate', handleRouteHash);
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -7097,10 +7210,13 @@
   const applyInitialExploreHash = bindEvents();
   initFlatEUComboboxes();
   const initialHash = location.hash || '';
-  const hasInitialExplore = applyInitialExploreHash(initialHash);
+  const isInitialListing = initialHash.startsWith('#/listing/');
+  const hasInitialExplore = !isInitialListing && applyInitialExploreHash(initialHash);
   applyTheme();
   applyTranslations();
-  if (hasInitialExplore) {
+  if (isInitialListing) {
+    openListingByHash(initialHash);
+  } else if (hasInitialExplore) {
     enterExplorer(false, false);
   }
 })();

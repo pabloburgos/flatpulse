@@ -8,6 +8,7 @@ Partner API keys:  ``flatpulse-app/data/partner_keys.json`` (never embedded in H
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -59,6 +60,13 @@ def _normalize_url_key(url: Any) -> str:
     if not clean:
         return ""
     return clean.split("?", 1)[0].split("#", 1)[0].rstrip("/").lower()
+
+
+def compute_listing_slug(url: Any) -> str:
+    uk = _normalize_url_key(url)
+    if not uk:
+        return ""
+    return hashlib.sha1(uk.encode("utf-8")).hexdigest()[:12]
 
 
 def _safe_int(value: Any, default: int = 0) -> int:
@@ -144,6 +152,22 @@ def _init_schema(conn: sqlite3.Connection) -> None:
     conn.execute(
         "UPDATE listings SET first_seen_at = updated_at WHERE first_seen_at IS NULL"
     )
+    # Safe migration: add permanent deterministic slug_id column & backfill
+    try:
+        conn.execute("ALTER TABLE listings ADD COLUMN slug_id TEXT")
+    except sqlite3.OperationalError:
+        pass
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_listings_slug ON listings(slug_id)"
+    )
+    missing_slugs = conn.execute(
+        "SELECT url_key FROM listings WHERE slug_id IS NULL OR slug_id = ''"
+    ).fetchall()
+    if missing_slugs:
+        conn.executemany(
+            "UPDATE listings SET slug_id = ? WHERE url_key = ?",
+            [(compute_listing_slug(r["url_key"]), r["url_key"]) for r in missing_slugs],
+        )
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS price_history (
@@ -250,7 +274,10 @@ def upsert_listings(city_id: str, flats: list[dict]) -> int:
         total_pln = _safe_int(flat.get("total_pln"), 0)
         area_m2 = _safe_int(flat.get("area_m2"), 0)
         available_from = str(flat.get("available_from") or "").strip()
-        payload_json = json.dumps(flat, ensure_ascii=False, separators=(",", ":"))
+        slug_id = compute_listing_slug(url_key)
+        flat_copy = dict(flat)
+        flat_copy["slug_id"] = slug_id
+        payload_json = json.dumps(flat_copy, ensure_ascii=False, separators=(",", ":"))
 
         rows.append(
             (
@@ -264,6 +291,7 @@ def upsert_listings(city_id: str, flats: list[dict]) -> int:
                 available_from,
                 payload_json,
                 now,
+                slug_id,
             )
         )
 
@@ -308,8 +336,8 @@ def upsert_listings(city_id: str, flats: list[dict]) -> int:
             """
             INSERT INTO listings (
                 url_key, city_id, provider, property_type, rooms,
-                total_pln, area_m2, available_from, payload_json, updated_at, first_seen_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                total_pln, area_m2, available_from, payload_json, updated_at, slug_id, first_seen_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(url_key) DO UPDATE SET
                 city_id = excluded.city_id,
                 provider = excluded.provider,
@@ -320,6 +348,7 @@ def upsert_listings(city_id: str, flats: list[dict]) -> int:
                 available_from = excluded.available_from,
                 payload_json = excluded.payload_json,
                 updated_at = excluded.updated_at,
+                slug_id = COALESCE(NULLIF(excluded.slug_id, ''), listings.slug_id),
                 first_seen_at = COALESCE(listings.first_seen_at, excluded.first_seen_at)
             """,
             rows_with_seen,
@@ -400,12 +429,55 @@ def enrich_flats_with_history(flats: list[dict], recent_window_sec: int = 48 * 3
                 drop_pln = prev_pln - cur_pln
 
         fc["first_seen_at"] = fs
+        fc["slug_id"] = fc.get("slug_id") or compute_listing_slug(uk)
         fc["is_recent"] = bool((now - fs) <= float(recent_window_sec))
         fc["price_history"] = compact
         fc["prev_total_pln"] = prev_pln
         fc["price_drop_pln"] = drop_pln
         out.append(fc)
     return out
+
+
+def get_listing_by_slug_or_id(identifier: str) -> dict | None:
+    """Resolve a listing permanently by 12-char slug_id, legacy numeric id, or url_key."""
+    ident = str(identifier or "").strip()
+    if not ident:
+        return None
+    conn = _get_conn()
+    # 1. Exact slug_id match (indexed, <1ms)
+    row = conn.execute(
+        "SELECT url_key, slug_id, payload_json FROM listings WHERE slug_id = ? LIMIT 1",
+        (ident.lower(),),
+    ).fetchone()
+    if not row and ident.startswith("http"):
+        uk = _normalize_url_key(ident)
+        row = conn.execute(
+            "SELECT url_key, slug_id, payload_json FROM listings WHERE url_key = ? LIMIT 1",
+            (uk,),
+        ).fetchone()
+    if not row and ident.isdigit():
+        # Legacy numeric ID fallback: scan recent payloads for `"id":<n>`
+        pat1 = f'"id":{ident},'
+        pat2 = f'"id":{ident}}}'
+        pat3 = f'"id": {ident},'
+        row = conn.execute(
+            """
+            SELECT url_key, slug_id, payload_json FROM listings
+            WHERE payload_json LIKE ? OR payload_json LIKE ? OR payload_json LIKE ?
+            ORDER BY updated_at DESC LIMIT 1
+            """,
+            (f"%{pat1}%", f"%{pat2}%", f"%{pat3}%"),
+        ).fetchone()
+    if not row:
+        return None
+    try:
+        data = json.loads(row["payload_json"])
+        if isinstance(data, dict):
+            data["slug_id"] = row["slug_id"] or compute_listing_slug(row["url_key"])
+            return data
+    except Exception:
+        return None
+    return None
 
 
 def query_listings(

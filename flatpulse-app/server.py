@@ -64,6 +64,8 @@ from cache_db import (
     db_stats,
     get_partner_keys_status,
     save_partner_keys,
+    compute_listing_slug,
+    get_listing_by_slug_or_id,
 )
 import cache_db as _cache_db_mod
 
@@ -1271,6 +1273,7 @@ def _enrich_flat_bedrooms(f, default_cc="PL"):
         has_salon=bool(f.get("has_salon")),
     )
     out = dict(f)
+    out["slug_id"] = out.get("slug_id") or compute_listing_slug(out.get("url"))
     out["rooms"] = info["rooms"]
     out["bedrooms"] = info["bedrooms"]
     out["bedrooms_verified"] = info["bedrooms_verified"]
@@ -3637,6 +3640,17 @@ class EuroNestHandler(SimpleHTTPRequestHandler):
             except (ValueError, TypeError):
                 days_q = 30
             self._send_json(200, fetch_fx_series(base=base_q, target=target_q, days=days_q))
+            return
+        if parsed.path == "/api/listing":
+            qs = urllib.parse.parse_qs(parsed.query)
+            id_q = qs.get("id", [""])[0].strip()
+            flat = get_listing_by_slug_or_id(id_q)
+            if not flat:
+                self._send_json(404, {"ok": False, "error": "Listing not found"})
+                return
+            flat = enrich_flats_with_history([flat])[0]
+            flat = _enrich_flat_bedrooms(flat)
+            self._send_json(200, {"ok": True, "flat": flat})
             return
         if parsed.path == "/api/listing_detail":
             qs = urllib.parse.parse_qs(parsed.query)
