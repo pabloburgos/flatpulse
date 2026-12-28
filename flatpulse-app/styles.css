@@ -1478,6 +1478,84 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   transition: transform 180ms var(--ease-snappy), background-color 180ms var(--ease-snappy);
 }
 .apt-card:hover, .apt-card.hovered { background: var(--bg-card-hover); }
+.apt-card.seen .card-carousel img { opacity: 0.78; transition: opacity 180ms var(--ease-snappy); }
+.apt-card.seen .card-title-btn { color: var(--text-secondary); }
+.price-drop-inline {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--emerald);
+  background: var(--emerald-soft);
+  padding: 2px 7px;
+  border-radius: 999px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.also-on-card {
+  background: var(--listing-surface);
+  border: none;
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.also-on-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: transparent;
+  font-size: 0.85rem;
+}
+.also-on-row.best { background: var(--listing-surface-alt); }
+.also-on-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.also-on-plat { font-weight: 700; color: var(--text-primary); }
+.also-on-fee { font-size: 0.73rem; color: var(--text-muted); }
+.also-on-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.also-on-price { font-weight: 700; color: var(--text-primary); }
+.also-on-row.best .also-on-price { color: var(--emerald); }
+.also-on-diff { font-size: 0.74rem; color: var(--text-muted); }
+.also-on-link {
+  color: var(--brand-indigo-light);
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.also-on-link:hover { text-decoration: underline; }
+.price-history-box {
+  background: var(--listing-surface-alt);
+  border-radius: 12px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.price-history-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+.price-history-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+.price-history-drop {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--emerald);
+  margin-top: 2px;
+}
 .card-carousel {
   position: relative; width: 100%; height: 205px; min-height: 205px;
   flex-shrink: 0; background: var(--bg-stage); border-radius: 14px 14px 0 0; overflow: hidden;

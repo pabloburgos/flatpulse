@@ -199,6 +199,36 @@
   const savedFavs = (() => {
     try { return new Set(JSON.parse(localStorage.getItem('flateu_favs') || localStorage.getItem('euronest_favs') || '[]')); } catch { return new Set(); }
   })();
+  const SEEN_KEY = 'flateu_seen_v1';
+  const savedSeenUrls = (() => {
+    try {
+      const arr = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]');
+      return new Set(Array.isArray(arr) ? arr.slice(-1500) : []);
+    } catch {
+      return new Set();
+    }
+  })();
+
+  function flatUrlKey(apt) {
+    const raw = String((apt && apt.url) || '').trim();
+    if (!raw) return apt ? `id:${apt.id}` : '';
+    return raw.split('?')[0].split('#')[0].replace(/\/+$/, '').toLowerCase();
+  }
+
+  function markFlatSeen(apt) {
+    const k = flatUrlKey(apt);
+    if (!k) return;
+    if (!state.seenUrls.has(k)) {
+      state.seenUrls.add(k);
+      if (state.seenUrls.size > 1500) {
+        const arr = Array.from(state.seenUrls).slice(-1500);
+        state.seenUrls = new Set(arr);
+      }
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify(Array.from(state.seenUrls))); } catch {}
+    }
+    const cardEl = $('card-' + apt.id);
+    if (cardEl) cardEl.classList.add('seen');
+  }
 
   const defaultTransitModes = { metro: true, rail: false, tram: false, bus: false };
   const mergedTransitModes = (savedPrefs.transitModes && typeof savedPrefs.transitModes === 'object')
@@ -237,6 +267,9 @@
     filterNearMetro: false,
     filterDishwasher: false,
     filterWasher: false,
+    filterHideSeen: false,
+    filterOnlyNew: false,
+    filterPriceDrop: false,
     filterFavsOnly: false,
     filterPlatforms: new Set(),
     minEur: 0,
@@ -261,6 +294,7 @@
     partnerLinks: [],
     cardPhotoIdx: {},
     favs: savedFavs,
+    seenUrls: savedSeenUrls,
     compareIds: [],
     activeListingId: null,
     lightboxIdx: 0,
@@ -1134,6 +1168,8 @@
     const gal = apt.gallery && apt.gallery.length ? apt.gallery : [apt.cover];
     const photoUrl = gal[idx] || apt.cover;
     const isFav = state.favs.has(apt.id);
+    const isSeen = state.seenUrls && state.seenUrls.has(flatUrlKey(apt));
+    const dropPln = Number(apt.price_drop_pln || 0);
     const dotCount = Math.min(gal.length, 6);
     const activeDot = idx % dotCount;
     const dots = Array.from({ length: dotCount }, (_, i) => `<span class="car-dot ${i === activeDot ? 'active' : ''}"></span>`).join('');
@@ -1142,7 +1178,7 @@
     const title = apt.display_title || apt.name;
 
     return `
-      <article class="apt-card" id="card-${apt.id}" data-apt-id="${apt.id}">
+      <article class="apt-card${isSeen ? ' seen' : ''}" id="card-${apt.id}" data-apt-id="${apt.id}">
         <div class="card-carousel">
           <img src="${photoUrl}" alt="${title}" width="400" height="205" ${isAboveFold ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} data-open-apt="${apt.id}">
           <div class="card-top-badges">
@@ -1161,7 +1197,7 @@
         <div class="card-body">
           <div class="card-line-1">
             <div>
-              <span class="price-main num">${fmtMoneyFromPln(effPln)}</span>
+              <span class="price-main num">${fmtMoneyFromPln(effPln)}</span>${dropPln >= 25 ? `<span class="price-drop-inline num">↓ -${fmtMoneyFromPln(dropPln)}</span>` : ''}
               <span class="price-unit">${state.perPerson ? t('perPerson') : t('entireFlat')} · incl. tasas</span>
             </div>
             <span class="price-alt num">
@@ -1320,6 +1356,9 @@
       if (state.filterNearMetro && !(a.metro_walk_min > 0 && a.metro_walk_min <= 10)) return false;
       if (state.filterDishwasher && !a.dishwasher) return false;
       if (state.filterWasher && !a.washer) return false;
+      if (state.filterHideSeen && state.seenUrls.has(flatUrlKey(a))) return false;
+      if (state.filterOnlyNew && !(a.is_recent === true || (a.first_seen_at === undefined && a.is_new))) return false;
+      if (state.filterPriceDrop && !(Number(a.price_drop_pln || 0) >= 25)) return false;
       if (state.filterFavsOnly && !state.favs.has(a.id)) return false;
       if (state.filterPlatforms.size > 0 && !state.filterPlatforms.has(a.platform_key)) return false;
       if (state.walkRadiusOrigin && isFinite(a.lat) && isFinite(a.lng)) {
@@ -3693,6 +3732,9 @@
     $('fNearMetroBtn').classList.toggle('active', state.filterNearMetro);
     $('fDwBtn').classList.toggle('active', state.filterDishwasher);
     $('fWashBtn').classList.toggle('active', state.filterWasher);
+    if ($('fHideSeenBtn')) $('fHideSeenBtn').classList.toggle('active', state.filterHideSeen);
+    if ($('fOnlyNewBtn')) $('fOnlyNewBtn').classList.toggle('active', state.filterOnlyNew);
+    if ($('fPriceDropBtn')) $('fPriceDropBtn').classList.toggle('active', state.filterPriceDrop);
     if ($('gNoCommBtn')) $('gNoCommBtn').classList.toggle('active', state.filterNoComm);
     if ($('gDwBtn')) $('gDwBtn').classList.toggle('active', state.filterDishwasher);
     if ($('gWashBtn')) $('gWashBtn').classList.toggle('active', state.filterWasher);
@@ -3705,6 +3747,7 @@
     const activeCount = [
       state.filterSalon4r, state.filterNoComm, state.filterNearMetro,
       state.filterDishwasher, state.filterWasher,
+      state.filterHideSeen, state.filterOnlyNew, state.filterPriceDrop,
       state.minRooms > 0, state.minArea > 0, state.maxArea > 0
     ].filter(Boolean).length + state.filterPlatforms.size;
 
@@ -4032,6 +4075,9 @@
     state.filterNearMetro = false;
     state.filterDishwasher = false;
     state.filterWasher = false;
+    state.filterHideSeen = false;
+    state.filterOnlyNew = false;
+    state.filterPriceDrop = false;
     state.filterFavsOnly = false;
     state.filterPlatforms.clear();
     state.minEur = 0;
@@ -4140,6 +4186,7 @@
     }
 
     state.activeListingId = id;
+    markFlatSeen(apt);
     state.lightboxIdx = state.cardPhotoIdx[id] || 0;
     setOpenPopover(null);
     closeFloatingMenus();
@@ -4763,6 +4810,41 @@
               </div>
             </section>
 
+            ${(Array.isArray(apt.also_on) && apt.also_on.length > 0) ? `
+              <section class="listing-sec">
+                <h2 class="listing-sec-title">También en otros portales</h2>
+                <div class="also-on-card">
+                  <div class="also-on-row best">
+                    <div class="also-on-left">
+                      <span class="also-on-plat">${escapeHtml(apt.platform_key || '')} · Mejor opción</span>
+                      <span class="also-on-fee">${isZeroFee ? 'Sin comisión' : escapeHtml(feeDisplayText)}</span>
+                    </div>
+                    <div class="also-on-right">
+                      <span class="also-on-price num">${fmtMoneyFromPln(apt.total_pln, state.perPerson)}</span>
+                      <a href="${escapeHtml(apt.url || '#')}" target="_blank" rel="noopener noreferrer" class="also-on-link">Abrir ↗</a>
+                    </div>
+                  </div>
+                  ${apt.also_on.map((alt) => {
+                    const diffPln = Number(alt.diff_pln || 0);
+                    const diffLbl = diffPln > 0 ? `+${fmtMoneyFromPln(diffPln, state.perPerson)}` : (diffPln < 0 ? `-${fmtMoneyFromPln(Math.abs(diffPln), state.perPerson)}` : 'Igual');
+                    return `
+                      <div class="also-on-row">
+                        <div class="also-on-left">
+                          <span class="also-on-plat">${escapeHtml(alt.platform_key || '')}</span>
+                          <span class="also-on-fee">${alt.no_commission ? 'Sin comisión' : escapeHtml(alt.fee_label || 'Agencia')}</span>
+                        </div>
+                        <div class="also-on-right">
+                          <span class="also-on-diff num">${diffLbl}</span>
+                          <span class="also-on-price num">${fmtMoneyFromPln(alt.total_pln, state.perPerson)}</span>
+                          <a href="${escapeHtml(alt.url || '#')}" target="_blank" rel="noopener noreferrer" class="also-on-link">Abrir ↗</a>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </section>
+            ` : ''}
+
             <section class="listing-sec">
               <div class="desc-dual-stack">
                 <div class="desc-card desc-card-translated" id="listingDescTranslated">
@@ -4830,6 +4912,16 @@
               <div class="cost-row"><span>${t('commission')}</span><strong class="num">${escapeHtml(feeDisplayText)}</strong></div>
               <div class="cost-row"><span>${t('estTotalStay')} (${days} ${t('days')})</span><strong class="num" style="color:var(--emerald);">${fmtMoneyFromPln(stayPln)}</strong></div>
             </div>
+            ${(Array.isArray(apt.price_history) && apt.price_history.length >= 2) ? `
+              <div class="price-history-box">
+                <div class="price-history-title">Historial de precio</div>
+                ${apt.price_history.slice(-5).reverse().map((pt) => {
+                  const dStr = pt.ts ? new Date(pt.ts * 1000).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }) : '';
+                  return `<div class="price-history-row"><span>${escapeHtml(dStr)}</span><strong class="num">${fmtMoneyFromPln(pt.pln, state.perPerson)}</strong></div>`;
+                }).join('')}
+                ${Number(apt.price_drop_pln || 0) >= 25 ? `<div class="price-history-drop num">↓ Bajó ${fmtMoneyFromPln(apt.price_drop_pln, state.perPerson)} desde el registro anterior</div>` : ''}
+              </div>
+            ` : ''}
             <button type="button" class="pill-btn ${isComp ? 'active' : ''}" data-comp-apt="${apt.id}" style="width:100%;justify-content:center;padding:11px;">
               ${t('compare')}
             </button>
@@ -5484,6 +5576,9 @@
     };
     $('fDwBtn').onclick = () => { state.filterDishwasher = !state.filterDishwasher; renderExplorer(); };
     $('fWashBtn').onclick = () => { state.filterWasher = !state.filterWasher; renderExplorer(); };
+    if ($('fHideSeenBtn')) $('fHideSeenBtn').onclick = () => { state.filterHideSeen = !state.filterHideSeen; renderExplorer(); };
+    if ($('fOnlyNewBtn')) $('fOnlyNewBtn').onclick = () => { state.filterOnlyNew = !state.filterOnlyNew; renderExplorer(); };
+    if ($('fPriceDropBtn')) $('fPriceDropBtn').onclick = () => { state.filterPriceDrop = !state.filterPriceDrop; renderExplorer(); };
     $('drawerResetFiltersBtn').onclick = resetFilters;
 
     ['landMinPrice', 'barMinPrice', 'drawerMinPrice'].forEach((id) => {

@@ -136,6 +136,30 @@ def _init_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    # Safe migration: add first_seen_at to listings for "New (48h)" tracking
+    try:
+        conn.execute("ALTER TABLE listings ADD COLUMN first_seen_at REAL")
+    except sqlite3.OperationalError:
+        pass
+    conn.execute(
+        "UPDATE listings SET first_seen_at = updated_at WHERE first_seen_at IS NULL"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS price_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            url_key TEXT NOT NULL,
+            total_pln INTEGER NOT NULL,
+            recorded_at REAL NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_price_history_url
+        ON price_history(url_key, recorded_at)
+        """
+    )
     conn.commit()
 
 
@@ -247,13 +271,45 @@ def upsert_listings(city_id: str, flats: list[dict]) -> int:
         return 0
 
     conn = _get_conn()
+    url_keys = [r[0] for r in rows]
+    existing_map: dict[str, tuple[int, float | None]] = {}
+    for i in range(0, len(url_keys), 400):
+        chunk = url_keys[i:i + 400]
+        ph = ",".join("?" for _ in chunk)
+        for er in conn.execute(
+            f"SELECT url_key, total_pln, first_seen_at FROM listings WHERE url_key IN ({ph})",
+            chunk,
+        ).fetchall():
+            existing_map[er["url_key"]] = (_safe_int(er["total_pln"], 0), er["first_seen_at"])
+
+    # Record initial price snapshot for new listings and material changes (>= 25 PLN)
+    hist_rows: list[tuple[str, int, float]] = []
+    seen_hist_keys: set[str] = set()
+    rows_with_seen = []
+    for r in rows:
+        uk = r[0]
+        new_pln = r[5]
+        prev = existing_map.get(uk)
+        if prev is None:
+            first_seen = now
+            if new_pln > 0 and uk not in seen_hist_keys:
+                hist_rows.append((uk, new_pln, now))
+                seen_hist_keys.add(uk)
+        else:
+            prev_pln, prev_first = prev
+            first_seen = prev_first if prev_first is not None else now
+            if new_pln > 0 and prev_pln > 0 and abs(new_pln - prev_pln) >= 25 and uk not in seen_hist_keys:
+                hist_rows.append((uk, new_pln, now))
+                seen_hist_keys.add(uk)
+        rows_with_seen.append((*r, first_seen))
+
     with _write_lock:
         conn.executemany(
             """
             INSERT INTO listings (
                 url_key, city_id, provider, property_type, rooms,
-                total_pln, area_m2, available_from, payload_json, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                total_pln, area_m2, available_from, payload_json, updated_at, first_seen_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(url_key) DO UPDATE SET
                 city_id = excluded.city_id,
                 provider = excluded.provider,
@@ -263,12 +319,93 @@ def upsert_listings(city_id: str, flats: list[dict]) -> int:
                 area_m2 = excluded.area_m2,
                 available_from = excluded.available_from,
                 payload_json = excluded.payload_json,
-                updated_at = excluded.updated_at
+                updated_at = excluded.updated_at,
+                first_seen_at = COALESCE(listings.first_seen_at, excluded.first_seen_at)
             """,
-            rows,
+            rows_with_seen,
         )
+        if hist_rows:
+            conn.executemany(
+                "INSERT INTO price_history (url_key, total_pln, recorded_at) VALUES (?, ?, ?)",
+                hist_rows,
+            )
         conn.commit()
     return len(rows)
+
+
+def enrich_flats_with_history(flats: list[dict], recent_window_sec: int = 48 * 3600) -> list[dict]:
+    """Attach first_seen_at, is_recent, price_history, prev_total_pln, and price_drop_pln."""
+    if not flats:
+        return []
+    now = time.time()
+    keys: list[str] = []
+    seen_k: set[str] = set()
+    for f in flats:
+        if not isinstance(f, dict):
+            continue
+        uk = _normalize_url_key(f.get("url"))
+        if uk and uk not in seen_k:
+            seen_k.add(uk)
+            keys.append(uk)
+
+    first_seen_map: dict[str, float] = {}
+    history_map: dict[str, list[dict]] = {}
+    if keys:
+        conn = _get_conn()
+        for i in range(0, len(keys), 400):
+            chunk = keys[i:i + 400]
+            ph = ",".join("?" for _ in chunk)
+            for row in conn.execute(
+                f"SELECT url_key, first_seen_at, updated_at, total_pln FROM listings WHERE url_key IN ({ph})",
+                chunk,
+            ).fetchall():
+                fs = row["first_seen_at"] if row["first_seen_at"] is not None else row["updated_at"]
+                if fs is not None:
+                    first_seen_map[row["url_key"]] = float(fs)
+            for row in conn.execute(
+                f"SELECT url_key, total_pln, recorded_at FROM price_history WHERE url_key IN ({ph}) ORDER BY recorded_at ASC, id ASC",
+                chunk,
+            ).fetchall():
+                history_map.setdefault(row["url_key"], []).append(
+                    {"pln": _safe_int(row["total_pln"], 0), "ts": int(row["recorded_at"] or now)}
+                )
+
+    out: list[dict] = []
+    for f in flats:
+        if not isinstance(f, dict):
+            continue
+        fc = dict(f)
+        uk = _normalize_url_key(fc.get("url"))
+        cur_pln = _safe_int(fc.get("total_pln"), 0)
+        fs = first_seen_map.get(uk, now)
+        hist = list(history_map.get(uk, []))
+        # Collapse adjacent identical price points
+        compact: list[dict] = []
+        for pt in hist:
+            if pt["pln"] <= 0:
+                continue
+            if compact and compact[-1]["pln"] == pt["pln"]:
+                compact[-1]["ts"] = pt["ts"]
+            else:
+                compact.append(pt)
+        if cur_pln > 0 and (not compact or compact[-1]["pln"] != cur_pln):
+            compact.append({"pln": cur_pln, "ts": int(now)})
+        compact = compact[-10:]
+
+        prev_pln = 0
+        drop_pln = 0
+        if len(compact) >= 2:
+            prev_pln = compact[-2]["pln"]
+            if cur_pln > 0 and prev_pln - cur_pln >= 25:
+                drop_pln = prev_pln - cur_pln
+
+        fc["first_seen_at"] = fs
+        fc["is_recent"] = bool((now - fs) <= float(recent_window_sec))
+        fc["price_history"] = compact
+        fc["prev_total_pln"] = prev_pln
+        fc["price_drop_pln"] = drop_pln
+        out.append(fc)
+    return out
 
 
 def query_listings(

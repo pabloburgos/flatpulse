@@ -53,6 +53,7 @@ from cache_db import (
     init_db as init_cache_db,
     upsert_listings,
     query_listings,
+    enrich_flats_with_history,
     get_pool_state,
     get_pool_meta,
     mark_pool_fetched,
@@ -956,6 +957,157 @@ def _spawn_swr_refresh(pool_key, fn):
     t.start()
 
 
+def _dedupe_norm_street(addr_text):
+    s = _ascii_pl(str(addr_text or "")).lower()
+    s = re.split(r"[,;/]", s)[0] if s else ""
+    s = re.sub(r"\b(ul|ulica|al|aleja|aleje|os|osiedle|pl|plac|str|strasse|rue|av|avenue|calle|via|street|road|rd|st)\b\.?", " ", s)
+    s = re.sub(r"[^a-z0-9]+", " ", s).strip()
+    return s if len(s) >= 4 else ""
+
+
+def _dedupe_title_tokens(title):
+    s = _ascii_pl(str(title or "")).lower()
+    stop = {"mieszkanie", "wynajem", "wynajme", "piso", "alquiler", "apartamento", "pokoje", "pokojowe", "warszawa", "berlin", "madrid", "hab", "rooms", "room", "flat", "apartment", "bez", "prowizji", "przy", "metrze", "near", "with", "dla"}
+    return {w for w in re.findall(r"[a-z]{3,}", s) if w not in stop}
+
+
+def _dedupe_geo_dist_m(lat1, lng1, lat2, lng2):
+    dy = (lat2 - lat1) * 111320.0
+    dx = (lng2 - lng1) * 111320.0 * max(0.2, math.cos(math.radians((lat1 + lat2) * 0.5)))
+    return math.hypot(dx, dy)
+
+
+def _dedupe_cross_portal_flats(flats):
+    """Conservatively cluster identical listings across portals, keeping cheapest / 0%-commission."""
+    n = len(flats or [])
+    if n < 2:
+        return list(flats or []), 0
+
+    meta = []
+    for f in flats:
+        cid = str(f.get("city_id") or "").lower()
+        pt = str(f.get("property_type") or "entire").lower()
+        rm = int(f.get("rooms") or 0)
+        area = float(f.get("area_m2") or 0)
+        tot = float(f.get("total_pln") or 0)
+        rent = float(f.get("rent_pln") or tot)
+        lat = float(f.get("lat") or 0)
+        lng = float(f.get("lng") or 0)
+        street = _dedupe_norm_street(f.get("address") or "")
+        dist = _ascii_pl(str(f.get("district") or "")).lower().strip()
+        toks = _dedupe_title_tokens(f"{f.get('raw_title') or ''} {f.get('name') or ''}")
+        pk = str(f.get("platform_key") or "").strip().lower()
+        fee = float(f.get("agency_fee_pln") or 0)
+        eff = tot + fee / 4.0
+        meta.append((cid, pt, rm, area, tot, rent, lat, lng, street, dist, toks, pk, eff))
+
+    parent = list(range(n))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    # Bucket by (city, property_type, rooms) for O(n * small_bucket) performance
+    buckets = {}
+    for i, m in enumerate(meta):
+        key = (m[0], m[1], m[2])
+        buckets.setdefault(key, []).append(i)
+
+    for idxs in buckets.values():
+        m_len = len(idxs)
+        if m_len < 2:
+            continue
+        # Sort by area inside bucket so early-exit when area diff > 2
+        idxs.sort(key=lambda idx: meta[idx][3])
+        for ii in range(m_len):
+            i = idxs[ii]
+            mi = meta[i]
+            if mi[3] <= 0 or mi[6] == 0:
+                continue
+            for jj in range(ii + 1, m_len):
+                j = idxs[jj]
+                mj = meta[j]
+                if mj[3] - mi[3] > 2.0:
+                    break
+                if mj[3] <= 0 or mj[6] == 0:
+                    continue
+                # Avoid collapsing two different ads from the exact same portal unless street+exact area+exact price
+                same_portal = (mi[11] and mi[11] == mj[11])
+                if same_portal:
+                    continue
+                d_m = _dedupe_geo_dist_m(mi[6], mi[7], mj[6], mj[7])
+                if d_m > 350.0:
+                    continue
+                max_rent = max(mi[5], mj[5], 1.0)
+                rent_diff = abs(mi[5] - mj[5]) / max_rent
+                street_match = bool(mi[8] and mj[8] and mi[8] == mj[8])
+                dist_match = bool(mi[9] and mj[9] and (mi[9] in mj[9] or mj[9] in mi[9]))
+
+                if street_match and d_m <= 350.0 and rent_diff <= 0.18:
+                    union(i, j)
+                elif d_m <= 75.0 and dist_match and rent_diff <= 0.15:
+                    union_toks = len(mi[10] | mj[10])
+                    jacc = (len(mi[10] & mj[10]) / union_toks) if union_toks else 0.0
+                    if jacc >= 0.40 or (abs(mi[3] - mj[3]) <= 1.0 and rent_diff <= 0.08):
+                        union(i, j)
+
+    groups = {}
+    for i in range(n):
+        groups.setdefault(find(i), []).append(i)
+
+    out = []
+    collapsed = 0
+    for members in groups.values():
+        if len(members) == 1:
+            fc = dict(flats[members[0]])
+            fc.setdefault("also_on", [])
+            out.append(fc)
+            continue
+        members.sort(key=lambda idx: (
+            meta[idx][12],
+            0 if flats[idx].get("no_commission") else 1,
+            -len(flats[idx].get("gallery") or []),
+            idx,
+        ))
+        win_idx = members[0]
+        winner = dict(flats[win_idx])
+        win_tot = int(winner.get("total_pln") or 0)
+        alt_list = []
+        seen_alt_urls = {_normalize_url_key(winner.get("url"))}
+        for o_idx in members[1:]:
+            of = flats[o_idx]
+            ouk = _normalize_url_key(of.get("url"))
+            if ouk in seen_alt_urls:
+                continue
+            seen_alt_urls.add(ouk)
+            o_tot = int(of.get("total_pln") or 0)
+            alt_list.append({
+                "platform_key": str(of.get("platform_key") or ""),
+                "url": str(of.get("url") or ""),
+                "total_pln": o_tot,
+                "rent_pln": int(of.get("rent_pln") or 0),
+                "bills_pln": int(of.get("bills_pln") or 0),
+                "agency_fee_pln": int(of.get("agency_fee_pln") or 0),
+                "no_commission": bool(of.get("no_commission")),
+                "fee_label": str(of.get("fee_label") or ""),
+                "diff_pln": o_tot - win_tot,
+            })
+        alt_list.sort(key=lambda x: x["total_pln"] + x["agency_fee_pln"] / 4.0)
+        winner["also_on"] = alt_list
+        collapsed += len(alt_list)
+        out.append(winner)
+
+    out.sort(key=lambda x: int(x.get("total_pln") or 0))
+    return out, collapsed
+
+
 def search_europe_city(
     city_id="warsaw",
     min_pln=0,
@@ -1001,6 +1153,8 @@ def search_europe_city(
                 max_age_sec=SWR_STALE_TTL_SEC,
             )
             if rows:
+                rows = enrich_flats_with_history(rows)
+                rows, deduped_cnt = _dedupe_cross_portal_flats(rows)
                 pmeta = get_pool_meta(pool_key) or {}
                 seed_p = list((pmeta.get("providers") or {}).keys())
                 prov_counts = _build_provider_counts(rows, seed_keys=seed_p)
@@ -1023,8 +1177,9 @@ def search_europe_city(
                     "cached": True,
                     "cache_mode": "sqlite_fresh" if pstate == "fresh" else "swr",
                     "providers": prov_counts,
-                    "scraped_count": len(rows),
-                    "parsed_count": len(rows),
+                    "scraped_count": len(rows) + deduped_cnt,
+                    "parsed_count": len(rows) + deduped_cnt,
+                    "deduped_count": deduped_cnt,
                     "new_added": len(rows),
                     "total": len(rows),
                     "partner_links": partner_links,
@@ -1047,6 +1202,8 @@ def search_europe_city(
             and _matches_property_type(str(f.get("property_type") or "entire"), pt_norm)
             and _is_available_for_dates(str(f.get("available_from") or ""), ci, fx)
         ]
+        filtered = enrich_flats_with_history(filtered)
+        filtered, eu_deduped = _dedupe_cross_portal_flats(filtered)
         # Recompute provider counts after strict price/type/rooms/date filtering
         post_providers = _build_provider_counts(filtered, seed_keys=(eu_providers or {}).keys())
         ha_open = "housinganywhere.com" in get_circuit_status()
@@ -1065,6 +1222,7 @@ def search_europe_city(
             "providers": post_providers,
             "scraped_count": len(eu_flats),
             "parsed_count": len(eu_flats),
+            "deduped_count": eu_deduped,
             "new_added": len(filtered),
             "total": len(filtered),
             "partner_links": partner_links,
@@ -1420,6 +1578,8 @@ def search_europe_city(
         f for f in all_valid_flats
         if min_pln_loose <= int(f.get("total_pln", 0)) <= ret_max_pln
     ]
+    all_flats = enrich_flats_with_history(all_flats)
+    all_flats, pl_deduped = _dedupe_cross_portal_flats(all_flats)
     post_providers = _build_provider_counts(all_flats, seed_keys=providers_count.keys())
     payload = {
         "source": "live",
@@ -1433,6 +1593,7 @@ def search_europe_city(
         "providers": post_providers,
         "scraped_count": len(candidates) + len(otodom_direct_raw) + len(olx_direct_raw) + len(adresowo_direct_raw) + len(gratka_direct_raw) + len(eu_flats),
         "parsed_count": len(scraped_raw) + len(eu_flats),
+        "deduped_count": pl_deduped,
         "new_added": len(all_valid_flats),
         "total": len(all_flats),
         "partner_links": partner_links,
