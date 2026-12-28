@@ -50,6 +50,7 @@ from europe_providers import (
     _PRIVATE_ROOM_RX,
     _SEPARATE_ROOM_RENTAL_RX,
     extract_real_bedrooms,
+    extract_financial_details,
     _strip_html,
 )
 from cache_db import (
@@ -67,6 +68,7 @@ from cache_db import (
     compute_listing_slug,
     get_listing_by_slug_or_id,
     get_cached_details_batch,
+    get_cached_detail_envelopes_batch,
 )
 import cache_db as _cache_db_mod
 
@@ -1263,14 +1265,16 @@ def _dedupe_geo_dist_m(lat1, lng1, lat2, lng2):
     return math.hypot(dx, dy)
 
 
-def _enrich_flat_bedrooms(f, default_cc="PL", extra_desc=""):
+def _enrich_flat_bedrooms(f, default_cc="PL", extra_desc="", detail_env=None):
     cid = str(f.get("city_id") or "warsaw").lower()
     cc = str((EUROPE_CITY_SLUGS.get(cid) or {}).get("cc") or default_cc).upper()
     base_desc = str(f.get("description") or "").strip()
-    ext_desc = str(extra_desc or "").strip()
+    env = detail_env if isinstance(detail_env, dict) else {}
+    ext_desc = str(extra_desc or env.get("desc") or "").strip()
     best_desc = ext_desc if len(ext_desc) > len(base_desc) else base_desc
+    title_txt = f.get("raw_title") or f.get("name") or ""
     info = extract_real_bedrooms(
-        f.get("raw_title") or f.get("name") or "",
+        title_txt,
         best_desc,
         rooms=int(f.get("rooms") or 1),
         cc=cc,
@@ -1285,25 +1289,45 @@ def _enrich_flat_bedrooms(f, default_cc="PL", extra_desc=""):
     out["room_layout_label"] = info["room_layout_label"]
     if best_desc and len(best_desc) > len(base_desc):
         out["description"] = best_desc
+
+    rent_val = int(round(float(out.get("rent_pln") or 0)))
+    if rent_val > 0:
+        fin = extract_financial_details(
+            title_txt,
+            best_desc,
+            base_pln=rent_val,
+            existing_bills_pln=int(round(float(out.get("bills_pln") or 0))),
+            existing_deposit_pln=int(round(float(out.get("deposit_pln") or 0))),
+            existing_agency_fee_pln=int(round(float(out.get("agency_fee_pln") or 0))),
+            existing_fee_label=str(out.get("fee_label") or ""),
+            platform_key=str(out.get("platform_key") or out.get("platform") or ""),
+            no_commission=bool(out.get("no_commission")),
+            struct_bills_pln=env.get("struct_bills_pln"),
+            struct_deposit_pln=env.get("struct_deposit_pln"),
+            advertiser_type=str(env.get("advertiser_type") or ""),
+        )
+        out.update(fin)
+        area_v = max(1, int(round(float(out.get("area_m2") or 40))))
+        out["price_per_m2_pln"] = round(float(fin["total_pln"]) / area_v, 1)
     return out
 
 
 def _enrich_flats_bedrooms_batch(flats, default_cc="PL"):
     if not flats:
         return []
-    cached_map = {}
+    env_map = {}
     try:
         urls = [str(f.get("url") or "") for f in flats]
-        cached_map = get_cached_details_batch(urls, ttl=86400 * 30)
+        env_map = get_cached_detail_envelopes_batch(urls, ttl=86400 * 30)
     except Exception:
-        cached_map = {}
+        env_map = {}
     out = []
     for f in flats:
         uk = _normalize_url_key(f.get("url") or "")
-        ext = cached_map.get(uk, "") if uk else ""
-        if not ext and hasattr(_cache_db_mod, "_normalize_url_key"):
-            ext = cached_map.get(_cache_db_mod._normalize_url_key(f.get("url") or ""), "")
-        out.append(_enrich_flat_bedrooms(f, default_cc=default_cc, extra_desc=ext))
+        env = env_map.get(uk) if uk else None
+        if not env and hasattr(_cache_db_mod, "_normalize_url_key"):
+            env = env_map.get(_cache_db_mod._normalize_url_key(f.get("url") or ""))
+        out.append(_enrich_flat_bedrooms(f, default_cc=default_cc, detail_env=env))
     return out
 
 
@@ -1797,17 +1821,17 @@ def search_europe_city(
         min_base = 1500 if (pt_norm == "entire" and rooms >= 2) else (450 if pt_norm in ("privateRoom", "residence") else 1200)
         if not base or base < min_base or base > max(12000, scrape_max_pln * 1.15):
             continue
-        parsed_cz = extract_czynsz_from_text(p["description"], base)
-        if p["struct_czynsz"] and p["struct_czynsz"] > 0:
-            cz = p["struct_czynsz"]
-            media = 220
-        elif parsed_cz is not None:
-            cz = parsed_cz
-            media = 220 if parsed_cz > 0 else 200
-        else:
-            cz = 0
-            media = 450
-        total_pln = int(round(base + cz + media))
+        plat_key = plat_map.get(p["source"], p["source"].title())
+        fin = extract_financial_details(
+            p["title"],
+            p["description"],
+            base_pln=int(round(base)),
+            struct_bills_pln=int(round(p["struct_czynsz"])) if (p.get("struct_czynsz") and p["struct_czynsz"] > 0) else None,
+            platform_key=plat_key,
+            no_commission=bool(flags["no_comm"] or p["seller_type"] == "private"),
+            advertiser_type=str(p.get("seller_type") or ""),
+        )
+        total_pln = fin["total_pln"]
         if total_pln > scrape_max_pln:
             continue
 
@@ -1822,19 +1846,11 @@ def search_europe_city(
             continue
         seen_urls.add(url_key)
 
-        plat_key = plat_map.get(p["source"], p["source"].title())
         if plat_key in providers_count:
             providers_count[plat_key] += 1
-        no_comm = bool(flags["no_comm"] or p["seller_type"] == "private")
-        if no_comm:
-            agency_fee_pln = 0
-            fee_lbl = "0,00 € (Directo)"
-        elif flags["has_comm"]:
-            agency_fee_pln = int(round(base))
-            fee_lbl = "Agencia (1 mes)"
-        else:
-            agency_fee_pln = int(round(base * 0.5))
-            fee_lbl = "Agencia (est. 50%)"
+        no_comm = fin["no_commission"]
+        agency_fee_pln = fin["agency_fee_pln"]
+        fee_lbl = fin["fee_label"]
         disp_title = translate_pl_title_es(p["title"])
         raw_dist = str(p.get("district") or "").strip()
         if raw_dist.startswith("{") and "'name':" in raw_dist:
@@ -1872,11 +1888,17 @@ def search_europe_city(
             "furnished": True,
             "total_pln": total_pln,
             "rent_pln": int(round(base)),
-            "bills_pln": int(round(cz + media)),
-            "deposit_pln": int(round(base)),
+            "bills_pln": fin["bills_pln"],
+            "bills_verified": fin["bills_verified"],
+            "bills_missing": fin["bills_missing"],
+            "parking_extra_pln": fin["parking_extra_pln"],
+            "deposit_pln": fin["deposit_pln"],
+            "deposit_verified": fin["deposit_verified"],
+            "utilities_extra": fin["utilities_extra"],
             "no_commission": no_comm,
-            "commission_eur": 0.0 if no_comm else round(agency_fee_pln * EUR_RATE, 2),
+            "commission_eur": fin["commission_eur"],
             "agency_fee_pln": agency_fee_pln,
+            "commission_status": fin["commission_status"],
             "fee_label": fee_lbl,
             "price_per_m2_pln": round(total_pln / max(area_m2, 1), 1),
             "is_new": True,
@@ -2582,6 +2604,34 @@ def _detect_photos_login_gated(url, html_txt, gallery):
     return False
 
 
+def _extract_otodom_detail_meta(html_txt):
+    """Extract structured rent (czynsz), deposit (kaucja), and advertiserType from Otodom detail __NEXT_DATA__."""
+    meta = {"struct_bills_pln": None, "struct_deposit_pln": None, "advertiser_type": ""}
+    if not html_txt:
+        return meta
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html_txt, re.S)
+    if not m:
+        return meta
+    try:
+        data = json.loads(m.group(1))
+        ad = ((data.get("props") or {}).get("pageProps") or {}).get("ad") or {}
+        if not isinstance(ad, dict):
+            return meta
+        chars = {str(c.get("key") or ""): c.get("value") for c in (ad.get("characteristics") or []) if isinstance(c, dict)}
+        r_val = parse_num(chars.get("rent"))
+        d_val = parse_num(chars.get("deposit"))
+        if r_val and r_val > 0:
+            meta["struct_bills_pln"] = int(round(r_val))
+        if d_val and d_val > 0:
+            meta["struct_deposit_pln"] = int(round(d_val))
+        adv = str(ad.get("advertiserType") or "").lower().strip()
+        if adv:
+            meta["advertiser_type"] = adv
+    except Exception:
+        pass
+    return meta
+
+
 def fetch_listing_detail(url, target="es", title=""):
     raw_u = str(url or "").strip()
     if not raw_u.startswith("http"):
@@ -2594,16 +2644,22 @@ def fetch_listing_detail(url, target="es", title=""):
     gallery = []
     photos_login_gated = False
     detail_cached = False
+    struct_meta = {"struct_bills_pln": None, "struct_deposit_pln": None, "advertiser_type": ""}
 
     if hasattr(_cache_db_mod, "get_cached_detail"):
         try:
             raw_cached = _cache_db_mod.get_cached_detail(uk, ttl=86400)
             if raw_cached and str(raw_cached).lstrip().startswith("{"):
                 env = json.loads(raw_cached)
-                if isinstance(env, dict) and env.get("v") == 2:
+                if isinstance(env, dict) and env.get("v") in (2, 3):
                     full_desc = str(env.get("desc") or "").strip()
                     gallery = [str(u) for u in (env.get("gallery") or []) if str(u).startswith("http")]
                     photos_login_gated = bool(env.get("photos_login_gated"))
+                    if env.get("struct_bills_pln") is not None:
+                        struct_meta["struct_bills_pln"] = env.get("struct_bills_pln")
+                    if env.get("struct_deposit_pln") is not None:
+                        struct_meta["struct_deposit_pln"] = env.get("struct_deposit_pln")
+                    struct_meta["advertiser_type"] = str(env.get("advertiser_type") or "")
                     detail_cached = bool(full_desc or gallery)
         except Exception:
             detail_cached = False
@@ -2614,9 +2670,17 @@ def fetch_listing_detail(url, target="es", title=""):
             full_desc = _extract_full_description_from_html(raw_u, html_txt)
             gallery = _extract_gallery_from_html(raw_u, html_txt)
             photos_login_gated = _detect_photos_login_gated(raw_u, html_txt, gallery)
+            if "otodom.pl" in raw_u.lower():
+                struct_meta = _extract_otodom_detail_meta(html_txt)
             if (full_desc or gallery) and hasattr(_cache_db_mod, "set_cached_detail"):
                 try:
-                    env = {"v": 2, "desc": full_desc or "", "gallery": gallery, "photos_login_gated": photos_login_gated}
+                    env = {
+                        "v": 3, "desc": full_desc or "", "gallery": gallery,
+                        "photos_login_gated": photos_login_gated,
+                        "struct_bills_pln": struct_meta["struct_bills_pln"],
+                        "struct_deposit_pln": struct_meta["struct_deposit_pln"],
+                        "advertiser_type": struct_meta["advertiser_type"],
+                    }
                     _cache_db_mod.set_cached_detail(uk, json.dumps(env, ensure_ascii=False))
                 except Exception:
                     pass
@@ -2625,15 +2689,32 @@ def fetch_listing_detail(url, target="es", title=""):
 
     full_desc = _clean_description_for_display(str(full_desc or "").strip(), target=target)
     bed_info = None
-    if full_desc:
-        try:
-            row_match = get_listing_by_slug_or_id(compute_listing_slug(raw_u))
-            cid_m = str((row_match or {}).get("city_id") or "warsaw").lower()
-            cc_m = str((EUROPE_CITY_SLUGS.get(cid_m) or {}).get("cc") or "PL").upper()
-            rm_m = int((row_match or {}).get("rooms") or 1)
+    fin_info = None
+    try:
+        row_match = get_listing_by_slug_or_id(compute_listing_slug(raw_u))
+        cid_m = str((row_match or {}).get("city_id") or "warsaw").lower()
+        cc_m = str((EUROPE_CITY_SLUGS.get(cid_m) or {}).get("cc") or "PL").upper()
+        rm_m = int((row_match or {}).get("rooms") or 1)
+        if full_desc:
             bed_info = extract_real_bedrooms(title or (row_match or {}).get("raw_title") or "", full_desc, rooms=rm_m, cc=cc_m, has_salon=bool((row_match or {}).get("has_salon")))
-        except Exception:
-            bed_info = None
+        if row_match and int(round(float(row_match.get("rent_pln") or 0))) > 0:
+            fin_info = extract_financial_details(
+                title or row_match.get("raw_title") or "",
+                full_desc or str(row_match.get("description") or ""),
+                base_pln=int(round(float(row_match.get("rent_pln") or 0))),
+                existing_bills_pln=int(round(float(row_match.get("bills_pln") or 0))),
+                existing_deposit_pln=int(round(float(row_match.get("deposit_pln") or 0))),
+                existing_agency_fee_pln=int(round(float(row_match.get("agency_fee_pln") or 0))),
+                existing_fee_label=str(row_match.get("fee_label") or ""),
+                platform_key=str(row_match.get("platform_key") or row_match.get("platform") or ""),
+                no_commission=bool(row_match.get("no_commission")),
+                struct_bills_pln=struct_meta.get("struct_bills_pln"),
+                struct_deposit_pln=struct_meta.get("struct_deposit_pln"),
+                advertiser_type=struct_meta.get("advertiser_type") or "",
+            )
+    except Exception:
+        bed_info = None
+        fin_info = None
     tr_desc_res = translate_text(full_desc, target=target) if full_desc else {"ok": False, "translated": "", "source_lang": "auto", "provider": "none", "cached": True}
     tr_title_res = translate_text(title, target=target) if str(title or "").strip() else {"ok": False, "translated": ""}
     tr_desc = tr_desc_res.get("translated", "") if tr_desc_res.get("ok") else ""
@@ -2660,6 +2741,8 @@ def fetch_listing_detail(url, target="es", title=""):
         resp["bedrooms_verified"] = bed_info["bedrooms_verified"]
         resp["has_salon"] = bed_info["has_salon"]
         resp["room_layout_label"] = bed_info["room_layout_label"]
+    if fin_info:
+        resp.update(fin_info)
     return resp
 
 

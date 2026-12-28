@@ -5904,28 +5904,56 @@
     const priceScore = ratio <= 0.72 ? 35 : (ratio <= 0.88 ? 31 : (ratio <= 1.02 ? 25 : (ratio <= 1.18 ? 18 : (ratio <= 1.38 ? 12 : 7))));
     const walk = Number(apt.metro_walk_min || 0);
     const transitScore = walk <= 0 ? 12 : (walk <= 5 ? 25 : (walk <= 10 ? 20 : (walk <= 15 ? 15 : (walk <= 25 ? 9 : 4))));
-    const termsScore = (apt.no_commission ? 15 : 0) + (apt.washer ? 5 : 0) + (apt.dishwasher ? 5 : 0);
+    const termsBase = (apt.no_commission ? 15 : 0) + (apt.washer ? 5 : 0) + (apt.dishwasher ? 5 : 0);
+    let termsAdj = 0;
     const ppl = Math.max(1, state.people || 1);
     const perPersArea = area / ppl;
     const beds = Number(apt.bedrooms || apt.rooms || 1);
     const spaceScore = (perPersArea >= 18 ? 10 : (perPersArea >= 14 ? 7 : 4)) + (beds >= ppl ? 5 : 1);
-    const score = Math.max(0, Math.min(100, Math.round(priceScore + transitScore + termsScore + spaceScore)));
 
     const txt = `${apt.name || ''}\n${apt.description || ''}`;
     const flags = [];
     const fee = getBookingFeePln(apt);
     const rent = Number(apt.rent_pln || 2000);
+    const bills = Number(apt.bills_pln || 0);
+    const dep = Number(apt.deposit_pln || 0);
+    const totalMo = Number(apt.total_pln || (rent + bills));
+
     if (fee >= rent * 0.85 && fee > 100) {
       flags.push({ level: 'danger', title: 'Comisión de agencia alta', detail: `Aprox. ${fmtMoneyFromPln(fee, false)} (≈ 1 mensualidad o más).` });
+    }
+    if (apt.commission_status === 'agency_unknown' || (/umow[aęy]\s+po[śs]rednictwa|contrato\s+de\s+agencia/i.test(txt) && !apt.no_commission && fee <= 0)) {
+      flags.push({ level: 'warn', title: 'Gestionado por agencia', detail: 'El portal no cobra comisión, pero esta agencia puede aplicar honorarios (confirmar).' });
+      termsAdj -= 3;
     }
     if (/min(?:imum|\.)?\s*12\s*(?:mies|m-cy|month|mes|monat)|na\s+minimum\s+rok|roczna\s+umowa|mindestmietdauer\s*12/i.test(txt)) {
       flags.push({ level: 'warn', title: 'Contrato mínimo de 12 meses', detail: 'Puede complicar estancias Erasmus de 1 solo semestre.' });
     }
-    if (/najem\s+okazjonalny|umowa\s+najmu\s+okazjonalnego/i.test(txt)) {
-      flags.push({ level: 'warn', title: 'Najem okazjonalny (notario)', detail: 'Suele exigir una dirección alternativa en Polonia firmada ante notario.' });
+    if (/najem\s+okazjonalny|umowa\s+najmu\s+okazjonalnego|alquiler\s+ocasional|occasional\s+lease/i.test(txt)) {
+      flags.push({ level: 'warn', title: 'Sólo alquiler ocasional (notario)', detail: 'En Polonia requiere firmar ante notario una dirección aval en el país.' });
+      termsAdj -= 5;
     }
-    if ((Number(apt.deposit_pln || 0)) >= rent * 1.8 && rent > 500) {
-      flags.push({ level: 'warn', title: 'Fianza elevada', detail: `${fmtMoneyFromPln(apt.deposit_pln, false)} de depósito inicial.` });
+    if (dep > 0 && apt.deposit_verified !== false && rent > 500) {
+      const mult = dep / rent;
+      if (mult >= 1.8) {
+        flags.push({ level: 'danger', title: 'Fianza muy alta', detail: `${fmtMoneyFromPln(dep, false)} (${mult.toFixed(1)}× alquiler base).` });
+        termsAdj -= 8;
+      } else if (mult >= 1.25 || (totalMo > 0 && dep > totalMo * 1.02)) {
+        flags.push({ level: 'warn', title: 'Fianza elevada', detail: `${fmtMoneyFromPln(dep, false)} de depósito inicial (${mult.toFixed(1)}× alquiler base).` });
+        termsAdj -= 4;
+      }
+    }
+    if (apt.bills_missing) {
+      flags.push({ level: 'warn', title: 'Comunidad / gastos sin especificar', detail: 'Consulta el importe exacto de comunidad (czynsz) antes de reservar.' });
+      termsAdj -= 4;
+    } else if (bills >= 1000 || (rent > 0 && bills / rent >= 0.25)) {
+      flags.push({ level: 'warn', title: 'Comunidad / gastos elevados', detail: `${fmtMoneyFromPln(bills, false)}/mes (${Math.round(bills / Math.max(rent, 1) * 100)}% sobre el alquiler base).` });
+      termsAdj -= 5;
+    }
+    const utilsArr = Array.isArray(apt.utilities_extra) ? apt.utilities_extra : [];
+    if (utilsArr.length > 0 || /pr[ąa]d\s*(?:wg|wed[łl]ug|dodatkowo|p[łl]atny)|electricidad\s*(?:adicional|aparte|seg[úu]n\s+consumo)|electricity\s*(?:extra|not\s+included)/i.test(txt)) {
+      flags.push({ level: 'warn', title: 'Suministros aparte', detail: `${utilsArr.length ? utilsArr.join(' + ') : 'Electricidad/consumos'} pagados aparte según contador.` });
+      termsAdj -= 3;
     }
     if (/bez\s+windy|ohne\s+aufzug|sin\s+ascensor/i.test(txt) && /(?:[4-9]|1\d)\s*(?:p\.|pi[ęe]tr|planta|floor|og)/i.test(txt)) {
       flags.push({ level: 'warn', title: 'Sin ascensor en piso alto', detail: 'Comprueba la planta exacta antes de reservar.' });
@@ -5936,6 +5964,9 @@
     if (effPln < medEff * 0.48) {
       flags.push({ level: 'danger', title: 'Precio inusualmente bajo', detail: 'Revisa que no sea una habitación suelta o falten gastos por sumar.' });
     }
+
+    const termsScore = Math.max(0, Math.min(25, termsBase + termsAdj));
+    const score = Math.max(0, Math.min(100, Math.round(priceScore + transitScore + termsScore + spaceScore)));
 
     const tone = score >= 80 ? 'good' : (score >= 64 ? 'mid' : 'warn');
     const verdict = score >= 80 ? 'Excelente relación calidad/precio' : (score >= 64 ? 'Buena opción Erasmus' : 'Revisar condiciones');
@@ -5956,7 +5987,7 @@
     const strokeCol = intel.tone === 'good' ? '#34D399' : (intel.tone === 'mid' ? '#8588FF' : '#F59E0B');
 
     return `
-      <section class="listing-sec">
+      <section class="listing-sec" id="listingErasmusMount">
         <h2 class="listing-sec-title">Análisis Erasmus</h2>
         <div class="erasmus-intel-card">
           <div class="erasmus-intel-top">
@@ -6019,8 +6050,15 @@
       ? (state.curr === 'EUR' && Number(apt.commission_eur) > 0
           ? `${Number(apt.commission_eur).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
           : fmtMoneyFromPln(feePln, false))
-      : (apt.fee_label || '0%');
-    const isZeroFee = feePln <= 0 || /0%|sin comisi/i.test(String(feeDisplayText));
+      : (apt.commission_status === 'agency_unknown' ? 'Agencia (consultar)' : 'Sin comisión');
+    const isZeroFee = feePln <= 0 && apt.commission_status !== 'agency_unknown';
+    const isAgencyUnknown = feePln <= 0 && apt.commission_status === 'agency_unknown';
+    const utilsExtraList = Array.isArray(apt.utilities_extra) ? apt.utilities_extra : [];
+    const heroSubSuffix = utilsExtraList.length
+      ? `+ ${utilsExtraList.join(', ')} según consumo`
+      : (apt.bills_missing
+          ? 'comunidad/gastos sin especificar'
+          : (isAgencyUnknown ? 'comunidad incluida' : 'Todo incluido'));
 
     const ico = {
       area: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3H3v18h18V3z"/><path d="M3 9h18M9 21V9"/></svg>',
@@ -6052,7 +6090,7 @@
         )}</div></div></div>
         ${(apt.metro_station && apt.metro_walk_min) ? `<div class="feat-item"><span class="feat-icon">${ico.metro}</span><div class="feat-txt"><div class="feat-k">Metro cercano</div><div class="feat-v num">${apt.metro_walk_min} min · ${escapeHtml(apt.metro_station)}</div></div></div>` : ''}
         ${(apt.dishwasher || apt.washer) ? `<div class="feat-item"><span class="feat-icon">${ico.appl}</span><div class="feat-txt"><div class="feat-k">Equipamiento</div><div class="feat-v">${[apt.dishwasher ? 'Lavavajillas' : '', apt.washer ? 'Lavadora' : ''].filter(Boolean).join(' y ')}</div></div></div>` : ''}
-        <div class="feat-item"><span class="feat-icon">${ico.fee}</span><div class="feat-txt"><div class="feat-k">Comisión</div><div class="feat-v">${isZeroFee ? 'Sin comisión' : escapeHtml(feeDisplayText)}</div></div></div>
+        <div class="feat-item" id="listingFeeFeatItem"><span class="feat-icon">${ico.fee}</span><div class="feat-txt"><div class="feat-k">Comisión</div><div class="feat-v">${isZeroFee ? 'Sin comisión' : escapeHtml(feeDisplayText)}</div></div></div>
         <div class="feat-item"><span class="feat-icon">${ico.cal}</span><div class="feat-txt"><div class="feat-k">Disponibilidad</div><div class="feat-v num">${apt.available_from ? escapeHtml(apt.available_from) : 'Inmediata'}</div></div></div>
         <div class="feat-item"><span class="feat-icon">${ico.sqm}</span><div class="feat-txt"><div class="feat-k">Precio por m²</div><div class="feat-v num">${fmtMoneyPerM2(effPln, apt.area_m2)}</div></div></div>
       </div>
@@ -6070,7 +6108,7 @@
             </div>
             <div class="listing-price-sub">
               <span class="fee-included-dot" aria-hidden="true"></span>
-              <span>${state.perPerson ? t('perPerson') : t('entireFlat')} · Todo incluido</span>
+              <span>${state.perPerson ? t('perPerson') : t('entireFlat')} · ${escapeHtml(heroSubSuffix)}</span>
             </div>
           </div>
           <button type="button" class="heart-btn" aria-label="${t('favorite')}" aria-pressed="${isFav}" data-fav-apt="${apt.id}">${svgHeart(isFav)}</button>
@@ -6096,16 +6134,23 @@
 
     const breakdownHTML = `
       <div class="listing-breakdown-card">
-        <div class="listing-bd-title">Desglose de costes</div>
+        <div class="listing-bd-hdr">
+          <div class="listing-bd-title">Desglose de costes</div>
+          <span class="listing-bd-mode-pill">${state.perPerson ? `Por persona (÷ ${state.people})` : 'Piso entero'}</span>
+        </div>
         <div class="listing-stay-box">
           <span style="color:var(--text-muted);">${t('stayDuration')}:</span>
           <strong class="num" style="margin-left:6px;">${fmtShortDate(state.checkIn)} – ${fmtShortDate(state.checkOut)} (${flexLabel})</strong>
         </div>
         <div>
-          <div class="cost-row"><span>${t('baseRent')}</span>${costValHTML(apt.rent_pln, false)}</div>
-          <div class="cost-row"><span>${t('bills')}</span>${costValHTML(apt.bills_pln, false)}</div>
-          <div class="cost-row"><span>${t('deposit')}</span>${costValHTML(apt.deposit_pln, state.perPerson)}</div>
-          <div class="cost-row"><span>${t('commission')}</span><div class="cost-val-inline">${(showNative && feePln > 0) ? `<span class="cost-val-inline-native num">${fmtMoneyInCurrency(feePln, nativeCurr, false, false)}</span>` : ''}<strong class="num">${escapeHtml(feeDisplayText)}</strong></div></div>
+          <div class="cost-row"><span>${t('baseRent')}</span>${costValHTML(apt.rent_pln, state.perPerson)}</div>
+          <div class="cost-row"><span>${t('bills')}</span>${apt.bills_missing ? '<strong class="num cost-muted">Sin especificar</strong>' : (Number(apt.bills_pln || 0) === 0 ? '<strong class="num">Incluida</strong>' : costValHTML(apt.bills_pln, state.perPerson))}</div>
+          ${Number(apt.parking_extra_pln || 0) > 0 ? `<div class="cost-row"><span>Garaje / parking (opc.)</span>${costValHTML(apt.parking_extra_pln, state.perPerson)}</div>` : ''}
+          <div class="cost-row cost-row-total"><span>Total mensual${state.perPerson ? ' / pers.' : ''}</span>${costValHTML(apt.total_pln, state.perPerson)}</div>
+          ${state.perPerson ? `<div class="cost-sub-note num">Piso entero: ${fmtMoneyFromPln(apt.total_pln, false)}/mes${showNative ? ` ≈ ${fmtMoneyInCurrency(apt.total_pln, nativeCurr, false, false)}` : ''}</div>` : ''}
+          ${utilsExtraList.length ? `<div class="cost-row"><span>Suministros aparte</span><span class="cost-warn-val">${escapeHtml(utilsExtraList.join(' + '))} (según consumo)</span></div>` : ''}
+          <div class="cost-row"><span>${t('deposit')} (reembolsable)</span>${(apt.deposit_verified === false || !Number(apt.deposit_pln || 0)) ? '<strong class="num cost-muted">Sin especificar</strong>' : costValHTML(apt.deposit_pln, state.perPerson)}</div>
+          <div class="cost-row"><span>${t('commission')}</span>${feePln > 0 ? costValHTML(feePln, state.perPerson) : (isAgencyUnknown ? '<strong class="cost-warn-val">Agencia (consultar)</strong>' : '<strong class="num">0,00 € (Sin comisión)</strong>')}</div>
           <div class="cost-row"><span>${t('estTotalStay')} (${days} ${t('days')})</span>${costValHTML(stayPln, state.perPerson, true)}</div>
         </div>
         ${showNative ? `<div class="fx-live-box" id="listingFxBox">${renderFxSparklineHTML(fxSeriesCache.get(`${state.curr}:${nativeCurr}:30`) || null, state.curr, nativeCurr)}</div>` : ''}
@@ -6400,7 +6445,32 @@
     const needsFullDetail = Boolean(apt.url) && hasLiveBackend() && !apt._fullDescLoaded;
     const transBody = $('listingDescTranslatedBody');
     if (transBody) {
-      const detailKey = `detail_v4:${targetLang}:${apt.url || reqAptId}`;
+      const detailKey = `detail_v5:${targetLang}:${apt.url || reqAptId}`;
+      const applyFinancialEnrichment = (finObj) => {
+        if (!finObj || typeof finObj !== 'object' || finObj.bills_pln === undefined) return;
+        const fields = [
+          'bills_pln', 'bills_verified', 'bills_missing', 'parking_extra_pln',
+          'deposit_pln', 'deposit_verified', 'utilities_extra',
+          'agency_fee_pln', 'commission_eur', 'no_commission', 'commission_status',
+          'fee_label', 'total_pln'
+        ];
+        let changed = false;
+        fields.forEach((k) => {
+          if (finObj[k] === undefined) return;
+          const prev = JSON.stringify(apt[k]);
+          const next = JSON.stringify(finObj[k]);
+          if (prev !== next) {
+            apt[k] = finObj[k];
+            changed = true;
+          }
+        });
+        if (changed && Number(apt.area_m2 || 0) > 0 && Number(apt.total_pln || 0) > 0) {
+          apt.price_per_m2_pln = Math.round((Number(apt.total_pln) / Number(apt.area_m2)) * 10) / 10;
+        }
+        if (changed && !isListingFlipActive && state.activeListingId === reqAptId) {
+          renderListingPage({ deferMiniMapMs: 0 });
+        }
+      };
       const applyGalleryEnrichment = (newGal, gatedFlag) => {
         const merged = dedupeGalleryUrls([...(apt.gallery || []), ...(Array.isArray(newGal) ? newGal : [])], apt.cover);
         const prevLen = (apt.gallery || []).length;
@@ -6430,6 +6500,8 @@
           if (cached.title && $('listingTitleHeading')) {
             $('listingTitleHeading').textContent = cached.title;
           }
+          apt._fullDescLoaded = true;
+          if (cached.fin) applyFinancialEnrichment(cached.fin);
           applyGalleryEnrichment(cached.gallery, cached.photos_login_gated);
           return;
         } catch {}
@@ -6470,6 +6542,9 @@
                 layoutEl.textContent = `${apt.room_layout_label}${apt.bedrooms_verified ? ' ✓' : ''}`;
               }
             }
+            if (data && data.bills_pln !== undefined) {
+              applyFinancialEnrichment(data);
+            }
             applyGalleryEnrichment(detGallery, detGated);
             if (bestOrig && $('listingDescOriginalBody')) {
               $('listingDescOriginalBody').textContent = bestOrig;
@@ -6491,7 +6566,22 @@
                 translated: fullTrans,
                 title: transTitle,
                 gallery: apt.gallery || [],
-                photos_login_gated: Boolean(apt._photosLoginGated)
+                photos_login_gated: Boolean(apt._photosLoginGated),
+                fin: (data && data.bills_pln !== undefined) ? {
+                  bills_pln: apt.bills_pln,
+                  bills_verified: apt.bills_verified,
+                  bills_missing: apt.bills_missing,
+                  parking_extra_pln: apt.parking_extra_pln,
+                  deposit_pln: apt.deposit_pln,
+                  deposit_verified: apt.deposit_verified,
+                  utilities_extra: apt.utilities_extra,
+                  agency_fee_pln: apt.agency_fee_pln,
+                  commission_eur: apt.commission_eur,
+                  no_commission: apt.no_commission,
+                  commission_status: apt.commission_status,
+                  fee_label: apt.fee_label,
+                  total_pln: apt.total_pln
+                } : null
               }));
               saveTranslationCache();
               return;

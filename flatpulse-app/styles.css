@@ -2203,6 +2203,12 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 .listing-price-toggle-btn.active { background: var(--inv-bg); color: var(--inv-fg); }
 
 .listing-stay-box { background: var(--listing-surface-alt); border-radius: 10px; padding: 7px 10px; font-size: 0.74rem; }
+.listing-bd-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
 .listing-bd-title {
   font-size: 0.68rem;
   font-weight: 700;
@@ -2210,14 +2216,38 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   letter-spacing: 0.06em;
   color: var(--text-muted);
 }
+.listing-bd-mode-pill {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--listing-surface-alt);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
 .cost-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   font-size: 0.82rem;
   padding: 4px 0;
   border: none;
 }
+.cost-row-total {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(142, 142, 155, 0.18);
+  font-weight: 700;
+}
+.cost-sub-note {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-align: right;
+  margin-top: -2px;
+  margin-bottom: 4px;
+}
+.cost-muted { color: var(--text-muted); font-weight: 600; }
+.cost-warn-val { color: #F59E0B; font-weight: 600; font-size: 0.76rem; text-align: right; }
 .listing-breakdown-card [data-comp-apt] {
   padding: 8px 12px !important;
   font-size: 0.8rem !important;

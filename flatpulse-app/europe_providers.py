@@ -592,6 +592,305 @@ def extract_real_bedrooms(
     }
 
 
+_CLASSIFIEDS_PLATFORMS = (
+    "otodom", "olx", "adresowo", "gratka", "morizon", "gethome",
+    "idealista", "fotocasa", "pisos", "kleinanzeigen", "immowelt",
+    "immobiliare", "seloger", "sreality", "funda",
+)
+_BOOKING_PLATFORMS = ("housinganywhere", "spotahome", "uniplaces", "flatio")
+
+_FIN_NUM_BEFORE_BILLS_RX = re.compile(
+    r"(?:\+|plus|oraz|i)\s*(\d[\d\s.,]{1,6})\s*(z[łl]|pln|eur|€)\s*(?:[-–:/]|\s){0,3}"
+    r"(?:czynsz\w*\s*(?:administracyjn\w*|do\s+wsp[óo]lnot\w*|do\s+sp[óo][łl]dzieln\w*)?|"
+    r"op[łl]at\w*\s*administracyjn\w*|alquiler\s+administrativo|gastos\s+de\s+comunidad|"
+    r"comunidad|nebenkosten|betriebskosten|charges\b)",
+    re.I,
+)
+_FIN_LABEL_BEFORE_BILLS_RX = re.compile(
+    r"(?:czynsz\s*administracyjn\w*|op[łl]at\w*\s*administracyjn\w*|"
+    r"czynsz\s*(?:do\s*)?wsp[óo]lnot\w*|czynsz\s*(?:do\s*)?sp[óo][łl]dzieln\w*|"
+    r"dodatkowo\s+czynsz|alquiler\s+administrativo|gastos\s+de\s+comunidad|"
+    r"comunidad|nebenkosten|betriebskosten|charges\s+comprises?|"
+    r"czynsz\s*(?:wynosi|ok\.?|oko[łl]o|:))"
+    r"\D{0,28}?(\d[\d\s.,]{1,6})\s*(z[łl]|pln|eur|€)",
+    re.I,
+)
+_FIN_BILLS_INCLUDED_RX = re.compile(
+    r"(?:czynsz\s+administracyjny\s+(?:w\s+cenie|wliczony)|w\s+cenie\s+(?:najmu\s+)?zawart\w*\s+(?:jest\s+)?czynsz|"
+    r"brak\s+czynszu|gastos\s+(?:de\s+comunidad\s+)?incluidos|all\s+bills\s+included)",
+    re.I,
+)
+_FIN_PARKING_BEFORE_RX = re.compile(
+    r"(?:\+|plus|oraz)\s*(\d[\d\s.,]{1,4})\s*(z[łl]|pln|eur|€)\s*(?:[-–:/]|\s){0,3}(?:za\s+)?"
+    r"(?:miejsce\s+(?:postojow\w*|parkingow\w*)|gara[żz]\w*|parking\w*|plaza\s+de\s+(?:aparcamiento|garaje))",
+    re.I,
+)
+_FIN_PARKING_AFTER_RX = re.compile(
+    r"(?:miejsce\s+(?:postojow\w*|parkingow\w*)|gara[żz]\w*|parking\w*|plaza\s+de\s+(?:aparcamiento|garaje))"
+    r"\D{0,20}?(\d[\d\s.,]{1,4})\s*(z[łl]|pln|eur|€)",
+    re.I,
+)
+_FIN_DEPOSIT_RX = re.compile(
+    r"(?:kaucj[aęi]|dep[óo]sito|fianza|kaution|security\s+deposit|deposit)"
+    r"\D{0,26}?(\d[\d\s.,]{1,7})\s*(z[łl]|pln|eur|€)",
+    re.I,
+)
+_FIN_DEPOSIT_MULT_RX = re.compile(
+    r"(?:kaucj[aęi]|fianza|kaution|deposit)\D{0,24}?(\d(?:[.,]\d)?)\s*[-\s]?"
+    r"(?:miesi[ęe]czn|miesi[ęe]c|meses?|months?|monat)",
+    re.I,
+)
+_FIN_ELEC_EXTRA_RX = re.compile(
+    r"(?:pr[ąa]d\s*(?:wg|wed[łl]ug|dodatkowo|p[łl]atny|osobno|licznik)|"
+    r"energia\s+elektryczn\w*\s*(?:wg|wed[łl]ug|dodatkowo|p[łl]atn)|"
+    r"dodatkowo\s+(?:p[łl]atny\s+)?pr[ąa]d|"
+    r"electricidad\s*(?:adicional|aparte|seg[úu]n\s+consumo)|"
+    r"electricity\s*(?:extra|not\s+included|by\s+consumption)|zzgl\.\s*strom)",
+    re.I,
+)
+_FIN_UTILS_EXTRA_RX = re.compile(
+    r"(?:media\s*(?:wg|wed[łl]ug)\s*(?:zu[żz]ycia|licznik)|op[łl]aty\s+licznikowe|"
+    r"dodatkowo\s+(?:p[łl]atne\s+)?media|suministros\s+(?:aparte|seg[úu]n\s+consumo)|"
+    r"utilities\s+(?:extra|not\s+included)|nebenkosten\s+extra)",
+    re.I,
+)
+_FIN_NO_COMM_RX = re.compile(
+    r"\b(?:bez\s+prowizji|0%\s+prowizji|brak\s+prowizji|bezpo[śs]rednio\s+od\s+w[łl]a[śs]ciciela|"
+    r"oferta\s+prywatna|sin\s+comisi[óo]n|no\s+commission|zero\s+commission)\b",
+    re.I,
+)
+_FIN_COMM_PCT_RX = re.compile(r"prowizj\w*\D{0,20}?(\d{2,3})\s*%", re.I)
+_FIN_COMM_1M_RX = re.compile(
+    r"(?:prowizj\w*|wynagrodzenie\s+(?:biura|po[śs]rednika))\D{0,24}?"
+    r"(?:1\s*mies|jednomiesi[ęe]czn|jeden\s+miesi[ąa]c|wysoko[śs]ci\s+(?:1\s+)?czynszu)",
+    re.I,
+)
+_FIN_COMM_AMT_RX = re.compile(
+    r"prowizj\w*\D{0,20}?(\d[\d\s.,]{2,5})\s*(z[łl]|pln|eur|€)",
+    re.I,
+)
+_FIN_AGENCY_CUE_RX = re.compile(
+    r"(?:umow[aęy]\s+po[śs]rednictwa|contrato\s+de\s+agencia|biuro\s+nieruchomo[śs]ci|"
+    r"agencja\s+nieruchomo[śs]ci|tylko\s+u\s+nas|wy[łl][ąa]cznie\s+u\s+nas|"
+    r"solo\s+con\s+nosotros|agency\s+agreement)",
+    re.I,
+)
+
+
+def _parse_money_to_pln(num_str: str, unit_str: str) -> int:
+    s = str(num_str or "").replace("\xa0", " ").replace(" ", "").strip()
+    if not s:
+        return 0
+    # Treat dot/comma followed by 3 digits as thousands separator (e.g. 5.700 -> 5700)
+    if re.match(r"^\d{1,3}[.,]\d{3}$", s):
+        s = re.sub(r"[.,]", "", s)
+    elif "," in s and "." in s:
+        s = s.replace(".", "").replace(",", ".")
+    else:
+        s = s.replace(",", ".")
+    try:
+        val = float(s)
+    except Exception:
+        return 0
+    u = str(unit_str or "pln").lower()
+    if "eur" in u or "€" in u:
+        return int(round(val / EUR_RATE))
+    return int(round(val))
+
+
+def extract_financial_details(
+    title: str,
+    desc: str = "",
+    *,
+    base_pln: int = 0,
+    existing_bills_pln: int = 0,
+    existing_deposit_pln: int = 0,
+    existing_agency_fee_pln: int = 0,
+    existing_fee_label: str = "",
+    platform_key: str = "",
+    no_commission: bool = False,
+    struct_bills_pln: Optional[int] = None,
+    struct_deposit_pln: Optional[int] = None,
+    advertiser_type: str = "",
+) -> Dict[str, Any]:
+    """Parse real admin fee (czynsz), deposit (kaucja), parking, extra utilities, and honest commission."""
+    t = str(title or "")
+    d = str(desc or "").replace("\xa0", " ")
+    full = f"{t}\n{d}"
+    base = max(0, int(round(float(base_pln or 0))))
+    plat = str(platform_key or "").lower().strip()
+    adv = str(advertiser_type or "").lower().strip()
+    is_classifieds = any(p in plat for p in _CLASSIFIEDS_PLATFORMS)
+    is_booking = any(p in plat for p in _BOOKING_PLATFORMS)
+
+    # 1. Real bills / admin fee (czynsz administracyjny / comunidad)
+    bills_pln = 0
+    bills_verified = False
+    bills_missing = False
+
+    if struct_bills_pln is not None and int(struct_bills_pln) > 0:
+        sb = int(round(float(struct_bills_pln)))
+        if 100 <= sb <= 4500 and sb != base:
+            bills_pln = sb
+            bills_verified = True
+
+    if not bills_verified:
+        for rx in (_FIN_NUM_BEFORE_BILLS_RX, _FIN_LABEL_BEFORE_BILLS_RX):
+            for m in rx.finditer(full):
+                v = _parse_money_to_pln(m.group(1), m.group(2))
+                if 100 <= v <= 4500 and v != base:
+                    bills_pln = v
+                    bills_verified = True
+                    break
+            if bills_verified:
+                break
+
+    if not bills_verified and _FIN_BILLS_INCLUDED_RX.search(full):
+        bills_pln = 0
+        bills_verified = True
+
+    if not bills_verified:
+        ex_b = int(round(float(existing_bills_pln or 0)))
+        if is_classifieds and ex_b == 450 and "450" not in full:
+            bills_pln = 0
+            bills_verified = False
+            bills_missing = True
+        elif ex_b > 0:
+            bills_pln = ex_b
+            bills_verified = True
+        else:
+            bills_pln = 0
+            bills_verified = False
+            bills_missing = True
+
+    # 2. Optional parking extra
+    parking_extra_pln = 0
+    for rx in (_FIN_PARKING_BEFORE_RX, _FIN_PARKING_AFTER_RX):
+        m = rx.search(full)
+        if m:
+            pv = _parse_money_to_pln(m.group(1), m.group(2))
+            if 50 <= pv <= 1200:
+                parking_extra_pln = pv
+                break
+
+    # 3. Real deposit (kaucja / depósito / fianza)
+    deposit_pln = 0
+    deposit_verified = False
+    if struct_deposit_pln is not None and int(struct_deposit_pln) > 0:
+        sd = int(round(float(struct_deposit_pln)))
+        if base <= 0 or (base * 0.4 <= sd <= base * 6):
+            deposit_pln = sd
+            deposit_verified = True
+
+    if not deposit_verified:
+        m_dep = _FIN_DEPOSIT_RX.search(full)
+        if m_dep:
+            dv = _parse_money_to_pln(m_dep.group(1), m_dep.group(2))
+            if dv > 0 and (base <= 0 or (base * 0.4 <= dv <= base * 6)):
+                deposit_pln = dv
+                deposit_verified = True
+
+    if not deposit_verified and base > 0:
+        m_dm = _FIN_DEPOSIT_MULT_RX.search(full)
+        if m_dm:
+            try:
+                mult = float(m_dm.group(1).replace(",", "."))
+                if 0.5 <= mult <= 6.0:
+                    deposit_pln = int(round(mult * base))
+                    deposit_verified = True
+            except Exception:
+                pass
+
+    if not deposit_verified:
+        ex_d = int(round(float(existing_deposit_pln or 0)))
+        if ex_d > 0 and (base <= 0 or ex_d != base):
+            deposit_pln = ex_d
+            deposit_verified = True
+        else:
+            deposit_pln = 0
+            deposit_verified = False
+
+    # 4. Extra metered utilities
+    utilities_extra = []
+    if _FIN_ELEC_EXTRA_RX.search(full):
+        utilities_extra.append("electricidad")
+    if _FIN_UTILS_EXTRA_RX.search(full) and "suministros según consumo" not in utilities_extra:
+        if not utilities_extra or re.search(r"media|op[łl]aty\s+licznikowe|suministros|utilities", full, re.I):
+            utilities_extra.append("suministros según consumo")
+
+    # 5. Honest portal vs agency commission
+    if is_booking:
+        fee_pln = max(0, int(round(float(existing_agency_fee_pln or 0))))
+        comm_eur = round(fee_pln * EUR_RATE, 2) if fee_pln > 0 else 0.0
+        no_comm_out = (fee_pln <= 0)
+        comm_status = "none" if no_comm_out else "booking_fee"
+        fee_lbl = existing_fee_label or ("Sin comisión" if no_comm_out else "Comisión portal")
+    elif is_classifieds:
+        fee_pln = 0
+        comm_eur = 0.0
+        explicit_no_comm = bool(_FIN_NO_COMM_RX.search(full)) or adv == "private" or "adresowo" in plat
+        if explicit_no_comm and not _FIN_COMM_AMT_RX.search(full) and not _FIN_COMM_PCT_RX.search(full):
+            no_comm_out = True
+            comm_status = "none"
+            fee_lbl = "Sin comisión"
+        else:
+            m_pct = _FIN_COMM_PCT_RX.search(full)
+            m_amt = _FIN_COMM_AMT_RX.search(full)
+            m_1m = _FIN_COMM_1M_RX.search(full)
+            if m_pct and base > 0:
+                pct = int(m_pct.group(1))
+                if 10 <= pct <= 150:
+                    fee_pln = int(round(base * pct / 100.0))
+            elif m_amt:
+                av = _parse_money_to_pln(m_amt.group(1), m_amt.group(2))
+                if 100 <= av <= max(15000, base * 2):
+                    fee_pln = av
+            elif m_1m and base > 0:
+                fee_pln = base
+            if fee_pln > 0:
+                comm_eur = round(fee_pln * EUR_RATE, 2)
+                no_comm_out = False
+                comm_status = "explicit"
+                fee_lbl = "Comisión agencia"
+            elif (
+                adv == "agency"
+                or _FIN_AGENCY_CUE_RX.search(full)
+                or ("agencia" in str(existing_fee_label or "").lower() and "est." not in str(existing_fee_label or "").lower())
+                or ("agencia" in str(existing_fee_label or "").lower())
+            ) and not explicit_no_comm:
+                no_comm_out = False
+                comm_status = "agency_unknown"
+                fee_lbl = "Sin comisión portal (agencia: consultar)"
+            else:
+                no_comm_out = True
+                comm_status = "none"
+                fee_lbl = "Sin comisión"
+    else:
+        fee_pln = max(0, int(round(float(existing_agency_fee_pln or 0))))
+        comm_eur = round(fee_pln * EUR_RATE, 2) if fee_pln > 0 else 0.0
+        no_comm_out = bool(no_commission) if fee_pln == 0 else False
+        comm_status = "none" if (fee_pln == 0 and no_comm_out) else ("explicit" if fee_pln > 0 else "agency_unknown")
+        fee_lbl = existing_fee_label or ("Sin comisión" if no_comm_out else "Comisión agencia")
+
+    total_pln = int(round(base + bills_pln)) if base > 0 else int(round(bills_pln))
+
+    return {
+        "bills_pln": int(bills_pln),
+        "bills_verified": bool(bills_verified),
+        "bills_missing": bool(bills_missing),
+        "parking_extra_pln": int(parking_extra_pln),
+        "deposit_pln": int(deposit_pln),
+        "deposit_verified": bool(deposit_verified),
+        "utilities_extra": utilities_extra,
+        "agency_fee_pln": int(fee_pln),
+        "commission_eur": float(comm_eur),
+        "no_commission": bool(no_comm_out),
+        "commission_status": comm_status,
+        "fee_label": fee_lbl,
+        "total_pln": int(total_pln),
+    }
+
+
 def _classify_property_type(
     title: str,
     desc: str = "",

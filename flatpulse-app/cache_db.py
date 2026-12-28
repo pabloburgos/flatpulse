@@ -735,6 +735,59 @@ def get_cached_details_batch(url_keys: list[str], ttl: int = 86400 * 30) -> dict
     return out
 
 
+def get_cached_detail_envelopes_batch(url_keys: list[str], ttl: int = 86400 * 30) -> dict[str, dict]:
+    """Batch-fetch cached detail envelopes (desc + optional structured financial meta)."""
+    keys = []
+    seen = set()
+    for raw_k in (url_keys or []):
+        nk = _normalize_url_key(raw_k)
+        if nk and nk not in seen:
+            seen.add(nk)
+            keys.append(nk)
+    if not keys:
+        return {}
+
+    now = time.time()
+    min_ts = (now - float(ttl)) if (ttl is not None and ttl > 0) else 0.0
+    out: dict[str, dict] = {}
+    conn = _get_conn()
+    for i in range(0, len(keys), 400):
+        chunk = keys[i:i + 400]
+        placeholders = ",".join("?" for _ in chunk)
+        if min_ts > 0:
+            rows = conn.execute(
+                f"SELECT url_key, full_description FROM detail_cache WHERE url_key IN ({placeholders}) AND updated_at >= ?",
+                (*chunk, min_ts),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                f"SELECT url_key, full_description FROM detail_cache WHERE url_key IN ({placeholders})",
+                tuple(chunk),
+            ).fetchall()
+        for r in rows:
+            raw_d = r["full_description"]
+            if not isinstance(raw_d, str) or not raw_d.strip():
+                continue
+            txt = raw_d.strip()
+            env_out: dict = {"desc": "", "struct_bills_pln": None, "struct_deposit_pln": None, "advertiser_type": ""}
+            if txt.lstrip().startswith("{"):
+                try:
+                    env = json.loads(txt)
+                    if isinstance(env, dict):
+                        env_out["desc"] = str(env.get("desc") or "").strip()
+                        if env.get("struct_bills_pln") is not None:
+                            env_out["struct_bills_pln"] = env.get("struct_bills_pln")
+                        if env.get("struct_deposit_pln") is not None:
+                            env_out["struct_deposit_pln"] = env.get("struct_deposit_pln")
+                        env_out["advertiser_type"] = str(env.get("advertiser_type") or "")
+                except Exception:
+                    env_out["desc"] = txt
+            else:
+                env_out["desc"] = txt
+            out[str(r["url_key"])] = env_out
+    return out
+
+
 def set_cached_detail(url_key: str, full_description: str) -> None:
     """Cache an untruncated full listing description keyed by normalized URL."""
     key = _normalize_url_key(url_key)
