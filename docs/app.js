@@ -4268,6 +4268,8 @@
     const stage = $('cardExpandStage');
     if (stage) {
       stage.querySelectorAll('.flip-clone-photo, .flip-clone-price, .flip-clone-title').forEach((el) => el.remove());
+      const svgEl = $('cardExpandSvg');
+      if (svgEl) svgEl.style.display = '';
       stage.classList.add('hidden');
       stage.style.opacity = '';
       stage.style.transition = '';
@@ -4454,14 +4456,15 @@
     const seed = (Number(id) % 17) * 0.73;
 
     stage.style.clipPath = `inset(${hdrH}px 0 0 0)`;
+    svg.style.display = '';
     blob.setAttribute('d', buildOrganicBlobPath(cx, cy, hw, hh, maxR, 0, seed));
     stage.style.opacity = '1';
     stage.style.transition = '';
     stage.classList.remove('hidden');
 
-    // 0ms -> 400ms: Organic irregular gray card blob floods viewport below header
+    // 0ms -> 340ms: Organic irregular gray card blob floods viewport below persistent header
     const blobStart = performance.now();
-    const blobDur = 400;
+    const blobDur = 340;
     const tickBlob = (now) => {
       if (myTok !== listingTransitionToken) return;
       const t = Math.min(1, (now - blobStart) / blobDur);
@@ -4474,9 +4477,9 @@
     };
     listingBlobRafId = requestAnimationFrame(tickBlob);
 
-    // 40ms -> 640ms: Crisp cohesive glide for hero photo, price & title
+    // 30ms -> 590ms: Crisp cohesive glide for hero photo, price & title
     const ease = 'cubic-bezier(0.16, 1, 0.3, 1)';
-    const destPhotoRadius = fanTiles.length > 0 ? '20px 0 0 20px' : '20px';
+    const destPhotoRadius = fanTiles.length > 0 ? '18px 0 0 18px' : '18px';
     if (imgRect && destImgRect && srcImgUrl) {
       const pClone = document.createElement('img');
       pClone.className = 'flip-clone-photo';
@@ -4491,7 +4494,7 @@
       const anim = pClone.animate([
         { left: `${imgRect.left}px`, top: `${imgRect.top}px`, width: `${imgRect.width}px`, height: `${imgRect.height}px`, borderRadius: '14px 14px 0 0' },
         { left: `${destImgRect.left}px`, top: `${destImgRect.top}px`, width: `${destImgRect.width}px`, height: `${destImgRect.height}px`, borderRadius: destPhotoRadius }
-      ], { duration: 600, delay: 40, easing: ease, fill: 'both' });
+      ], { duration: 560, delay: 30, easing: ease, fill: 'both' });
       listingFlipAnims.push(anim);
     }
 
@@ -4499,23 +4502,23 @@
       const prClone = document.createElement('div');
       prClone.className = 'flip-clone-price num';
       prClone.textContent = destPrice.textContent.trim() || srcPrice.textContent.trim();
-      prClone.style.left = `${priceRect.left}px`;
-      prClone.style.top = `${priceRect.top}px`;
-      prClone.style.fontFamily = srcPriceCS.fontFamily;
-      prClone.style.fontSize = srcPriceCS.fontSize;
-      prClone.style.fontWeight = srcPriceCS.fontWeight;
-      prClone.style.color = srcPriceCS.color;
-      prClone.style.letterSpacing = srcPriceCS.letterSpacing;
       const srcFs = parseFloat(srcPriceCS.fontSize) || 19;
-      const destFs = parseFloat(destPriceCS.fontSize) || 30;
-      const scale = Math.max(0.75, Math.min(2.2, destFs / srcFs));
-      const dx = destPriceRect.left - priceRect.left;
-      const dy = destPriceRect.top - priceRect.top;
+      const destFs = parseFloat(destPriceCS.fontSize) || 28;
+      const invScale = Math.max(0.45, Math.min(1.0, srcFs / destFs));
+      prClone.style.left = `${destPriceRect.left}px`;
+      prClone.style.top = `${destPriceRect.top}px`;
+      prClone.style.fontFamily = destPriceCS.fontFamily;
+      prClone.style.fontSize = destPriceCS.fontSize;
+      prClone.style.fontWeight = destPriceCS.fontWeight;
+      prClone.style.color = destPriceCS.color;
+      prClone.style.letterSpacing = destPriceCS.letterSpacing;
+      const sx = priceRect.left - destPriceRect.left;
+      const sy = priceRect.top - destPriceRect.top;
       stage.appendChild(prClone);
       const anim = prClone.animate([
-        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-        { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`, opacity: 1 }
-      ], { duration: 580, delay: 50, easing: ease, fill: 'both' });
+        { transform: `translate3d(${sx}px, ${sy}px, 0) scale(${invScale})`, opacity: 1 },
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 }
+      ], { duration: 560, delay: 30, easing: ease, fill: 'both' });
       listingFlipAnims.push(anim);
     }
 
@@ -4524,7 +4527,7 @@
       tClone.className = 'flip-clone-title';
       tClone.textContent = destTitle.textContent.trim() || srcTitle.textContent.trim();
       const srcFs = parseFloat(srcTitleCS.fontSize) || 15;
-      const destFs = parseFloat(destTitleCS.fontSize) || 30;
+      const destFs = parseFloat(destTitleCS.fontSize) || 28;
       const invScale = Math.max(0.35, Math.min(1.0, srcFs / destFs));
       tClone.style.left = `${destTitleRect.left}px`;
       tClone.style.top = `${destTitleRect.top}px`;
@@ -4539,13 +4542,14 @@
       const sy = titleRect.top - destTitleRect.top;
       stage.appendChild(tClone);
       const anim = tClone.animate([
-        { transform: `translate3d(${sx}px, ${sy}px, 0) scale(${invScale})`, opacity: 0.96 },
+        { transform: `translate3d(${sx}px, ${sy}px, 0) scale(${invScale})`, opacity: 0.98 },
         { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 }
-      ], { duration: 540, delay: 40, easing: ease, fill: 'both' });
+      ], { duration: 560, delay: 30, easing: ease, fill: 'both' });
       listingFlipAnims.push(anim);
     }
 
-    // 260ms: Reveal listing view behind stage (header stays rock-solid & persistent!)
+    // 340ms: INVISIBLE SEAM SWAP — blob is 100% full-screen gray matching #listingView!
+    // Hide ONLY svg blob so every sliding mosaic tile & side card is 100% VISIBLE in motion!
     listingRevealTimers.push(setTimeout(() => {
       if (myTok !== listingTransitionToken) return;
       $('landingView').classList.add('hidden');
@@ -4557,52 +4561,59 @@
       listingView.style.opacity = '1';
       listingView.style.pointerEvents = '';
       listingView.style.overflow = '';
+      svg.style.display = 'none';
       window.scrollTo({ top: 0, behavior: 'auto' });
       if (ctxPillEl) {
-        ctxPillEl.style.transition = 'opacity 240ms ease';
+        ctxPillEl.style.transition = 'opacity 220ms ease';
         ctxPillEl.style.opacity = '1';
       }
       if (pushHash) {
         try { history.pushState(null, '', `#/listing/${id}`); } catch {}
       }
-    }, 260));
+    }, 340));
 
-    // 290ms+: Left column glides from off-screen left, right column from off-screen right
-    leftEls.forEach((el, idx) => {
-      listingRevealTimers.push(setTimeout(() => {
-        if (myTok !== listingTransitionToken) return;
-        el.classList.add('listing-reveal-in');
-      }, 290 + idx * 28));
-    });
-    rightEls.forEach((el, idx) => {
-      listingRevealTimers.push(setTimeout(() => {
-        if (myTok !== listingTransitionToken) return;
-        el.classList.add('listing-reveal-in');
-      }, 305 + idx * 38));
-    });
-
-    // 320ms+: Secondary mosaic tiles glide physically outward from underneath main photo
+    // 350ms+: Secondary mosaic tiles VISIBLY glide out from underneath main photo clone!
     fanTiles.forEach((tile, idx) => {
       listingRevealTimers.push(setTimeout(() => {
         if (myTok !== listingTransitionToken) return;
         tile.classList.add('mosaic-tile-fan-in');
-      }, 320 + idx * 45));
+      }, 350 + idx * 38));
     });
 
-    // 610ms: Instant pixel-locked handoff to real hero nodes (zero double-ghost!)
+    // 355ms+: Left column VISIBLY glides from completely off-screen left
+    leftEls.forEach((el, idx) => {
+      listingRevealTimers.push(setTimeout(() => {
+        if (myTok !== listingTransitionToken) return;
+        el.classList.add('listing-reveal-in');
+      }, 355 + idx * 30));
+    });
+    // 365ms+: Right column VISIBLY glides from completely off-screen right
+    rightEls.forEach((el, idx) => {
+      listingRevealTimers.push(setTimeout(() => {
+        if (myTok !== listingTransitionToken) return;
+        el.classList.add('listing-reveal-in');
+      }, 365 + idx * 42));
+    });
+
+    // 595ms: Exact pixel-locked clone handoff (ZERO double-ghost!) while side cards finish settling
     listingRevealTimers.push(setTimeout(() => {
       if (myTok !== listingTransitionToken) return;
       if (destImg) destImg.style.visibility = '';
       if (destPrice) destPrice.style.visibility = '';
       if (destTitle) destTitle.style.visibility = '';
+      stage.querySelectorAll('.flip-clone-photo, .flip-clone-price, .flip-clone-title').forEach((el) => el.remove());
       isListingFlipActive = false;
       if (pendingTranslatedTitle && $('listingTitleHeading')) {
         $('listingTitleHeading').textContent = pendingTranslatedTitle;
         pendingTranslatedTitle = null;
       }
-      stage.classList.add('hidden');
+    }, 595));
+
+    // 900ms: Full clean teardown
+    listingRevealTimers.push(setTimeout(() => {
+      if (myTok !== listingTransitionToken) return;
       cleanupListingTransitionStage();
-    }, 610));
+    }, 900));
   }
 
   function closeListingWithTransition() {
@@ -4681,7 +4692,9 @@
     const fullCx = vw * 0.5;
     const fullCy = vh * 0.5;
     const fullMaxR = Math.hypot(vw, vh) * 0.9;
+    // Mount stage with svg HIDDEN during 0ms->240ms so side cards & mosaic tiles VISIBLY retract!
     stage.style.clipPath = `inset(${hdrH}px 0 0 0)`;
+    svg.style.display = 'none';
     blob.setAttribute('d', buildOrganicBlobPath(fullCx, fullCy, fullMaxR, fullMaxR, fullMaxR, 1, 0));
     stage.style.opacity = '1';
     stage.style.transition = '';
@@ -4749,9 +4762,10 @@
       if (srcTitle) srcTitle.style.visibility = 'hidden';
     }
 
-    // 160ms: Reveal Explorer behind stage, restore scroll, measure target card & contract blob + clones!
+    // 240ms: Turn SVG blob ON (invisible seam matching #listingView --bg-card), reveal Explorer underneath & contract!
     listingRevealTimers.push(setTimeout(() => {
       if (myTok !== listingTransitionToken) return;
+      svg.style.display = '';
       listingView.classList.add('hidden');
       $('landingView').classList.add('hidden');
       appView.classList.remove('hidden', 'view-entering');
@@ -4821,11 +4835,11 @@
         listingFlipAnims.push(tClone.animate([
           { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
           { transform: `translate3d(${dTitleRect.left - srcTitleRect.left}px, ${dTitleRect.top - srcTitleRect.top}px, 0) scale(${sc})`, opacity: 0.85 }
-        ], { duration: 440, easing: revEase, fill: 'both' }));
+        ], { duration: 420, easing: revEase, fill: 'both' }));
       } else if (tClone) {
-        listingFlipAnims.push(tClone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'both' }));
+        listingFlipAnims.push(tClone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'both' }));
       }
-    }, 160));
+    }, 240));
 
     // 670ms: Fade stage cleanly into live Explorer
     listingRevealTimers.push(setTimeout(() => {
@@ -4860,26 +4874,37 @@
     return out;
   }
 
-  function renderListingMosaicHTML(apt, rawGal, title, singleFramed = false) {
+  function renderListingMosaicHTML(apt, rawGal, title, singleInline = false) {
     const gal = dedupeGalleryUrls(rawGal, apt.cover);
-    const mosaicCount = Math.min(gal.length, 5);
+    const mosaicCount = gal.length >= 7 ? 7 : Math.min(gal.length, 5);
     const subPhotos = gal.slice(1, mosaicCount);
+    const remaining = Math.max(0, gal.length - mosaicCount);
     const showGatePill = gal.length <= 1 && Boolean(apt._photosLoginGated);
-    const wrapClass = singleFramed
-      ? 'mosaic-wrap mosaic-single-framed'
+    const wrapClass = singleInline
+      ? 'mosaic-wrap mosaic-single-inline'
       : `mosaic-wrap mosaic-count-${Math.max(1, mosaicCount)}`;
     return `
       <div class="${wrapClass}">
         <div class="mosaic-main" data-open-lightbox="0">
           <img src="${gal[0] || apt.cover}" alt="${escapeHtml(title)}">
         </div>
-        ${(!singleFramed && subPhotos.length > 0) ? `
+        ${(!singleInline && subPhotos.length > 0) ? `
           <div class="mosaic-subgrid">
-            ${subPhotos.map((src, i) => `
-              <div class="mosaic-tile" data-open-lightbox="${i + 1}">
-                <img src="${src}" alt="" loading="lazy">
-              </div>
-            `).join('')}
+            ${subPhotos.map((src, i) => {
+              const isLast = i === subPhotos.length - 1;
+              return `
+                <div class="mosaic-tile" data-open-lightbox="${isLast && remaining > 0 ? 0 : i + 1}">
+                  <img src="${src}" alt="" loading="lazy">
+                  ${isLast ? `
+                    <div class="mosaic-more-overlay">
+                      ${remaining > 0
+                        ? `<span class="mosaic-more-count num">+${remaining} fotos</span><span class="mosaic-more-sub">Ver todas</span>`
+                        : `<span class="mosaic-more-count num">Ver todas</span><span class="mosaic-more-sub">${gal.length} fotos</span>`}
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
           </div>
         ` : ''}
         ${showGatePill ? `
@@ -4887,10 +4912,12 @@
             <span>🔒 Más fotos en ${escapeHtml(apt.platform_key || 'el portal')} (requiere iniciar sesión) ↗</span>
           </a>
         ` : ''}
-        <button type="button" class="all-photos-btn" data-open-lightbox="0">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-          <span>${gal.length === 1 ? 'Ver foto (1)' : `${t('allPhotos')} (${gal.length})`}</span>
-        </button>
+        ${singleInline ? `
+          <button type="button" class="all-photos-btn" data-open-lightbox="0">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+            <span>Ver foto (1)</span>
+          </button>
+        ` : ''}
       </div>
     `;
   }
@@ -4929,8 +4956,8 @@
     let chartHtml = '';
     if (series.length >= 2) {
       const W = 260;
-      const H = 56;
-      const pad = 4;
+      const H = 36;
+      const pad = 3;
       const vals = series.map((p) => Number(p.rate));
       const minV = Math.min(...vals);
       const maxV = Math.max(...vals);
@@ -4953,12 +4980,13 @@
               </linearGradient>
             </defs>
             <path d="${areaD}" fill="url(#fxAreaGrad)"/>
-            <path d="${lineD}" fill="none" stroke="#8588FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle class="fx-hover-dot" cx="${lastPt.x.toFixed(1)}" cy="${lastPt.y.toFixed(1)}" r="3.5" fill="#FFFFFF" stroke="#5E62F0" stroke-width="2"/>
+            <path d="${lineD}" fill="none" stroke="#8588FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle class="fx-hover-dot" cx="${lastPt.x.toFixed(1)}" cy="${lastPt.y.toFixed(1)}" r="3" fill="#FFFFFF" stroke="#5E62F0" stroke-width="1.8"/>
           </svg>
         </div>
         <div class="fx-spark-bounds num">
           <span>Mín ${fmtRate(minV)}</span>
+          <span>30d · ECB</span>
           <span>Máx ${fmtRate(maxV)}</span>
         </div>
       `;
@@ -4966,13 +4994,9 @@
 
     return `
       <div class="fx-live-hdr">
-        <span class="fx-live-label">${data && data.live ? 'Cambio real ECB (30d)' : 'Tipo de cambio ref.'}</span>
+        <span class="fx-live-rate-inline num" id="fxHoverReadout">1 ${escapeHtml(baseCurr)} = ${fmtRate(latest)} ${escapeHtml(targetCurr)}</span>
         ${series.length >= 2 ? `<span class="fx-live-delta ${chgClass} num">${chgSign}${chg.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</span>` : ''}
       </div>
-      <div class="fx-live-rate num">
-        <span>1 ${escapeHtml(baseCurr)} = ${fmtRate(latest)} ${escapeHtml(targetCurr)}</span>
-      </div>
-      <div class="fx-live-hover-readout num" id="fxHoverReadout">Pasa el ratón por la gráfica para ver fecha</div>
       ${chartHtml}
     `;
   }
@@ -4990,9 +5014,11 @@
       if (!pts.length) return;
       const latest = Number(data && data.latest) || pts[pts.length - 1].rate;
       const dec = latest < 1 ? 4 : (latest < 20 ? 3 : 2);
-      const showPoint = (pt) => {
+      const defaultTxt = `1 ${baseCurr} = ${Number(latest).toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec })} ${targetCurr}`;
+      const showPoint = (pt, withDate = true) => {
         dot.setAttribute('cx', pt.x.toFixed(1));
         dot.setAttribute('cy', pt.y.toFixed(1));
+        if (!withDate) { readout.textContent = defaultTxt; return; }
         const dStr = pt.date ? new Date(pt.date + 'T00:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '';
         readout.textContent = `${dStr} · 1 ${baseCurr} = ${Number(pt.rate).toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec })} ${targetCurr}`;
       };
@@ -5000,12 +5026,9 @@
         const r = wrap.getBoundingClientRect();
         const frac = Math.max(0, Math.min(1, (ev.clientX - r.left) / Math.max(r.width, 1)));
         const idx = Math.round(frac * (pts.length - 1));
-        if (pts[idx]) showPoint(pts[idx]);
+        if (pts[idx]) showPoint(pts[idx], true);
       });
-      wrap.addEventListener('pointerleave', () => {
-        showPoint(pts[pts.length - 1]);
-        readout.textContent = 'Pasa el ratón por la gráfica para ver fecha';
-      });
+      wrap.addEventListener('pointerleave', () => showPoint(pts[pts.length - 1], false));
     };
 
     const key = `${baseCurr}:${targetCurr}:30`;
@@ -5094,16 +5117,17 @@
 
     const priceHeroHTML = `
       <div class="listing-price-hero-card">
-        <div class="listing-price-hdr" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
-          <div>
-            <div id="listingHeroPrice" class="num" style="font-size:2rem;font-weight:800;color:var(--emerald);letter-spacing:-0.03em;line-height:1.1;">
-              ${fmtMoneyExactFromPln(effPln, state.perPerson)}
+        <div class="listing-price-hdr" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+          <div style="min-width:0;">
+            <div class="listing-price-top-line">
+              <div id="listingHeroPrice" class="num" style="font-size:1.72rem;font-weight:800;color:var(--emerald);letter-spacing:-0.03em;line-height:1.08;">
+                ${fmtMoneyExactFromPln(effPln, state.perPerson)}
+              </div>
+              ${showNative ? `<span class="native-price-inline num">≈ ${fmtMoneyInCurrency(effPln, nativeCurr, state.perPerson, false)}</span>` : ''}
             </div>
-            ${showNative ? `<div class="native-price-hint num">≈ ${fmtMoneyInCurrency(effPln, nativeCurr, state.perPerson, false)} ${state.perPerson ? t('perPerson') : t('entireFlat')} (moneda de origen)</div>` : ''}
-            <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:4px;">${state.perPerson ? t('perPerson') : t('entireFlat')} · ${t('proratedHint')}</div>
-            <div class="fee-included-note" style="margin-top:5px;">
+            <div class="listing-price-sub">
               <span class="fee-included-dot" aria-hidden="true"></span>
-              <span>${tFallback('bookingFeeIncluded', 'Comisiones y tasas incluidas')}</span>
+              <span>${state.perPerson ? t('perPerson') : t('entireFlat')} · Todo incluido</span>
             </div>
           </div>
           <button type="button" class="heart-btn" aria-label="${t('favorite')}" aria-pressed="${isFav}" data-fav-apt="${apt.id}">${svgHeart(isFav)}</button>
@@ -5121,9 +5145,9 @@
     `;
 
     const costValHTML = (plnAmt, splitFlag, highlight = false) => `
-      <div class="cost-val-stack">
+      <div class="cost-val-inline">
+        ${showNative ? `<span class="cost-val-inline-native num">${fmtMoneyInCurrency(plnAmt, nativeCurr, splitFlag, false)}</span>` : ''}
         <strong class="num"${highlight ? ' style="color:var(--emerald);"' : ''}>${fmtMoneyFromPln(plnAmt, splitFlag)}</strong>
-        ${showNative ? `<span class="cost-val-native num">${fmtMoneyInCurrency(plnAmt, nativeCurr, splitFlag, false)}</span>` : ''}
       </div>
     `;
 
@@ -5138,21 +5162,21 @@
           <div class="cost-row"><span>${t('baseRent')}</span>${costValHTML(apt.rent_pln, false)}</div>
           <div class="cost-row"><span>${t('bills')}</span>${costValHTML(apt.bills_pln, false)}</div>
           <div class="cost-row"><span>${t('deposit')}</span>${costValHTML(apt.deposit_pln, state.perPerson)}</div>
-          <div class="cost-row"><span>${t('commission')}</span><div class="cost-val-stack"><strong class="num">${escapeHtml(feeDisplayText)}</strong>${(showNative && feePln > 0) ? `<span class="cost-val-native num">${fmtMoneyInCurrency(feePln, nativeCurr, false, false)}</span>` : ''}</div></div>
+          <div class="cost-row"><span>${t('commission')}</span><div class="cost-val-inline">${(showNative && feePln > 0) ? `<span class="cost-val-inline-native num">${fmtMoneyInCurrency(feePln, nativeCurr, false, false)}</span>` : ''}<strong class="num">${escapeHtml(feeDisplayText)}</strong></div></div>
           <div class="cost-row"><span>${t('estTotalStay')} (${days} ${t('days')})</span>${costValHTML(stayPln, state.perPerson, true)}</div>
         </div>
         ${showNative ? `<div class="fx-live-box" id="listingFxBox">${renderFxSparklineHTML(fxSeriesCache.get(`${state.curr}:${nativeCurr}:30`) || null, state.curr, nativeCurr)}</div>` : ''}
         ${(Array.isArray(apt.price_history) && apt.price_history.length >= 2) ? `
           <div class="price-history-box">
             <div class="price-history-title">Historial de precio</div>
-            ${apt.price_history.slice(-5).reverse().map((pt) => {
+            ${apt.price_history.slice(-4).reverse().map((pt) => {
               const dStr = pt.ts ? new Date(pt.ts * 1000).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }) : '';
               return `<div class="price-history-row"><span>${escapeHtml(dStr)}</span><strong class="num">${fmtMoneyFromPln(pt.pln, state.perPerson)}</strong></div>`;
             }).join('')}
             ${Number(apt.price_drop_pln || 0) >= 25 ? `<div class="price-history-drop num">↓ Bajó ${fmtMoneyFromPln(apt.price_drop_pln, state.perPerson)} desde el registro anterior</div>` : ''}
           </div>
         ` : ''}
-        <button type="button" class="pill-btn ${isComp ? 'active' : ''}" data-comp-apt="${apt.id}" style="width:100%;justify-content:center;padding:11px;">
+        <button type="button" class="pill-btn ${isComp ? 'active' : ''}" data-comp-apt="${apt.id}" style="width:100%;justify-content:center;">
           ${t('compare')}
         </button>
       </div>
@@ -5234,22 +5258,21 @@
 
     if (isSinglePhoto) {
       $('listingMainContent').innerHTML = `
-        <div class="listing-single-hero">
-          <div id="listingMosaicMount">${renderListingMosaicHTML(apt, gal, title, true)}</div>
-          <div class="listing-single-summary">
-            ${headBlockHTML}
-            ${priceHeroHTML}
-            ${featuresGridHTML}
-          </div>
-        </div>
         <div class="listing-grid">
           <div class="listing-left-col">
+            <div id="listingMosaicMount">${renderListingMosaicHTML(apt, gal, title, true)}</div>
+            ${headBlockHTML}
             <div class="listing-body-sections">
+              <section class="listing-sec">
+                <h2 class="listing-sec-title">${t('featuresTitle')}</h2>
+                ${featuresGridHTML}
+              </section>
               ${alsoOnHTML}
               ${descAndMapHTML}
             </div>
           </div>
           <aside class="listing-right-col">
+            ${priceHeroHTML}
             ${breakdownHTML}
           </aside>
         </div>
@@ -5479,10 +5502,11 @@
         <strong style="font-size:0.96rem;">${title}</strong>
         <button type="button" class="icon-btn" id="closeLightboxBtn" aria-label="${t('close')}">✕</button>
       </div>
-      <div class="lightbox-stage">
-        <img src="${gal[state.lightboxIdx]}" alt="${title}">
+      <div class="lightbox-stage" id="lbStage">
+        <img id="lbMainImg" src="${gal[state.lightboxIdx]}" alt="${title}">
         <button type="button" class="car-arrow car-prev" style="opacity:1;width:40px;height:40px;left:16px;" id="lbPrevBtn" aria-label="${t('previousPhoto')}">‹</button>
         <button type="button" class="car-arrow car-next" style="opacity:1;width:40px;height:40px;right:16px;" id="lbNextBtn" aria-label="${t('nextPhoto')}">›</button>
+        <button type="button" class="lightbox-zoom-pill hidden num" id="lbZoomPill" aria-label="Restablecer zoom">100% · Restablecer</button>
         <span class="lightbox-counter num">${state.lightboxIdx + 1} / ${gal.length}</span>
       </div>
       <div class="thumb-strip">
@@ -5496,6 +5520,101 @@
     $('closeLightboxBtn').onclick = () => $('lightboxModal').classList.add('hidden');
     $('lbPrevBtn').onclick = () => stepLightbox(-1);
     $('lbNextBtn').onclick = () => stepLightbox(1);
+
+    // Interactive wheel zoom + drag-to-pan + double-click toggle
+    const stageEl = $('lbStage');
+    const imgEl = $('lbMainImg');
+    const zoomPill = $('lbZoomPill');
+    if (stageEl && imgEl) {
+      let scale = 1;
+      let tx = 0;
+      let ty = 0;
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let baseTx = 0;
+      let baseTy = 0;
+
+      const clampPan = () => {
+        if (scale <= 1.02) { scale = 1; tx = 0; ty = 0; return; }
+        const maxX = Math.max(0, (imgEl.clientWidth * (scale - 1)) * 0.5 + 80);
+        const maxY = Math.max(0, (imgEl.clientHeight * (scale - 1)) * 0.5 + 80);
+        tx = Math.max(-maxX, Math.min(maxX, tx));
+        ty = Math.max(-maxY, Math.min(maxY, ty));
+      };
+      const applyTransform = () => {
+        clampPan();
+        imgEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+        stageEl.classList.toggle('is-zoomed', scale > 1.02);
+        if (zoomPill) {
+          if (scale > 1.02) {
+            zoomPill.classList.remove('hidden');
+            zoomPill.textContent = `${Math.round(scale * 100)}% · Restablecer`;
+          } else {
+            zoomPill.classList.add('hidden');
+          }
+        }
+      };
+
+      stageEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = stageEl.getBoundingClientRect();
+        const cx = e.clientX - (rect.left + rect.width * 0.5);
+        const cy = e.clientY - (rect.top + rect.height * 0.5);
+        const prevScale = scale;
+        const factor = e.deltaY < 0 ? 1.18 : (1 / 1.18);
+        scale = Math.max(1, Math.min(4, scale * factor));
+        if (scale > 1.02 && prevScale > 0) {
+          const ratio = scale / prevScale;
+          tx = cx - (cx - tx) * ratio;
+          ty = cy - (cy - ty) * ratio;
+        }
+        applyTransform();
+      }, { passive: false });
+
+      imgEl.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        if (scale > 1.1) {
+          scale = 1; tx = 0; ty = 0;
+        } else {
+          const rect = stageEl.getBoundingClientRect();
+          const cx = e.clientX - (rect.left + rect.width * 0.5);
+          const cy = e.clientY - (rect.top + rect.height * 0.5);
+          scale = 2.3;
+          tx = -cx * 0.85;
+          ty = -cy * 0.85;
+        }
+        applyTransform();
+      });
+
+      imgEl.addEventListener('pointerdown', (e) => {
+        if (scale <= 1.02) return;
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        baseTx = tx;
+        baseTy = ty;
+        stageEl.classList.add('is-dragging');
+        try { imgEl.setPointerCapture(e.pointerId); } catch {}
+      });
+      imgEl.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        tx = baseTx + (e.clientX - startX);
+        ty = baseTy + (e.clientY - startY);
+        applyTransform();
+      });
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        stageEl.classList.remove('is-dragging');
+      };
+      imgEl.addEventListener('pointerup', endDrag);
+      imgEl.addEventListener('pointercancel', endDrag);
+      if (zoomPill) {
+        zoomPill.onclick = () => { scale = 1; tx = 0; ty = 0; applyTransform(); };
+      }
+    }
   }
 
   function stepLightbox(delta) {
