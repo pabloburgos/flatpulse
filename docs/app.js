@@ -7,11 +7,21 @@
   let FLATS = [...(window.FLATEU_FLATS || window.FLATPULSE_FLATS || [])];
 
   const RATES_FROM_PLN = {
-    PLN: 1, EUR: 0.2267, USD: 0.2448, GBP: 0.1927, CHF: 0.2142, CZK: 5.71
+    PLN: 1, EUR: 0.2267, USD: 0.2448, GBP: 0.1927, CHF: 0.2142, CZK: 5.71,
+    SEK: 2.55, DKK: 1.69, HUF: 89.0, RON: 1.13, NOK: 2.66, BGN: 0.4434
   };
   const CURR_SYMBOLS = {
-    EUR: '€', PLN: 'zł', USD: '$', GBP: '£', CHF: 'Fr', CZK: 'Kč'
+    EUR: '€', PLN: 'zł', USD: '$', GBP: '£', CHF: 'CHF', CZK: 'Kč',
+    SEK: 'kr', DKK: 'kr', HUF: 'Ft', RON: 'lei', NOK: 'kr', BGN: 'лв'
   };
+  const CC_TO_NATIVE_CURR = {
+    PL: 'PLN', GB: 'GBP', UK: 'GBP', CH: 'CHF', CZ: 'CZK',
+    SE: 'SEK', DK: 'DKK', HU: 'HUF', NO: 'NOK', RO: 'RON', BG: 'BGN'
+  };
+  let fxLiveMeta = { live: false, date: '', source: 'fallback' };
+  const fxSeriesCache = new Map();
+  const cornerContrastCache = new Map();
+  const cornerPendingUrls = new Set();
   const LANG_TO_CC = {
     es: 'ES', en: 'GB', pl: 'PL', fr: 'FR', de: 'DE', it: 'IT', pt: 'PT', nl: 'NL'
   };
@@ -516,6 +526,116 @@
     const { months } = stayMonthsAndDays();
     const base = Number(apt.total_pln) || ((Number(apt.rent_pln) || 0) + (Number(apt.bills_pln) || 0));
     return Math.round(base * months + getBookingFeePln(apt));
+  }
+
+  function getCityNativeCurrency(cityObj) {
+    const cc = String((cityObj && cityObj.cc) || '').toUpperCase();
+    return CC_TO_NATIVE_CURR[cc] || 'EUR';
+  }
+
+  function fmtMoneyInCurrency(pln, targetCurr, forceSplit = null, exact = false) {
+    const code = String(targetCurr || 'EUR').toUpperCase();
+    const split = forceSplit !== null ? forceSplit : state.perPerson;
+    const div = split ? state.people : 1;
+    const rate = RATES_FROM_PLN[code] || RATES_FROM_PLN.EUR;
+    const raw = (Number(pln || 0) / div) * rate;
+    const locale = state.lang === 'en' ? 'en-GB' : 'es-ES';
+    const digits = exact ? 2 : 0;
+    const formatted = raw.toLocaleString(locale, {
+      minimumFractionDigits: digits, maximumFractionDigits: digits
+    });
+    return `${formatted} ${CURR_SYMBOLS[code] || code}`;
+  }
+
+  function getPortalMonochromeLogoHTML(name, compact = false) {
+    const fn = window.getFlatEULogoSVG || window.getEuroNestLogoSVG;
+    const rawName = String(name || 'Portal').trim();
+    if (typeof fn === 'function') {
+      let svg = fn(rawName);
+      if (svg && svg.includes('<svg')) {
+        svg = svg.replace('<svg ', '<svg preserveAspectRatio="xMinYMid meet" ');
+        if (compact && /^olx$/i.test(rawName)) {
+          svg = svg.replace('viewBox="0 0 180 40"', 'viewBox="52 5 70 30"');
+        }
+        return svg;
+      }
+    }
+    return `<span class="card-portal-logo-fallback">${escapeHtml(rawName)}</span>`;
+  }
+
+  function applyCornerContrastClasses(rootEl) {
+    const scope = rootEl || document;
+    scope.querySelectorAll('[data-corner-logo-img]').forEach((el) => {
+      const u = el.getAttribute('data-corner-logo-img') || '';
+      const hit = cornerContrastCache.get(u);
+      if (!hit) return;
+      el.classList.toggle('corner-on-light', Boolean(hit.tlLight));
+      el.classList.toggle('corner-on-dark', !hit.tlLight);
+    });
+    scope.querySelectorAll('[data-corner-heart-img]').forEach((el) => {
+      const u = el.getAttribute('data-corner-heart-img') || '';
+      const hit = cornerContrastCache.get(u);
+      if (!hit) return;
+      el.classList.toggle('corner-on-light', Boolean(hit.trLight));
+      el.classList.toggle('corner-on-dark', !hit.trLight);
+    });
+  }
+
+  function hydrateCardCornerContrast(rootEl) {
+    const scope = rootEl || $('cardsGrid');
+    if (!scope) return;
+    applyCornerContrastClasses(scope);
+    if (!hasLiveBackend()) return;
+    const toFetch = [];
+    scope.querySelectorAll('[data-corner-logo-img]').forEach((el) => {
+      const u = (el.getAttribute('data-corner-logo-img') || '').trim();
+      if (u && /^https?:\/\//i.test(u) && !cornerContrastCache.has(u) && !cornerPendingUrls.has(u)) {
+        toFetch.push(u);
+      }
+    });
+    const uniq = Array.from(new Set(toFetch));
+    if (!uniq.length) return;
+    for (let i = 0; i < uniq.length; i += 24) {
+      const batch = uniq.slice(i, i + 24);
+      batch.forEach((u) => cornerPendingUrls.add(u));
+      fetch(`${getApiBase()}/api/img_corners`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ urls: batch })
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          batch.forEach((u) => cornerPendingUrls.delete(u));
+          if (!data || !data.corners) return;
+          Object.entries(data.corners).forEach(([u, val]) => {
+            if (val && typeof val === 'object') cornerContrastCache.set(u, val);
+          });
+          applyCornerContrastClasses($('cardsGrid'));
+        })
+        .catch(() => {
+          batch.forEach((u) => cornerPendingUrls.delete(u));
+        });
+    }
+  }
+
+  function loadLiveFxRates() {
+    if (!hasLiveBackend()) return;
+    fetch(`${getApiBase()}/api/fx/latest`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || !data.rates_from_pln) return;
+        const prevEur = RATES_FROM_PLN.EUR;
+        Object.entries(data.rates_from_pln).forEach(([k, v]) => {
+          const num = Number(v);
+          if (Number.isFinite(num) && num > 0) RATES_FROM_PLN[k.toUpperCase()] = num;
+        });
+        fxLiveMeta = { live: Boolean(data.live), date: String(data.date || ''), source: String(data.source || 'ECB') };
+        if (Math.abs((RATES_FROM_PLN.EUR || prevEur) - prevEur) / Math.max(prevEur, 1e-6) > 0.002) {
+          if ($('appView') && !$('appView').classList.contains('hidden')) renderExplorer();
+          if ($('listingView') && !$('listingView').classList.contains('hidden') && !isListingFlipActive) renderListingPage();
+        }
+      })
+      .catch(() => {});
   }
 
   function fmtMoneyFromPln(pln, forceSplit = null) {
@@ -1182,8 +1302,8 @@
         <div class="card-carousel">
           <img src="${photoUrl}" alt="${title}" width="400" height="205" ${isAboveFold ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} data-open-apt="${apt.id}">
           <div class="card-top-badges">
-            <span class="badge-pill">${apt.platform_key}</span>
-            <button type="button" class="heart-btn" aria-label="${t('favorite')}" aria-pressed="${isFav}" data-fav-apt="${apt.id}">
+            <span class="card-portal-logo corner-on-dark" data-corner-logo-img="${escapeHtml(photoUrl)}" title="${escapeHtml(apt.platform_key || '')}">${getPortalMonochromeLogoHTML(apt.platform_key, true)}</span>
+            <button type="button" class="heart-btn corner-on-dark" data-corner-heart-img="${escapeHtml(photoUrl)}" aria-label="${t('favorite')}" aria-pressed="${isFav}" data-fav-apt="${apt.id}">
               ${svgHeart(isFav)}
             </button>
           </div>
@@ -4008,6 +4128,7 @@
       grid.insertAdjacentHTML('beforeend', chunkHtml);
       disconnectCardsObserver();
     }
+    hydrateCardCornerContrast(grid);
   }
 
   function renderCardsBatchInitial(list) {
@@ -4022,6 +4143,7 @@
     grid.innerHTML = hasMore
       ? `${html}<div id="cardsLoadMoreSentinel" style="grid-column:1/-1;height:1px;" aria-hidden="true"></div>`
       : html;
+    hydrateCardCornerContrast(grid);
     if (hasMore && typeof IntersectionObserver !== 'undefined') {
       const sentinel = $('cardsLoadMoreSentinel');
       if (sentinel) {
@@ -4149,6 +4271,7 @@
       stage.classList.add('hidden');
       stage.style.opacity = '';
       stage.style.transition = '';
+      stage.style.clipPath = '';
     }
     const listingView = $('listingView');
     if (listingView) {
@@ -4167,6 +4290,11 @@
           'listing-exit-left', 'listing-exit-right', 'listing-exit-up', 'mosaic-tile-tuck', 'listing-fade-out'
         );
       });
+      listingView.querySelectorAll('.mosaic-subgrid .mosaic-tile').forEach((el) => {
+        el.style.transform = '';
+      });
+      const ctxP = $('listingContextPill');
+      if (ctxP) { ctxP.style.opacity = ''; ctxP.style.transition = ''; }
       listingView.querySelectorAll('.mosaic-main img, #listingHeroPrice, #listingTitleHeading').forEach((el) => {
         el.style.opacity = '';
         el.style.visibility = '';
@@ -4239,16 +4367,20 @@
     const srcTitleCS = srcTitle ? getComputedStyle(srcTitle) : null;
     const srcImgUrl = srcImg ? (srcImg.currentSrc || srcImg.src) : apt.cover;
 
+    // Measure persistent header height so transition stage NEVER covers header!
+    const expHdrEl = document.querySelector('#appView .app-topbar');
+    const hdrH = Math.max(54, Math.round((expHdrEl ? expHdrEl.getBoundingClientRect().height : 64) || 64));
+
     // Render #listingView silently behind a fixed measurement layer (defer WebGL mini-map so transition stays 60fps!)
     const listingView = $('listingView');
     listingView.style.position = 'fixed';
     listingView.style.inset = '0';
-    listingView.style.zIndex = '2550';
+    listingView.style.zIndex = '890';
     listingView.style.opacity = '0';
     listingView.style.pointerEvents = 'none';
     listingView.style.overflow = 'hidden';
     listingView.classList.remove('hidden');
-    renderListingPage({ deferMiniMapMs: 920 });
+    renderListingPage({ deferMiniMapMs: 880 });
     void listingView.offsetHeight;
 
     const destImg = listingView.querySelector('.mosaic-main img');
@@ -4265,25 +4397,35 @@
     if (destPrice) destPrice.style.visibility = 'hidden';
     if (destTitle) destTitle.style.visibility = 'hidden';
 
-    // Prepare header glide-down
-    const topbarEl = listingView.querySelector('.listing-topbar');
-    if (topbarEl) {
-      topbarEl.classList.add('listing-topbar-enter');
-      topbarEl.classList.remove('listing-reveal-in');
+    // Keep header rock-solid & persistent; fade only context pill subtly
+    const ctxPillEl = $('listingContextPill');
+    if (ctxPillEl) { ctxPillEl.style.opacity = '0'; }
+
+    // Physically tuck secondary mosaic tiles directly behind .mosaic-main (exact start bounds, opacity: 1!)
+    const fanTiles = Array.from(listingView.querySelectorAll('.mosaic-subgrid .mosaic-tile'));
+    if (destImgRect) {
+      const mCx = destImgRect.left + destImgRect.width * 0.5;
+      const mCy = destImgRect.top + destImgRect.height * 0.5;
+      fanTiles.forEach((tile) => {
+        const tr = tile.getBoundingClientRect();
+        const tCx = tr.left + tr.width * 0.5;
+        const tCy = tr.top + tr.height * 0.5;
+        const dx = mCx - tCx;
+        const dy = mCy - tCy;
+        const sx = Math.max(0.7, Math.min(1, (destImgRect.width * 0.65) / Math.max(tr.width, 1)));
+        const sy = Math.max(0.7, Math.min(1, (destImgRect.height * 0.65) / Math.max(tr.height, 1)));
+        tile.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+        tile.classList.add('mosaic-tile-fan');
+        tile.classList.remove('mosaic-tile-fan-in');
+      });
     }
 
-    // Prepare secondary mosaic tiles unfolding from underneath the main hero photo
-    const fanTiles = Array.from(listingView.querySelectorAll('.mosaic-subgrid .mosaic-tile'));
-    fanTiles.forEach((tile) => {
-      tile.classList.add('mosaic-tile-fan');
-      tile.classList.remove('mosaic-tile-fan-in');
-    });
-
-    // Prepare directional side assembly: left column from left, right column from right
+    // Prepare directional side assembly: left column from completely off-screen left, right from off-screen right
     const leftEls = [];
     [
       listingView.querySelector('.listing-sub-plain'),
       ...Array.from(listingView.querySelectorAll('.features-grid .feat-item')),
+      ...Array.from(listingView.querySelectorAll('.also-on-card')),
       ...Array.from(listingView.querySelectorAll('.desc-card')),
       ...Array.from(listingView.querySelectorAll('.listing-map-sec'))
     ].forEach((el) => {
@@ -4299,7 +4441,7 @@
       if (el) { el.classList.add('listing-from-right'); el.classList.remove('listing-reveal-in'); rightEls.push(el); }
     });
 
-    // Mount organic SVG blob stage in card's exact gray (--bg-card)
+    // Mount organic SVG blob stage clipped cleanly BELOW the persistent header!
     const stage = $('cardExpandStage');
     const svg = $('cardExpandSvg');
     const blob = $('cardExpandBlob');
@@ -4311,14 +4453,15 @@
     const maxR = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) * 1.24;
     const seed = (Number(id) % 17) * 0.73;
 
+    stage.style.clipPath = `inset(${hdrH}px 0 0 0)`;
     blob.setAttribute('d', buildOrganicBlobPath(cx, cy, hw, hh, maxR, 0, seed));
     stage.style.opacity = '1';
     stage.style.transition = '';
     stage.classList.remove('hidden');
 
-    // 0ms -> 460ms: Organic irregular gray card blob floods viewport
+    // 0ms -> 400ms: Organic irregular gray card blob floods viewport below header
     const blobStart = performance.now();
-    const blobDur = 460;
+    const blobDur = 400;
     const tickBlob = (now) => {
       if (myTok !== listingTransitionToken) return;
       const t = Math.min(1, (now - blobStart) / blobDur);
@@ -4382,27 +4525,27 @@
       tClone.textContent = destTitle.textContent.trim() || srcTitle.textContent.trim();
       const srcFs = parseFloat(srcTitleCS.fontSize) || 15;
       const destFs = parseFloat(destTitleCS.fontSize) || 30;
-      const scale = Math.max(0.75, Math.min(2.8, destFs / srcFs));
-      tClone.style.left = `${titleRect.left}px`;
-      tClone.style.top = `${titleRect.top}px`;
-      tClone.style.width = `${Math.max(120, destTitleRect.width / scale)}px`;
+      const invScale = Math.max(0.35, Math.min(1.0, srcFs / destFs));
+      tClone.style.left = `${destTitleRect.left}px`;
+      tClone.style.top = `${destTitleRect.top}px`;
+      tClone.style.width = `${destTitleRect.width}px`;
       tClone.style.fontFamily = destTitleCS.fontFamily;
-      tClone.style.fontSize = `${srcFs}px`;
+      tClone.style.fontSize = destTitleCS.fontSize;
       tClone.style.fontWeight = destTitleCS.fontWeight;
       tClone.style.lineHeight = destTitleCS.lineHeight;
       tClone.style.letterSpacing = destTitleCS.letterSpacing;
       tClone.style.color = destTitleCS.color;
-      const dx = destTitleRect.left - titleRect.left;
-      const dy = destTitleRect.top - titleRect.top;
+      const sx = titleRect.left - destTitleRect.left;
+      const sy = titleRect.top - destTitleRect.top;
       stage.appendChild(tClone);
       const anim = tClone.animate([
-        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 0.94 },
-        { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`, opacity: 1 }
-      ], { duration: 600, delay: 50, easing: ease, fill: 'both' });
+        { transform: `translate3d(${sx}px, ${sy}px, 0) scale(${invScale})`, opacity: 0.96 },
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 }
+      ], { duration: 540, delay: 40, easing: ease, fill: 'both' });
       listingFlipAnims.push(anim);
     }
 
-    // 450ms: Invisible seam swap (use pushState so hashchange NEVER aborts!)
+    // 260ms: Reveal listing view behind stage (header stays rock-solid & persistent!)
     listingRevealTimers.push(setTimeout(() => {
       if (myTok !== listingTransitionToken) return;
       $('landingView').classList.add('hidden');
@@ -4415,39 +4558,38 @@
       listingView.style.pointerEvents = '';
       listingView.style.overflow = '';
       window.scrollTo({ top: 0, behavior: 'auto' });
+      if (ctxPillEl) {
+        ctxPillEl.style.transition = 'opacity 240ms ease';
+        ctxPillEl.style.opacity = '1';
+      }
       if (pushHash) {
         try { history.pushState(null, '', `#/listing/${id}`); } catch {}
       }
-    }, 450));
+    }, 260));
 
-    // 470ms: Header glides down & secondary photos unfold from underneath main photo
-    listingRevealTimers.push(setTimeout(() => {
-      if (myTok !== listingTransitionToken) return;
-      if (topbarEl) topbarEl.classList.add('listing-reveal-in');
-    }, 470));
-
-    fanTiles.forEach((tile, idx) => {
-      listingRevealTimers.push(setTimeout(() => {
-        if (myTok !== listingTransitionToken) return;
-        tile.classList.add('mosaic-tile-fan-in');
-      }, 490 + idx * 55));
-    });
-
-    // 500ms+: Left column glides from left, right column glides from right
+    // 290ms+: Left column glides from off-screen left, right column from off-screen right
     leftEls.forEach((el, idx) => {
       listingRevealTimers.push(setTimeout(() => {
         if (myTok !== listingTransitionToken) return;
         el.classList.add('listing-reveal-in');
-      }, 500 + idx * 32));
+      }, 290 + idx * 28));
     });
     rightEls.forEach((el, idx) => {
       listingRevealTimers.push(setTimeout(() => {
         if (myTok !== listingTransitionToken) return;
         el.classList.add('listing-reveal-in');
-      }, 520 + idx * 45));
+      }, 305 + idx * 38));
     });
 
-    // 660ms: Pixel-locked handoff to real hero nodes & fade stage
+    // 320ms+: Secondary mosaic tiles glide physically outward from underneath main photo
+    fanTiles.forEach((tile, idx) => {
+      listingRevealTimers.push(setTimeout(() => {
+        if (myTok !== listingTransitionToken) return;
+        tile.classList.add('mosaic-tile-fan-in');
+      }, 320 + idx * 45));
+    });
+
+    // 610ms: Instant pixel-locked handoff to real hero nodes (zero double-ghost!)
     listingRevealTimers.push(setTimeout(() => {
       if (myTok !== listingTransitionToken) return;
       if (destImg) destImg.style.visibility = '';
@@ -4458,15 +4600,9 @@
         $('listingTitleHeading').textContent = pendingTranslatedTitle;
         pendingTranslatedTitle = null;
       }
-      stage.style.transition = 'opacity 110ms ease-out';
-      stage.style.opacity = '0';
-    }, 660));
-
-    // 1050ms: Full clean teardown
-    listingRevealTimers.push(setTimeout(() => {
-      if (myTok !== listingTransitionToken) return;
+      stage.classList.add('hidden');
       cleanupListingTransitionStage();
-    }, 1050));
+    }, 610));
   }
 
   function closeListingWithTransition() {
@@ -4538,21 +4674,32 @@
     const srcTitleCS = srcTitle ? getComputedStyle(srcTitle) : null;
     const srcImgUrl = srcImg ? (srcImg.currentSrc || srcImg.src) : '';
 
-    // Mount full-screen gray blob + hero clones at listing positions
+    // Mount full-screen gray blob clipped cleanly BELOW persistent header + hero clones
+    const listHdrEl = listingView.querySelector('.listing-topbar');
+    const hdrH = Math.max(54, Math.round((listHdrEl ? listHdrEl.getBoundingClientRect().height : 64) || 64));
     svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
     const fullCx = vw * 0.5;
     const fullCy = vh * 0.5;
     const fullMaxR = Math.hypot(vw, vh) * 0.9;
+    stage.style.clipPath = `inset(${hdrH}px 0 0 0)`;
     blob.setAttribute('d', buildOrganicBlobPath(fullCx, fullCy, fullMaxR, fullMaxR, fullMaxR, 1, 0));
     stage.style.opacity = '1';
     stage.style.transition = '';
     stage.classList.remove('hidden');
 
-    // Outward retract of secondary elements (0ms -> 180ms)
-    const tb = listingView.querySelector('.listing-topbar');
-    if (tb) tb.classList.add('listing-exit-up');
-    listingView.querySelectorAll('.mosaic-subgrid .mosaic-tile').forEach((el) => el.classList.add('mosaic-tile-tuck'));
-    listingView.querySelectorAll('.listing-sub-plain, .features-grid .feat-item, .desc-card, .listing-map-sec').forEach((el) => el.classList.add('listing-exit-left'));
+    // Outward retract of secondary elements while header stays pinned & persistent
+    if (srcImgRect) {
+      const mCx = srcImgRect.left + srcImgRect.width * 0.5;
+      const mCy = srcImgRect.top + srcImgRect.height * 0.5;
+      listingView.querySelectorAll('.mosaic-subgrid .mosaic-tile').forEach((el) => {
+        const tr = el.getBoundingClientRect();
+        const dx = mCx - (tr.left + tr.width * 0.5);
+        const dy = mCy - (tr.top + tr.height * 0.5);
+        el.classList.add('mosaic-tile-tuck');
+        el.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(0.72)`;
+      });
+    }
+    listingView.querySelectorAll('.listing-sub-plain, .features-grid .feat-item, .also-on-card, .desc-card, .listing-map-sec').forEach((el) => el.classList.add('listing-exit-left'));
     listingView.querySelectorAll('.all-photos-btn, .listing-price-hero-card > .listing-price-toggle-row, .listing-price-hero-card > .listing-hero-cta, .listing-breakdown-card').forEach((el) => el.classList.add('listing-exit-right'));
 
     let pClone = null;
@@ -4713,17 +4860,20 @@
     return out;
   }
 
-  function renderListingMosaicHTML(apt, rawGal, title) {
+  function renderListingMosaicHTML(apt, rawGal, title, singleFramed = false) {
     const gal = dedupeGalleryUrls(rawGal, apt.cover);
     const mosaicCount = Math.min(gal.length, 5);
     const subPhotos = gal.slice(1, mosaicCount);
     const showGatePill = gal.length <= 1 && Boolean(apt._photosLoginGated);
+    const wrapClass = singleFramed
+      ? 'mosaic-wrap mosaic-single-framed'
+      : `mosaic-wrap mosaic-count-${Math.max(1, mosaicCount)}`;
     return `
-      <div class="mosaic-wrap mosaic-count-${Math.max(1, mosaicCount)}">
+      <div class="${wrapClass}">
         <div class="mosaic-main" data-open-lightbox="0">
           <img src="${gal[0] || apt.cover}" alt="${escapeHtml(title)}">
         </div>
-        ${subPhotos.length > 0 ? `
+        ${(!singleFramed && subPhotos.length > 0) ? `
           <div class="mosaic-subgrid">
             ${subPhotos.map((src, i) => `
               <div class="mosaic-tile" data-open-lightbox="${i + 1}">
@@ -4739,10 +4889,144 @@
         ` : ''}
         <button type="button" class="all-photos-btn" data-open-lightbox="0">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-          <span>${t('allPhotos')} (${gal.length})</span>
+          <span>${gal.length === 1 ? 'Ver foto (1)' : `${t('allPhotos')} (${gal.length})`}</span>
         </button>
       </div>
     `;
+  }
+
+  function cleanDescNewlinesClient(txt) {
+    const lines = String(txt || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim());
+    const out = [];
+    const isBullet = (s) => /^\s*(?:[•\-*–—▪‣▸→✓✔]|\d+[.)])\s+/.test(s);
+    const isHead = (s) => s.length > 0 && s.length <= 48 && !isBullet(s) && (s.endsWith(':') || (/[A-ZĄĆĘŁŃÓŚŹŻ]{4}/.test(s) && s === s.toUpperCase()));
+    const nonEmpty = lines.filter(Boolean).length;
+    const blanks = lines.filter((l, i) => !l && i > 0 && i < lines.length - 1 && lines[i - 1] && lines[i + 1]).length;
+    const heavy = nonEmpty >= 6 && (blanks / Math.max(1, nonEmpty - 1)) >= 0.55;
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      if (ln) { out.push(ln); continue; }
+      if (!out.length || i + 1 >= lines.length) continue;
+      const prev = out[out.length - 1];
+      const next = lines[i + 1];
+      if (!next) continue;
+      if (isBullet(prev) && isBullet(next)) continue;
+      if (heavy && !isHead(next) && !(isBullet(prev) && !isBullet(next))) continue;
+      if (out[out.length - 1]) out.push('');
+    }
+    return out.join('\n').trim();
+  }
+
+  function renderFxSparklineHTML(data, baseCurr, targetCurr) {
+    const series = (data && Array.isArray(data.series)) ? data.series : [];
+    const latest = data && data.latest ? Number(data.latest) : ((RATES_FROM_PLN[targetCurr] || 1) / (RATES_FROM_PLN[baseCurr] || 1));
+    const chg = Number((data && data.change_pct) || 0);
+    const chgClass = chg > 0.05 ? 'up' : (chg < -0.05 ? 'down' : 'flat');
+    const chgSign = chg > 0 ? '+' : '';
+    const dec = latest < 1 ? 4 : (latest < 20 ? 3 : 2);
+    const fmtRate = (v) => Number(v).toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+
+    let chartHtml = '';
+    if (series.length >= 2) {
+      const W = 260;
+      const H = 56;
+      const pad = 4;
+      const vals = series.map((p) => Number(p.rate));
+      const minV = Math.min(...vals);
+      const maxV = Math.max(...vals);
+      const span = Math.max(maxV - minV, minV * 0.001, 1e-6);
+      const pts = series.map((p, idx) => {
+        const x = pad + (idx / Math.max(series.length - 1, 1)) * (W - pad * 2);
+        const y = H - pad - ((Number(p.rate) - minV) / span) * (H - pad * 2);
+        return { x, y, date: p.date, rate: Number(p.rate) };
+      });
+      const lineD = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const areaD = `${lineD} L ${pts[pts.length - 1].x.toFixed(1)} ${H} L ${pts[0].x.toFixed(1)} ${H} Z`;
+      const lastPt = pts[pts.length - 1];
+      chartHtml = `
+        <div class="fx-spark-wrap" data-fx-series='${escapeHtml(JSON.stringify(pts))}'>
+          <svg class="fx-spark-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Evolución 30 días ${baseCurr}/${targetCurr}">
+            <defs>
+              <linearGradient id="fxAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#5E62F0" stop-opacity="0.34"/>
+                <stop offset="100%" stop-color="#5E62F0" stop-opacity="0.02"/>
+              </linearGradient>
+            </defs>
+            <path d="${areaD}" fill="url(#fxAreaGrad)"/>
+            <path d="${lineD}" fill="none" stroke="#8588FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle class="fx-hover-dot" cx="${lastPt.x.toFixed(1)}" cy="${lastPt.y.toFixed(1)}" r="3.5" fill="#FFFFFF" stroke="#5E62F0" stroke-width="2"/>
+          </svg>
+        </div>
+        <div class="fx-spark-bounds num">
+          <span>Mín ${fmtRate(minV)}</span>
+          <span>Máx ${fmtRate(maxV)}</span>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="fx-live-hdr">
+        <span class="fx-live-label">${data && data.live ? 'Cambio real ECB (30d)' : 'Tipo de cambio ref.'}</span>
+        ${series.length >= 2 ? `<span class="fx-live-delta ${chgClass} num">${chgSign}${chg.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</span>` : ''}
+      </div>
+      <div class="fx-live-rate num">
+        <span>1 ${escapeHtml(baseCurr)} = ${fmtRate(latest)} ${escapeHtml(targetCurr)}</span>
+      </div>
+      <div class="fx-live-hover-readout num" id="fxHoverReadout">Pasa el ratón por la gráfica para ver fecha</div>
+      ${chartHtml}
+    `;
+  }
+
+  function hydrateListingFxChart(baseCurr, targetCurr) {
+    const box = $('listingFxBox');
+    if (!box || !baseCurr || !targetCurr || baseCurr === targetCurr) return;
+    const wireHover = (data) => {
+      const wrap = box.querySelector('.fx-spark-wrap');
+      const readout = box.querySelector('#fxHoverReadout');
+      const dot = box.querySelector('.fx-hover-dot');
+      if (!wrap || !readout || !dot) return;
+      let pts = [];
+      try { pts = JSON.parse(wrap.getAttribute('data-fx-series') || '[]'); } catch { pts = []; }
+      if (!pts.length) return;
+      const latest = Number(data && data.latest) || pts[pts.length - 1].rate;
+      const dec = latest < 1 ? 4 : (latest < 20 ? 3 : 2);
+      const showPoint = (pt) => {
+        dot.setAttribute('cx', pt.x.toFixed(1));
+        dot.setAttribute('cy', pt.y.toFixed(1));
+        const dStr = pt.date ? new Date(pt.date + 'T00:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '';
+        readout.textContent = `${dStr} · 1 ${baseCurr} = ${Number(pt.rate).toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec })} ${targetCurr}`;
+      };
+      wrap.addEventListener('pointermove', (ev) => {
+        const r = wrap.getBoundingClientRect();
+        const frac = Math.max(0, Math.min(1, (ev.clientX - r.left) / Math.max(r.width, 1)));
+        const idx = Math.round(frac * (pts.length - 1));
+        if (pts[idx]) showPoint(pts[idx]);
+      });
+      wrap.addEventListener('pointerleave', () => {
+        showPoint(pts[pts.length - 1]);
+        readout.textContent = 'Pasa el ratón por la gráfica para ver fecha';
+      });
+    };
+
+    const key = `${baseCurr}:${targetCurr}:30`;
+    if (fxSeriesCache.has(key)) {
+      const cached = fxSeriesCache.get(key);
+      box.innerHTML = renderFxSparklineHTML(cached, baseCurr, targetCurr);
+      wireHover(cached);
+      return;
+    }
+    if (!hasLiveBackend()) return;
+    fetch(`${getApiBase()}/api/fx?base=${encodeURIComponent(baseCurr)}&target=${encodeURIComponent(targetCurr)}&days=30`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        fxSeriesCache.set(key, data);
+        const curBox = $('listingFxBox');
+        if (!curBox) return;
+        curBox.innerHTML = renderFxSparklineHTML(data, baseCurr, targetCurr);
+        wireHover(data);
+      })
+      .catch(() => {});
   }
 
   function renderListingPage(opts = {}) {
@@ -4750,6 +5034,7 @@
     if (!apt) return;
     const gal = dedupeGalleryUrls(apt.gallery, apt.cover);
     if (gal.length) apt.gallery = gal;
+    const isSinglePhoto = gal.length <= 1;
     const { days } = stayMonthsAndDays();
     const effPln = effectiveMonthlyPln(apt);
     const stayPln = estTotalStayPln(apt);
@@ -4759,6 +5044,8 @@
     const flexLabel = state.flexibility === 'exact' ? t('flexExact') : t('flex' + state.flexibility);
     const title = apt.display_title || apt.name;
     const cityObj = CITIES.find((c) => c.id === state.cityId) || CITIES[0];
+    const nativeCurr = getCityNativeCurrency(cityObj);
+    const showNative = nativeCurr !== state.curr;
 
     const ctxPill = $('listingContextPill');
     if (ctxPill) {
@@ -4783,152 +5070,216 @@
       sqm: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>'
     };
 
-    $('listingMainContent').innerHTML = `
-      <div id="listingMosaicMount">${renderListingMosaicHTML(apt, gal, title)}</div>
-
-      <div class="listing-grid">
-        <div class="listing-left-col">
-          <div class="listing-head-block">
-            <h1 class="listing-title" id="listingTitleHeading">${escapeHtml(title)}</h1>
-            <div class="listing-sub-plain">${[
-              apt.address || apt.district || '',
-              apt.platform_key || ''
-            ].filter(Boolean).map((p) => escapeHtml(p)).join(' · ')}</div>
-          </div>
-
-          <div class="listing-body-sections">
-            <section class="listing-sec">
-              <h2 class="listing-sec-title">${t('featuresTitle')}</h2>
-              <div class="features-grid">
-                <div class="feat-item"><span class="feat-icon">${ico.area}</span><div class="feat-txt"><div class="feat-k">Superficie</div><div class="feat-v num">${fmtArea(apt.area_m2)}</div></div></div>
-                <div class="feat-item"><span class="feat-icon">${ico.rooms}</span><div class="feat-txt"><div class="feat-k">Habitaciones</div><div class="feat-v">${apt.rooms} ${apt.rooms === 1 ? 'habitación' : 'habitaciones'}${apt.has_salon ? ' + salón' : ''}</div></div></div>
-                ${(apt.metro_station && apt.metro_walk_min) ? `<div class="feat-item"><span class="feat-icon">${ico.metro}</span><div class="feat-txt"><div class="feat-k">Metro cercano</div><div class="feat-v num">${apt.metro_walk_min} min · ${escapeHtml(apt.metro_station)}</div></div></div>` : ''}
-                ${(apt.dishwasher || apt.washer) ? `<div class="feat-item"><span class="feat-icon">${ico.appl}</span><div class="feat-txt"><div class="feat-k">Equipamiento</div><div class="feat-v">${[apt.dishwasher ? 'Lavavajillas' : '', apt.washer ? 'Lavadora' : ''].filter(Boolean).join(' y ')}</div></div></div>` : ''}
-                <div class="feat-item"><span class="feat-icon">${ico.fee}</span><div class="feat-txt"><div class="feat-k">Comisión</div><div class="feat-v">${isZeroFee ? 'Sin comisión' : escapeHtml(feeDisplayText)}</div></div></div>
-                <div class="feat-item"><span class="feat-icon">${ico.cal}</span><div class="feat-txt"><div class="feat-k">Disponibilidad</div><div class="feat-v num">${apt.available_from ? escapeHtml(apt.available_from) : 'Inmediata'}</div></div></div>
-                <div class="feat-item"><span class="feat-icon">${ico.sqm}</span><div class="feat-txt"><div class="feat-k">Precio por m²</div><div class="feat-v num">${fmtMoneyPerM2(effPln, apt.area_m2)}</div></div></div>
-              </div>
-            </section>
-
-            ${(Array.isArray(apt.also_on) && apt.also_on.length > 0) ? `
-              <section class="listing-sec">
-                <h2 class="listing-sec-title">También en otros portales</h2>
-                <div class="also-on-card">
-                  <div class="also-on-row best">
-                    <div class="also-on-left">
-                      <span class="also-on-plat">${escapeHtml(apt.platform_key || '')} · Mejor opción</span>
-                      <span class="also-on-fee">${isZeroFee ? 'Sin comisión' : escapeHtml(feeDisplayText)}</span>
-                    </div>
-                    <div class="also-on-right">
-                      <span class="also-on-price num">${fmtMoneyFromPln(apt.total_pln, state.perPerson)}</span>
-                      <a href="${escapeHtml(apt.url || '#')}" target="_blank" rel="noopener noreferrer" class="also-on-link">Abrir ↗</a>
-                    </div>
-                  </div>
-                  ${apt.also_on.map((alt) => {
-                    const diffPln = Number(alt.diff_pln || 0);
-                    const diffLbl = diffPln > 0 ? `+${fmtMoneyFromPln(diffPln, state.perPerson)}` : (diffPln < 0 ? `-${fmtMoneyFromPln(Math.abs(diffPln), state.perPerson)}` : 'Igual');
-                    return `
-                      <div class="also-on-row">
-                        <div class="also-on-left">
-                          <span class="also-on-plat">${escapeHtml(alt.platform_key || '')}</span>
-                          <span class="also-on-fee">${alt.no_commission ? 'Sin comisión' : escapeHtml(alt.fee_label || 'Agencia')}</span>
-                        </div>
-                        <div class="also-on-right">
-                          <span class="also-on-diff num">${diffLbl}</span>
-                          <span class="also-on-price num">${fmtMoneyFromPln(alt.total_pln, state.perPerson)}</span>
-                          <a href="${escapeHtml(alt.url || '#')}" target="_blank" rel="noopener noreferrer" class="also-on-link">Abrir ↗</a>
-                        </div>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              </section>
-            ` : ''}
-
-            <section class="listing-sec">
-              <div class="desc-dual-stack">
-                <div class="desc-card desc-card-translated" id="listingDescTranslated">
-                  <div class="desc-card-hdr">
-                    <span class="desc-card-title">${tFallback('descTranslatedTitle', 'Descripción traducida')}</span>
-                    <span class="desc-lang-pill">${state.lang.toUpperCase()}</span>
-                  </div>
-                  <p class="desc-body desc-body-loading" id="listingDescTranslatedBody">${tFallback('translatingMsg', 'Traduciendo descripción…')}</p>
-                </div>
-                <div class="desc-card desc-card-original" id="listingDescOriginal">
-                  <div class="desc-card-hdr">
-                    <span class="desc-card-title">${tFallback('descOriginalTitle', 'Texto original')}</span>
-                  </div>
-                  <p class="desc-body" id="listingDescOriginalBody">${escapeHtml(apt.description || '')}</p>
-                </div>
-              </div>
-            </section>
-
-            <section class="listing-sec listing-map-sec">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-                <h2 class="listing-sec-title" style="margin-bottom:0;">${t('locationTitle')}</h2>
-                <a href="${streetUrl}" target="_blank" rel="noopener noreferrer" class="pill-btn" style="text-decoration:none;">🌍 ${t('streetView')}</a>
-              </div>
-              <div id="listingMiniMap"></div>
-            </section>
-          </div>
-        </div>
-
-        <aside class="listing-right-col">
-          <div class="listing-price-hero-card">
-            <div class="listing-price-hdr" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
-              <div>
-                <div id="listingHeroPrice" class="num" style="font-size:2rem;font-weight:800;color:var(--emerald);letter-spacing:-0.03em;line-height:1.1;">
-                  ${fmtMoneyExactFromPln(effPln, state.perPerson)}
-                </div>
-                <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:4px;">${state.perPerson ? t('perPerson') : t('entireFlat')} · ${t('proratedHint')}</div>
-                <div class="fee-included-note" style="margin-top:5px;">
-                  <span class="fee-included-dot" aria-hidden="true"></span>
-                  <span>${tFallback('bookingFeeIncluded', 'Comisiones y tasas incluidas')}</span>
-                </div>
-              </div>
-              <button type="button" class="heart-btn" aria-label="${t('favorite')}" aria-pressed="${isFav}" data-fav-apt="${apt.id}">${svgHeart(isFav)}</button>
-            </div>
-
-            <div class="listing-price-toggle-row" role="group" aria-label="Modo de precio">
-              <button type="button" class="listing-price-toggle-btn ${state.perPerson ? 'active' : ''}" data-list-per-person="1">${t('perPerson')}</button>
-              <button type="button" class="listing-price-toggle-btn ${!state.perPerson ? 'active' : ''}" data-list-per-person="0">${t('entireFlat')}</button>
-            </div>
-
-            <a href="${apt.url}" target="_blank" rel="noopener noreferrer" class="sp-cta listing-hero-cta" style="width:100%;margin-left:0;text-decoration:none;justify-content:center;">
-              ${t('openListing')} (${escapeHtml(apt.platform_key || '')}) ↗
-            </a>
-          </div>
-
-          <div class="listing-breakdown-card">
-            <div class="listing-bd-title">Desglose de costes</div>
-            <div class="listing-stay-box">
-              <span style="color:var(--text-muted);">${t('stayDuration')}:</span>
-              <strong class="num" style="margin-left:6px;">${fmtShortDate(state.checkIn)} – ${fmtShortDate(state.checkOut)} (${flexLabel})</strong>
-            </div>
-            <div>
-              <div class="cost-row"><span>${t('baseRent')}</span><strong class="num">${fmtMoneyFromPln(apt.rent_pln, false)}</strong></div>
-              <div class="cost-row"><span>${t('bills')}</span><strong class="num">${fmtMoneyFromPln(apt.bills_pln, false)}</strong></div>
-              <div class="cost-row"><span>${t('deposit')}</span><strong class="num">${fmtMoneyFromPln(apt.deposit_pln, state.perPerson)}</strong></div>
-              <div class="cost-row"><span>${t('commission')}</span><strong class="num">${escapeHtml(feeDisplayText)}</strong></div>
-              <div class="cost-row"><span>${t('estTotalStay')} (${days} ${t('days')})</span><strong class="num" style="color:var(--emerald);">${fmtMoneyFromPln(stayPln)}</strong></div>
-            </div>
-            ${(Array.isArray(apt.price_history) && apt.price_history.length >= 2) ? `
-              <div class="price-history-box">
-                <div class="price-history-title">Historial de precio</div>
-                ${apt.price_history.slice(-5).reverse().map((pt) => {
-                  const dStr = pt.ts ? new Date(pt.ts * 1000).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }) : '';
-                  return `<div class="price-history-row"><span>${escapeHtml(dStr)}</span><strong class="num">${fmtMoneyFromPln(pt.pln, state.perPerson)}</strong></div>`;
-                }).join('')}
-                ${Number(apt.price_drop_pln || 0) >= 25 ? `<div class="price-history-drop num">↓ Bajó ${fmtMoneyFromPln(apt.price_drop_pln, state.perPerson)} desde el registro anterior</div>` : ''}
-              </div>
-            ` : ''}
-            <button type="button" class="pill-btn ${isComp ? 'active' : ''}" data-comp-apt="${apt.id}" style="width:100%;justify-content:center;padding:11px;">
-              ${t('compare')}
-            </button>
-          </div>
-        </aside>
+    const headBlockHTML = `
+      <div class="listing-head-block">
+        <h1 class="listing-title" id="listingTitleHeading">${escapeHtml(title)}</h1>
+        <div class="listing-sub-plain">${[
+          apt.address || apt.district || '',
+          apt.platform_key || ''
+        ].filter(Boolean).map((p) => escapeHtml(p)).join(' · ')}</div>
       </div>
     `;
+
+    const featuresGridHTML = `
+      <div class="features-grid">
+        <div class="feat-item"><span class="feat-icon">${ico.area}</span><div class="feat-txt"><div class="feat-k">Superficie</div><div class="feat-v num">${fmtArea(apt.area_m2)}</div></div></div>
+        <div class="feat-item"><span class="feat-icon">${ico.rooms}</span><div class="feat-txt"><div class="feat-k">Habitaciones</div><div class="feat-v">${apt.rooms} ${apt.rooms === 1 ? 'habitación' : 'habitaciones'}${apt.has_salon ? ' + salón' : ''}</div></div></div>
+        ${(apt.metro_station && apt.metro_walk_min) ? `<div class="feat-item"><span class="feat-icon">${ico.metro}</span><div class="feat-txt"><div class="feat-k">Metro cercano</div><div class="feat-v num">${apt.metro_walk_min} min · ${escapeHtml(apt.metro_station)}</div></div></div>` : ''}
+        ${(apt.dishwasher || apt.washer) ? `<div class="feat-item"><span class="feat-icon">${ico.appl}</span><div class="feat-txt"><div class="feat-k">Equipamiento</div><div class="feat-v">${[apt.dishwasher ? 'Lavavajillas' : '', apt.washer ? 'Lavadora' : ''].filter(Boolean).join(' y ')}</div></div></div>` : ''}
+        <div class="feat-item"><span class="feat-icon">${ico.fee}</span><div class="feat-txt"><div class="feat-k">Comisión</div><div class="feat-v">${isZeroFee ? 'Sin comisión' : escapeHtml(feeDisplayText)}</div></div></div>
+        <div class="feat-item"><span class="feat-icon">${ico.cal}</span><div class="feat-txt"><div class="feat-k">Disponibilidad</div><div class="feat-v num">${apt.available_from ? escapeHtml(apt.available_from) : 'Inmediata'}</div></div></div>
+        <div class="feat-item"><span class="feat-icon">${ico.sqm}</span><div class="feat-txt"><div class="feat-k">Precio por m²</div><div class="feat-v num">${fmtMoneyPerM2(effPln, apt.area_m2)}</div></div></div>
+      </div>
+    `;
+
+    const priceHeroHTML = `
+      <div class="listing-price-hero-card">
+        <div class="listing-price-hdr" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+          <div>
+            <div id="listingHeroPrice" class="num" style="font-size:2rem;font-weight:800;color:var(--emerald);letter-spacing:-0.03em;line-height:1.1;">
+              ${fmtMoneyExactFromPln(effPln, state.perPerson)}
+            </div>
+            ${showNative ? `<div class="native-price-hint num">≈ ${fmtMoneyInCurrency(effPln, nativeCurr, state.perPerson, false)} ${state.perPerson ? t('perPerson') : t('entireFlat')} (moneda de origen)</div>` : ''}
+            <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:4px;">${state.perPerson ? t('perPerson') : t('entireFlat')} · ${t('proratedHint')}</div>
+            <div class="fee-included-note" style="margin-top:5px;">
+              <span class="fee-included-dot" aria-hidden="true"></span>
+              <span>${tFallback('bookingFeeIncluded', 'Comisiones y tasas incluidas')}</span>
+            </div>
+          </div>
+          <button type="button" class="heart-btn" aria-label="${t('favorite')}" aria-pressed="${isFav}" data-fav-apt="${apt.id}">${svgHeart(isFav)}</button>
+        </div>
+
+        <div class="listing-price-toggle-row" role="group" aria-label="Modo de precio">
+          <button type="button" class="listing-price-toggle-btn ${state.perPerson ? 'active' : ''}" data-list-per-person="1">${t('perPerson')}</button>
+          <button type="button" class="listing-price-toggle-btn ${!state.perPerson ? 'active' : ''}" data-list-per-person="0">${t('entireFlat')}</button>
+        </div>
+
+        <a href="${apt.url}" target="_blank" rel="noopener noreferrer" class="sp-cta listing-hero-cta" style="width:100%;margin-left:0;text-decoration:none;justify-content:center;">
+          ${t('openListing')} (${escapeHtml(apt.platform_key || '')}) ↗
+        </a>
+      </div>
+    `;
+
+    const costValHTML = (plnAmt, splitFlag, highlight = false) => `
+      <div class="cost-val-stack">
+        <strong class="num"${highlight ? ' style="color:var(--emerald);"' : ''}>${fmtMoneyFromPln(plnAmt, splitFlag)}</strong>
+        ${showNative ? `<span class="cost-val-native num">${fmtMoneyInCurrency(plnAmt, nativeCurr, splitFlag, false)}</span>` : ''}
+      </div>
+    `;
+
+    const breakdownHTML = `
+      <div class="listing-breakdown-card">
+        <div class="listing-bd-title">Desglose de costes</div>
+        <div class="listing-stay-box">
+          <span style="color:var(--text-muted);">${t('stayDuration')}:</span>
+          <strong class="num" style="margin-left:6px;">${fmtShortDate(state.checkIn)} – ${fmtShortDate(state.checkOut)} (${flexLabel})</strong>
+        </div>
+        <div>
+          <div class="cost-row"><span>${t('baseRent')}</span>${costValHTML(apt.rent_pln, false)}</div>
+          <div class="cost-row"><span>${t('bills')}</span>${costValHTML(apt.bills_pln, false)}</div>
+          <div class="cost-row"><span>${t('deposit')}</span>${costValHTML(apt.deposit_pln, state.perPerson)}</div>
+          <div class="cost-row"><span>${t('commission')}</span><div class="cost-val-stack"><strong class="num">${escapeHtml(feeDisplayText)}</strong>${(showNative && feePln > 0) ? `<span class="cost-val-native num">${fmtMoneyInCurrency(feePln, nativeCurr, false, false)}</span>` : ''}</div></div>
+          <div class="cost-row"><span>${t('estTotalStay')} (${days} ${t('days')})</span>${costValHTML(stayPln, state.perPerson, true)}</div>
+        </div>
+        ${showNative ? `<div class="fx-live-box" id="listingFxBox">${renderFxSparklineHTML(fxSeriesCache.get(`${state.curr}:${nativeCurr}:30`) || null, state.curr, nativeCurr)}</div>` : ''}
+        ${(Array.isArray(apt.price_history) && apt.price_history.length >= 2) ? `
+          <div class="price-history-box">
+            <div class="price-history-title">Historial de precio</div>
+            ${apt.price_history.slice(-5).reverse().map((pt) => {
+              const dStr = pt.ts ? new Date(pt.ts * 1000).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }) : '';
+              return `<div class="price-history-row"><span>${escapeHtml(dStr)}</span><strong class="num">${fmtMoneyFromPln(pt.pln, state.perPerson)}</strong></div>`;
+            }).join('')}
+            ${Number(apt.price_drop_pln || 0) >= 25 ? `<div class="price-history-drop num">↓ Bajó ${fmtMoneyFromPln(apt.price_drop_pln, state.perPerson)} desde el registro anterior</div>` : ''}
+          </div>
+        ` : ''}
+        <button type="button" class="pill-btn ${isComp ? 'active' : ''}" data-comp-apt="${apt.id}" style="width:100%;justify-content:center;padding:11px;">
+          ${t('compare')}
+        </button>
+      </div>
+    `;
+
+    const alsoOnHTML = (Array.isArray(apt.also_on) && apt.also_on.length > 0) ? `
+      <section class="listing-sec">
+        <h2 class="listing-sec-title">También en otros portales</h2>
+        <div class="also-on-card">
+          <a href="${escapeHtml(apt.url || '#')}" target="_blank" rel="noopener noreferrer" class="also-on-row best">
+            <div class="also-on-left">
+              <div class="also-on-plat-wrap">
+                <span class="also-on-logo" title="${escapeHtml(apt.platform_key || '')}">${getPortalMonochromeLogoHTML(apt.platform_key, true)}</span>
+                <span class="also-on-best-tag">Mejor opción</span>
+              </div>
+              <span class="also-on-fee">${isZeroFee ? 'Sin comisión' : escapeHtml(feeDisplayText)}</span>
+            </div>
+            <div class="also-on-right">
+              <div class="also-on-price-stack">
+                <span class="also-on-price num">${fmtMoneyFromPln(apt.total_pln, state.perPerson)}</span>
+                ${showNative ? `<span class="also-on-native num">${fmtMoneyInCurrency(apt.total_pln, nativeCurr, state.perPerson, false)}</span>` : ''}
+              </div>
+              <span class="also-on-arrow" aria-hidden="true">↗</span>
+            </div>
+          </a>
+          ${apt.also_on.map((alt) => {
+            const diffPln = Number(alt.diff_pln || 0);
+            const diffLbl = diffPln > 0 ? `+${fmtMoneyFromPln(diffPln, state.perPerson)}` : (diffPln < 0 ? `-${fmtMoneyFromPln(Math.abs(diffPln), state.perPerson)}` : 'Igual');
+            return `
+              <a href="${escapeHtml(alt.url || '#')}" target="_blank" rel="noopener noreferrer" class="also-on-row">
+                <div class="also-on-left">
+                  <div class="also-on-plat-wrap">
+                    <span class="also-on-logo" title="${escapeHtml(alt.platform_key || '')}">${getPortalMonochromeLogoHTML(alt.platform_key, true)}</span>
+                  </div>
+                  <span class="also-on-fee">${alt.no_commission ? 'Sin comisión' : escapeHtml(alt.fee_label || 'Agencia')}</span>
+                </div>
+                <div class="also-on-right">
+                  <span class="also-on-diff num">${diffLbl}</span>
+                  <div class="also-on-price-stack">
+                    <span class="also-on-price num">${fmtMoneyFromPln(alt.total_pln, state.perPerson)}</span>
+                    ${showNative ? `<span class="also-on-native num">${fmtMoneyInCurrency(alt.total_pln, nativeCurr, state.perPerson, false)}</span>` : ''}
+                  </div>
+                  <span class="also-on-arrow" aria-hidden="true">↗</span>
+                </div>
+              </a>
+            `;
+          }).join('')}
+        </div>
+      </section>
+    ` : '';
+
+    const descAndMapHTML = `
+      <section class="listing-sec">
+        <div class="desc-dual-stack">
+          <div class="desc-card desc-card-translated" id="listingDescTranslated">
+            <div class="desc-card-hdr">
+              <span class="desc-card-title">${tFallback('descTranslatedTitle', 'Descripción traducida')}</span>
+              <span class="desc-lang-pill">${state.lang.toUpperCase()}</span>
+            </div>
+            <p class="desc-body desc-body-loading" id="listingDescTranslatedBody">${tFallback('translatingMsg', 'Traduciendo descripción…')}</p>
+          </div>
+          <div class="desc-card desc-card-original" id="listingDescOriginal">
+            <div class="desc-card-hdr">
+              <span class="desc-card-title">${tFallback('descOriginalTitle', 'Texto original')}</span>
+            </div>
+            <p class="desc-body" id="listingDescOriginalBody">${escapeHtml(cleanDescNewlinesClient(apt.description || ''))}</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="listing-sec listing-map-sec">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <h2 class="listing-sec-title" style="margin-bottom:0;">${t('locationTitle')}</h2>
+          <a href="${streetUrl}" target="_blank" rel="noopener noreferrer" class="pill-btn" style="text-decoration:none;">🌍 ${t('streetView')}</a>
+        </div>
+        <div id="listingMiniMap"></div>
+      </section>
+    `;
+
+    if (isSinglePhoto) {
+      $('listingMainContent').innerHTML = `
+        <div class="listing-single-hero">
+          <div id="listingMosaicMount">${renderListingMosaicHTML(apt, gal, title, true)}</div>
+          <div class="listing-single-summary">
+            ${headBlockHTML}
+            ${priceHeroHTML}
+            ${featuresGridHTML}
+          </div>
+        </div>
+        <div class="listing-grid">
+          <div class="listing-left-col">
+            <div class="listing-body-sections">
+              ${alsoOnHTML}
+              ${descAndMapHTML}
+            </div>
+          </div>
+          <aside class="listing-right-col">
+            ${breakdownHTML}
+          </aside>
+        </div>
+      `;
+    } else {
+      $('listingMainContent').innerHTML = `
+        <div id="listingMosaicMount">${renderListingMosaicHTML(apt, gal, title, false)}</div>
+        <div class="listing-grid">
+          <div class="listing-left-col">
+            ${headBlockHTML}
+            <div class="listing-body-sections">
+              <section class="listing-sec">
+                <h2 class="listing-sec-title">${t('featuresTitle')}</h2>
+                ${featuresGridHTML}
+              </section>
+              ${alsoOnHTML}
+              ${descAndMapHTML}
+            </div>
+          </div>
+          <aside class="listing-right-col">
+            ${priceHeroHTML}
+            ${breakdownHTML}
+          </aside>
+        </div>
+      `;
+    }
+
+    if (showNative) {
+      hydrateListingFxChart(state.curr, nativeCurr);
+    }
 
     if (listingMiniMapTimer) clearTimeout(listingMiniMapTimer);
     listingMiniMapTimer = setTimeout(() => {
@@ -4968,7 +5319,7 @@
     const needsFullDetail = Boolean(apt.url) && hasLiveBackend() && !apt._fullDescLoaded;
     const transBody = $('listingDescTranslatedBody');
     if (transBody) {
-      const detailKey = `detail_v2:${targetLang}:${apt.url || reqAptId}`;
+      const detailKey = `detail_v3:${targetLang}:${apt.url || reqAptId}`;
       const applyGalleryEnrichment = (newGal, gatedFlag) => {
         const merged = dedupeGalleryUrls([...(apt.gallery || []), ...(Array.isArray(newGal) ? newGal : [])], apt.cover);
         const prevLen = (apt.gallery || []).length;
@@ -4976,8 +5327,12 @@
         if (merged.length > prevLen) apt.gallery = merged;
         if (gatedFlag && apt.gallery.length <= 1) apt._photosLoginGated = true;
         else if (apt.gallery.length > 1) apt._photosLoginGated = false;
+        if (prevLen <= 1 && apt.gallery.length > 1 && !isListingFlipActive) {
+          renderListingPage({ deferMiniMapMs: 0 });
+          return;
+        }
         if ((apt.gallery.length !== prevLen || Boolean(apt._photosLoginGated) !== prevGate) && $('listingMosaicMount')) {
-          $('listingMosaicMount').innerHTML = renderListingMosaicHTML(apt, apt.gallery, title);
+          $('listingMosaicMount').innerHTML = renderListingMosaicHTML(apt, apt.gallery, title, apt.gallery.length <= 1);
         }
       };
 
@@ -6196,6 +6551,7 @@
 
   populateSettingsLangSelect();
   initLandingExtras();
+  loadLiveFxRates();
   const applyInitialExploreHash = bindEvents();
   initFlatEUComboboxes();
   const initialHash = location.hash || '';

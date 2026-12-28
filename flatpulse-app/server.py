@@ -8,6 +8,7 @@ import math
 import html as _html_lib
 import urllib.error
 import urllib.parse
+import urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -47,6 +48,7 @@ from europe_providers import (
     _classify_property_type,
     _SALON_RX,
     _PRIVATE_ROOM_RX,
+    _SEPARATE_ROOM_RENTAL_RX,
     _strip_html,
 )
 from cache_db import (
@@ -247,13 +249,228 @@ def _restore_line_casing(orig_body, tr_body):
     return tr_body
 
 
+_BULLET_LINE_RX = re.compile(
+    r"^\s*(?:[•\-*–—▪‣▸→✓✔✅⭐🔹🔸📍🚇🚌🚋🏠💰📞]|\d+[.)])\s+"
+)
+_LANG_HEADER_RX = re.compile(
+    r"^\s*(?:[-–—=*#\[\(]{0,4}\s*)"
+    r"(polski|polish|wersja\s+polska|opis\s+po\s+polsku|pl|"
+    r"english|english\s+version|angielski|wersja\s+angielska|en|eng|"
+    r"deutsch|german|deutsche\s+version|de|"
+    r"espa[ñn]ol|spanish|versi[oó]n\s+espa[ñn]ola|es|"
+    r"fran[çc]ais|french|fr|"
+    r"укра[їi]нська|ukrai[nń]ski|ua|ru|русский)"
+    r"(?:\s*(?:version|wersja|opis)?)?"
+    r"(?:\s*[:\-–—=*#\]\)]{0,4})\s*$",
+    re.I,
+)
+_EN_STOP_RX = re.compile(
+    r"\b(?:the|and|for|with|from|apartment|available|kitchen|bathroom|bedroom|deposit|monthly|rent|room|rooms|floor|building|near|min|walk|bus|tram|metro|furnished|balcony|parking|internet|included)\b",
+    re.I,
+)
+_PL_STOP_RX = re.compile(
+    r"\b(?:do|w|na|z|i|oraz|mieszkanie|mieszkania|pokój|pokoj|pokoje|kuchnia|łazienka|lazienka|czynsz|kaucja|najem|opłaty|oplaty|piętro|pietro|budynku|przystanek|blisko|pieszo|min|wyposażone|wyposazone)\b",
+    re.I,
+)
+
+
+def _classify_lang_header(line):
+    m = _LANG_HEADER_RX.match(str(line or "").strip())
+    if not m:
+        return None
+    tok = m.group(1).lower()
+    if tok in ("polski", "polish", "pl") or "polsk" in tok:
+        return "pl"
+    if tok in ("english", "en", "eng", "angielski") or "english" in tok or "angiel" in tok:
+        return "en"
+    if tok in ("deutsch", "german", "de") or "deutsch" in tok:
+        return "de"
+    if "espa" in tok or tok in ("spanish", "es"):
+        return "es"
+    if "fran" in tok or tok in ("french", "fr"):
+        return "fr"
+    return "other"
+
+
+def _is_section_heading_line(line):
+    s = str(line or "").strip()
+    if not s or len(s) > 54:
+        return False
+    if _BULLET_LINE_RX.match(s):
+        return False
+    if s.endswith(":"):
+        return True
+    letters = [c for c in s if c.isalpha()]
+    if len(letters) >= 4 and len(s) <= 42 and all(c.isupper() for c in letters):
+        return True
+    return False
+
+
+def _normalize_desc_newlines(text):
+    """Compact redundant OLX-style blank lines while keeping meaningful section breaks."""
+    clean = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
+    raw_lines = [re.sub(r"[ \t\f\v\u00a0]+", " ", ln).strip() for ln in clean.split("\n")]
+    collapsed = []
+    blank_run = 0
+    for ln in raw_lines:
+        if not ln:
+            blank_run += 1
+            if blank_run == 1 and collapsed:
+                collapsed.append("")
+            continue
+        blank_run = 0
+        collapsed.append(ln)
+    while collapsed and not collapsed[-1]:
+        collapsed.pop()
+    if not collapsed:
+        return ""
+
+    non_empty_indices = [i for i, ln in enumerate(collapsed) if ln]
+    gaps_total = max(1, len(non_empty_indices) - 1)
+    blank_between_count = 0
+    for a, b in zip(non_empty_indices, non_empty_indices[1:]):
+        if b - a > 1:
+            blank_between_count += 1
+    heavily_spaced = (len(non_empty_indices) >= 6 and (blank_between_count / gaps_total) >= 0.58)
+
+    out = []
+    n = len(collapsed)
+    for i, ln in enumerate(collapsed):
+        if ln:
+            out.append(ln)
+            continue
+        if not out or i + 1 >= n:
+            continue
+        prev_ln = out[-1]
+        next_ln = collapsed[i + 1]
+        prev_is_bullet = bool(_BULLET_LINE_RX.match(prev_ln))
+        next_is_bullet = bool(_BULLET_LINE_RX.match(next_ln))
+        if prev_is_bullet and next_is_bullet:
+            continue
+        if heavily_spaced:
+            if _is_section_heading_line(next_ln):
+                out.append("")
+            elif prev_is_bullet and not next_is_bullet:
+                out.append("")
+            elif prev_ln.endswith(":"):
+                continue
+            elif len(prev_ln) >= 75 and len(next_ln) >= 40 and not next_is_bullet:
+                out.append("")
+            elif _is_section_heading_line(prev_ln):
+                continue
+            else:
+                continue
+        else:
+            out.append("")
+
+    final_lines = []
+    for ln in out:
+        if not ln and (not final_lines or not final_lines[-1]):
+            continue
+        final_lines.append(ln)
+    while final_lines and not final_lines[-1]:
+        final_lines.pop()
+    return "\n".join(final_lines).strip()
+
+
+def _dedupe_bilingual_description(text, target="es"):
+    """Detect bilingual duplicate ads (e.g. Polish + English) and keep only one clean block."""
+    s = str(text or "").strip()
+    if len(s) < 120:
+        lines = s.split("\n")
+        if lines and _classify_lang_header(lines[0]):
+            return "\n".join(lines[1:]).strip()
+        return s
+
+    lines = s.split("\n")
+    markers = []
+    for idx, ln in enumerate(lines):
+        lang_tag = _classify_lang_header(ln)
+        if lang_tag:
+            markers.append((idx, lang_tag))
+
+    if len(markers) >= 2:
+        segments = []
+        for k, (m_idx, m_lang) in enumerate(markers):
+            end_idx = markers[k + 1][0] if k + 1 < len(markers) else len(lines)
+            body = "\n".join(lines[m_idx + 1:end_idx]).strip()
+            if len(body) >= 100:
+                segments.append((m_lang, body))
+        if len(segments) >= 2:
+            langs = {seg[0] for seg in segments}
+            max_len = max(len(seg[1]) for seg in segments)
+            min_len = min(len(seg[1]) for seg in segments)
+            if len(langs) >= 2 and min_len >= max_len * 0.30:
+                pref_order = [str(target or "es").lower()[:2], "en", "pl", "de", "es", "fr"]
+                for plang in pref_order:
+                    for sl, sb in segments:
+                        if sl == plang:
+                            return sb.strip()
+                return segments[0][1].strip()
+    elif len(markers) == 1:
+        m_idx, m_lang = markers[0]
+        if m_idx == 0:
+            return "\n".join(lines[1:]).strip()
+        before = "\n".join(lines[:m_idx]).strip()
+        after = "\n".join(lines[m_idx + 1:]).strip()
+        if len(before) >= 120 and len(after) >= 120:
+            ratio = len(after) / max(len(before), 1)
+            if 0.35 <= ratio <= 2.8:
+                en_b = len(_EN_STOP_RX.findall(before))
+                en_a = len(_EN_STOP_RX.findall(after))
+                pl_b = len(_PL_STOP_RX.findall(before)) + len(re.findall(r"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]", before))
+                pl_a = len(_PL_STOP_RX.findall(after)) + len(re.findall(r"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]", after))
+                if (pl_b >= 4 and en_a >= 5 and en_a > en_b * 1.5) or (en_b >= 5 and pl_a >= 4 and pl_a > pl_b * 1.5) or m_lang in ("en", "pl", "de", "es", "fr"):
+                    if str(target or "").lower()[:2] == "en" and en_a >= en_b:
+                        return after
+                    if str(target or "").lower()[:2] == "pl" and pl_a >= pl_b:
+                        return after
+                    return before if len(before) >= len(after) * 0.85 else after
+
+    paras = [p.strip() for p in re.split(r"\n{2,}", s) if p.strip()]
+    if len(paras) >= 4:
+        total_len = sum(len(p) for p in paras)
+        acc = 0
+        best_split = None
+        for idx in range(1, len(paras)):
+            acc += len(paras[idx - 1])
+            frac = acc / max(total_len, 1)
+            if 0.36 <= frac <= 0.64:
+                left_txt = "\n\n".join(paras[:idx])
+                right_txt = "\n\n".join(paras[idx:])
+                pl_l = len(_PL_STOP_RX.findall(left_txt)) + len(re.findall(r"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]", left_txt))
+                en_l = len(_EN_STOP_RX.findall(left_txt))
+                pl_r = len(_PL_STOP_RX.findall(right_txt)) + len(re.findall(r"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]", right_txt))
+                en_r = len(_EN_STOP_RX.findall(right_txt))
+                lines_l = max(1, len(left_txt.splitlines()))
+                lines_r = max(1, len(right_txt.splitlines()))
+                line_ratio = lines_r / lines_l
+                if 0.55 <= line_ratio <= 1.8:
+                    is_pl_en = (pl_l >= 8 and en_r >= 8 and en_r > en_l * 2.0 and pl_l > pl_r * 2.0)
+                    is_en_pl = (en_l >= 8 and pl_r >= 8 and pl_r > pl_l * 2.0 and en_l > en_r * 2.0)
+                    if is_pl_en or is_en_pl:
+                        score = abs(frac - 0.5)
+                        if best_split is None or score < best_split[0]:
+                            best_split = (score, left_txt, right_txt, is_pl_en)
+        if best_split:
+            _, left_txt, right_txt, is_pl_en = best_split
+            if str(target or "").lower()[:2] == "en":
+                return right_txt if is_pl_en else left_txt
+            return left_txt
+    return s
+
+
+def _clean_description_for_display(text, target="es"):
+    return _normalize_desc_newlines(_dedupe_bilingual_description(_normalize_desc_newlines(text), target=target))
+
+
 def translate_text(text, target="es"):
     import hashlib
-    clean = str(text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     tl = re.sub(r"[^a-zA-Z-]", "", str(target or "es")).lower()[:5] or "es"
+    clean = _clean_description_for_display(text, target=tl)
     if not clean:
         return {"ok": True, "translated": "", "source_lang": "auto", "target": tl, "provider": "none", "cached": True}
-    cache_key = f"v2:{tl}:{hashlib.sha1(clean.encode('utf-8')).hexdigest()}"
+    cache_key = f"v3:{tl}:{hashlib.sha1(clean.encode('utf-8')).hexdigest()}"
     with _TRANS_LOCK:
         _load_trans_cache_locked()
         if cache_key in _TRANS_CACHE:
@@ -957,11 +1174,24 @@ def _spawn_swr_refresh(pool_key, fn):
     t.start()
 
 
+def _extract_house_num(addr_text):
+    """Extract normalized building/house number from an address (ignoring floor/room cues)."""
+    s = _ascii_pl(str(addr_text or "")).lower()
+    s = re.split(r"[,;/]", s)[0] if s else ""
+    s = re.sub(r"\b\d+\s*(?:p\.?|pietro|piso|floor|fl|zi|pok\.?)\b", " ", s)
+    s = re.sub(r"\b(?:ul|ulica|al|aleja|aleje|os|osiedle|pl|plac|str|strasse|rue|av|avenue|calle|via|street|road|rd|st)\b\.?", " ", s)
+    m = re.search(r"\b(\d{1,4}\s*[a-z]?)\b", s)
+    if not m:
+        return ""
+    return re.sub(r"\s+", "", m.group(1))
+
+
 def _dedupe_norm_street(addr_text):
     s = _ascii_pl(str(addr_text or "")).lower()
     s = re.split(r"[,;/]", s)[0] if s else ""
     s = re.sub(r"\b(ul|ulica|al|aleja|aleje|os|osiedle|pl|plac|str|strasse|rue|av|avenue|calle|via|street|road|rd|st)\b\.?", " ", s)
-    s = re.sub(r"[^a-z0-9]+", " ", s).strip()
+    s = re.sub(r"\b\d+[a-z]?\b", " ", s)
+    s = re.sub(r"[^a-z]+", " ", s).strip()
     return s if len(s) >= 4 else ""
 
 
@@ -978,7 +1208,7 @@ def _dedupe_geo_dist_m(lat1, lng1, lat2, lng2):
 
 
 def _dedupe_cross_portal_flats(flats):
-    """Conservatively cluster identical listings across portals, keeping cheapest / 0%-commission."""
+    """Strictly cluster identical listings across portals, keeping cheapest / 0%-commission."""
     n = len(flats or [])
     if n < 2:
         return list(flats or []), 0
@@ -994,12 +1224,13 @@ def _dedupe_cross_portal_flats(flats):
         lat = float(f.get("lat") or 0)
         lng = float(f.get("lng") or 0)
         street = _dedupe_norm_street(f.get("address") or "")
+        hnum = _extract_house_num(f.get("address") or "") or _extract_house_num(f.get("name") or "")
         dist = _ascii_pl(str(f.get("district") or "")).lower().strip()
         toks = _dedupe_title_tokens(f"{f.get('raw_title') or ''} {f.get('name') or ''}")
         pk = str(f.get("platform_key") or "").strip().lower()
         fee = float(f.get("agency_fee_pln") or 0)
         eff = tot + fee / 4.0
-        meta.append((cid, pt, rm, area, tot, rent, lat, lng, street, dist, toks, pk, eff))
+        meta.append((cid, pt, rm, area, tot, rent, lat, lng, street, hnum, dist, toks, pk, eff))
 
     parent = list(range(n))
 
@@ -1014,7 +1245,6 @@ def _dedupe_cross_portal_flats(flats):
         if ra != rb:
             parent[rb] = ra
 
-    # Bucket by (city, property_type, rooms) for O(n * small_bucket) performance
     buckets = {}
     for i, m in enumerate(meta):
         key = (m[0], m[1], m[2])
@@ -1024,7 +1254,6 @@ def _dedupe_cross_portal_flats(flats):
         m_len = len(idxs)
         if m_len < 2:
             continue
-        # Sort by area inside bucket so early-exit when area diff > 2
         idxs.sort(key=lambda idx: meta[idx][3])
         for ii in range(m_len):
             i = idxs[ii]
@@ -1034,29 +1263,35 @@ def _dedupe_cross_portal_flats(flats):
             for jj in range(ii + 1, m_len):
                 j = idxs[jj]
                 mj = meta[j]
-                if mj[3] - mi[3] > 2.0:
+                if mj[3] - mi[3] > 1.0:
                     break
                 if mj[3] <= 0 or mj[6] == 0:
                     continue
-                # Avoid collapsing two different ads from the exact same portal unless street+exact area+exact price
-                same_portal = (mi[11] and mi[11] == mj[11])
+                same_portal = (mi[12] and mi[12] == mj[12])
                 if same_portal:
                     continue
                 d_m = _dedupe_geo_dist_m(mi[6], mi[7], mj[6], mj[7])
-                if d_m > 350.0:
+                if d_m > 150.0:
                     continue
                 max_rent = max(mi[5], mj[5], 1.0)
+                max_tot = max(mi[4], mj[4], 1.0)
                 rent_diff = abs(mi[5] - mj[5]) / max_rent
+                tot_diff = abs(mi[4] - mj[4]) / max_tot
+                if tot_diff > 0.12 or rent_diff > 0.12:
+                    continue
+                hnum_i, hnum_j = mi[9], mj[9]
+                if hnum_i and hnum_j and hnum_i != hnum_j:
+                    continue
+                hnum_exact_match = bool(hnum_i and hnum_j and hnum_i == hnum_j)
                 street_match = bool(mi[8] and mj[8] and mi[8] == mj[8])
-                dist_match = bool(mi[9] and mj[9] and (mi[9] in mj[9] or mj[9] in mi[9]))
+                dist_match = bool(mi[10] and mj[10] and (mi[10] in mj[10] or mj[10] in mi[10]))
+                union_toks = len(mi[11] | mj[11])
+                jacc = (len(mi[11] & mj[11]) / union_toks) if union_toks else 0.0
 
-                if street_match and d_m <= 350.0 and rent_diff <= 0.18:
+                if street_match and d_m <= 150.0 and tot_diff <= 0.10 and (hnum_exact_match or jacc >= 0.35 or tot_diff <= 0.05):
                     union(i, j)
-                elif d_m <= 75.0 and dist_match and rent_diff <= 0.15:
-                    union_toks = len(mi[10] | mj[10])
-                    jacc = (len(mi[10] & mj[10]) / union_toks) if union_toks else 0.0
-                    if jacc >= 0.40 or (abs(mi[3] - mj[3]) <= 1.0 and rent_diff <= 0.08):
-                        union(i, j)
+                elif d_m <= 60.0 and dist_match and tot_diff <= 0.08 and (jacc >= 0.45 or (abs(mi[3] - mj[3]) <= 0.5 and tot_diff <= 0.04)):
+                    union(i, j)
 
     groups = {}
     for i in range(n):
@@ -1071,7 +1306,7 @@ def _dedupe_cross_portal_flats(flats):
             out.append(fc)
             continue
         members.sort(key=lambda idx: (
-            meta[idx][12],
+            meta[idx][13],
             0 if flats[idx].get("no_commission") else 1,
             -len(flats[idx].get("gallery") or []),
             idx,
@@ -1133,7 +1368,7 @@ def search_europe_city(
     max_eur = max(350.0, round(max_pln * EUR_RATE, 2))
 
     partner_links = get_partner_links(cid, max_eur=int(round(max_eur)), min_rooms=eff_min_rooms)
-    pool_key = f"pool:v13:{cid}:{pt_norm}:{eff_min_rooms}"
+    pool_key = f"pool:v15:{cid}:{pt_norm}:{eff_min_rooms}"
     min_pln_loose = max(0, int(min_pln * 0.75))
     scrape_max_pln = max(max_pln + 2000, int(max_pln * 1.3))
     ret_max_pln = int(round(max_pln * 1.08))
@@ -1153,6 +1388,11 @@ def search_europe_city(
                 max_age_sec=SWR_STALE_TTL_SEC,
             )
             if rows:
+                if pt_norm == "entire":
+                    rows = [
+                        r for r in rows
+                        if not _SEPARATE_ROOM_RENTAL_RX.search(f"{r.get('raw_title') or ''} {r.get('name') or ''}\n{r.get('description') or ''}")
+                    ]
                 rows = enrich_flats_with_history(rows)
                 rows, deduped_cnt = _dedupe_cross_portal_flats(rows)
                 pmeta = get_pool_meta(pool_key) or {}
@@ -1439,8 +1679,8 @@ def search_europe_city(
         if pt_norm == "entire":
             if (area_m2_chk < 24 and rooms >= 2) or (area_m2_chk < 32 and rooms >= 3):
                 continue
-            # For multi-room entire flats (>= 35m2), only check title for room-only ads
-            # so descriptions mentioning "3 osobne pokoje" are NEVER falsely dropped!
+            if _SEPARATE_ROOM_RENTAL_RX.search(td):
+                continue
             room_chk_txt = p["title"] if (rooms >= 2 and area_m2_chk >= 35) else td
             if _PL_SINGLE_ROOM_RX.search(p["title"]) or _PL_SINGLE_ROOM_RX.search(room_chk_txt) or _PRIVATE_ROOM_RX.search(room_chk_txt):
                 continue
@@ -1450,6 +1690,8 @@ def search_europe_city(
         if pt_norm == "entire" and flags["room_only"] and not (rooms >= 2 and area_m2_chk >= 35):
             continue
         base = p["base_pln"]
+        if pt_norm == "entire" and rooms >= 3 and base and base < 2200 and re.search(r"za\s+pok[oó]j|per\s+room|wsp[oó]ln", td, re.I):
+            continue
         min_base = 1500 if (pt_norm == "entire" and rooms >= 2) else (450 if pt_norm in ("privateRoom", "residence") else 1200)
         if not base or base < min_base or base > max(12000, scrape_max_pln * 1.15):
             continue
@@ -1637,7 +1879,7 @@ def _strip_html_paragraphs(raw_html):
             continue
         blank_run = 0
         out_lines.append(ln)
-    return "\n".join(out_lines).strip()
+    return _normalize_desc_newlines("\n".join(out_lines).strip())
 
 
 def _desc_candidate_score(txt):
@@ -2278,7 +2520,7 @@ def fetch_listing_detail(url, target="es", title=""):
         elif any(dom in raw_u.lower() for dom in ("adresowo.pl", "immowelt.de")):
             photos_login_gated = True
 
-    full_desc = str(full_desc or "").strip()
+    full_desc = _clean_description_for_display(str(full_desc or "").strip(), target=target)
     tr_desc_res = translate_text(full_desc, target=target) if full_desc else {"translated": "", "source_lang": "auto", "provider": "none", "cached": True}
     tr_title_res = translate_text(title, target=target) if str(title or "").strip() else {"translated": ""}
     tr_desc = tr_desc_res.get("translated", full_desc)
@@ -2947,6 +3189,213 @@ def fetch_cached_transit(city_id, mode, lat=None, lng=None):
 # Backwards-compatible alias
 scrape_live_city = search_europe_city
 
+# ---------------------------------------------------------------------------
+# Live ECB Exchange Rates & 30-Day History (Frankfurter API, cached 6h)
+# ---------------------------------------------------------------------------
+_FX_LOCK = threading.Lock()
+_FX_CACHE = {}
+_FX_TTL_SEC = 6 * 3600
+_FX_STATIC_FROM_PLN = {
+    "PLN": 1.0, "EUR": 0.2267, "USD": 0.2448, "GBP": 0.1927, "CHF": 0.2142,
+    "CZK": 5.71, "SEK": 2.55, "DKK": 1.69, "HUF": 89.0, "RON": 1.13,
+    "NOK": 2.66, "BGN": 0.4434,
+}
+
+
+def fetch_fx_latest():
+    key = "latest:PLN"
+    now = time.time()
+    with _FX_LOCK:
+        hit = _FX_CACHE.get(key)
+        if hit and (now - hit["ts"]) < _FX_TTL_SEC:
+            return hit["data"]
+    symbols = "EUR,GBP,CHF,CZK,USD,SEK,DKK,HUF,RON,NOK,BGN"
+    url = f"https://api.frankfurter.dev/v1/latest?base=PLN&symbols={symbols}"
+    data = None
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "FlatEU/1.0"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            if resp.status == 200:
+                raw = json.loads(resp.read().decode("utf-8", "replace"))
+                rates = dict(raw.get("rates") or {})
+                rates["PLN"] = 1.0
+                if "EUR" in rates and rates["EUR"] > 0:
+                    data = {
+                        "ok": True,
+                        "live": True,
+                        "source": "ECB / Frankfurter",
+                        "base": "PLN",
+                        "date": str(raw.get("date") or ""),
+                        "rates_from_pln": {k: round(float(v), 6) for k, v in rates.items()},
+                    }
+    except Exception:
+        data = None
+    if not data:
+        data = {
+            "ok": True,
+            "live": False,
+            "source": "fallback",
+            "base": "PLN",
+            "date": "",
+            "rates_from_pln": dict(_FX_STATIC_FROM_PLN),
+        }
+    with _FX_LOCK:
+        _FX_CACHE[key] = {"ts": now, "data": data}
+    return data
+
+
+def fetch_fx_series(base="EUR", target="PLN", days=30):
+    import datetime
+    b = re.sub(r"[^A-Z]", "", str(base or "EUR").upper())[:3] or "EUR"
+    t = re.sub(r"[^A-Z]", "", str(target or "PLN").upper())[:3] or "PLN"
+    d_n = max(7, min(90, int(days or 30)))
+    if b == t:
+        return {"ok": True, "base": b, "target": t, "latest": 1.0, "change_pct": 0.0, "min": 1.0, "max": 1.0, "series": []}
+    key = f"series:{b}:{t}:{d_n}"
+    now = time.time()
+    with _FX_LOCK:
+        hit = _FX_CACHE.get(key)
+        if hit and (now - hit["ts"]) < _FX_TTL_SEC:
+            return hit["data"]
+    end_d = datetime.date.today()
+    start_d = end_d - datetime.timedelta(days=d_n + 4)
+    url = f"https://api.frankfurter.dev/v1/{start_d.isoformat()}..{end_d.isoformat()}?base={b}&symbols={t}"
+    series = []
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "FlatEU/1.0"})
+        with urllib.request.urlopen(req, timeout=7) as resp:
+            if resp.status == 200:
+                raw = json.loads(resp.read().decode("utf-8", "replace"))
+                rates_map = raw.get("rates") or {}
+                for dt in sorted(rates_map.keys()):
+                    val = (rates_map[dt] or {}).get(t)
+                    if val is not None:
+                        series.append({"date": dt, "rate": round(float(val), 5)})
+    except Exception:
+        series = []
+    if series:
+        vals = [p["rate"] for p in series]
+        first_v, last_v = vals[0], vals[-1]
+        chg = round(((last_v - first_v) / max(first_v, 1e-9)) * 100.0, 2)
+        out = {
+            "ok": True,
+            "live": True,
+            "source": "ECB / Frankfurter",
+            "base": b,
+            "target": t,
+            "latest": last_v,
+            "date": series[-1]["date"],
+            "change_pct": chg,
+            "min": min(vals),
+            "max": max(vals),
+            "series": series,
+        }
+    else:
+        r_b = _FX_STATIC_FROM_PLN.get(b, 0.2267)
+        r_t = _FX_STATIC_FROM_PLN.get(t, 1.0)
+        est = round(r_t / max(r_b, 1e-9), 5)
+        out = {
+            "ok": True,
+            "live": False,
+            "source": "fallback",
+            "base": b,
+            "target": t,
+            "latest": est,
+            "date": "",
+            "change_pct": 0.0,
+            "min": est,
+            "max": est,
+            "series": [],
+        }
+    with _FX_LOCK:
+        _FX_CACHE[key] = {"ts": now, "data": out}
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Fast PIL Image Corner Luminance Endpoint (POST /api/img_corners)
+# ---------------------------------------------------------------------------
+_CORNER_LOCK = threading.Lock()
+_IMG_CORNER_CACHE = {}
+
+
+def _probe_single_image_corners(url):
+    u = str(url or "").strip()
+    if not u.startswith(("http://", "https://")):
+        return u, None
+    with _CORNER_LOCK:
+        if u in _IMG_CORNER_CACHE:
+            return u, _IMG_CORNER_CACHE[u]
+    try:
+        import io
+        from PIL import Image
+        parsed = urllib.parse.urlparse(u)
+        origin = f"{parsed.scheme}://{parsed.netloc}/"
+        req = urllib.request.Request(u, headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+            "Referer": origin,
+        })
+        with urllib.request.urlopen(req, timeout=3.0) as resp:
+            if resp.status != 200:
+                return u, None
+            raw = resp.read(2 * 1024 * 1024)
+        img = Image.open(io.BytesIO(raw)).convert("RGB").resize((120, 80))
+
+        def _mean_lum(box):
+            crop = img.crop(box)
+            px = list(crop.getdata())
+            if not px:
+                return 0.0
+            return sum(0.299 * r + 0.587 * g + 0.114 * b for (r, g, b) in px) / len(px)
+
+        tl_lum = _mean_lum((0, 0, 44, 24))
+        tr_lum = _mean_lum((84, 0, 120, 24))
+        res = {
+            "tlLight": bool(tl_lum >= 158.0),
+            "trLight": bool(tr_lum >= 158.0),
+            "tlLum": round(tl_lum, 1),
+            "trLum": round(tr_lum, 1),
+        }
+        with _CORNER_LOCK:
+            if len(_IMG_CORNER_CACHE) < 6000:
+                _IMG_CORNER_CACHE[u] = res
+        return u, res
+    except Exception:
+        return u, None
+
+
+def analyze_image_corners(urls):
+    uniq = []
+    seen = set()
+    for raw_u in (urls or []):
+        cu = str(raw_u or "").strip()
+        if cu and cu.startswith(("http://", "https://")) and cu not in seen:
+            seen.add(cu)
+            uniq.append(cu)
+        if len(uniq) >= 24:
+            break
+    corners = {}
+    to_fetch = []
+    with _CORNER_LOCK:
+        for cu in uniq:
+            if cu in _IMG_CORNER_CACHE:
+                corners[cu] = _IMG_CORNER_CACHE[cu]
+            else:
+                to_fetch.append(cu)
+    if to_fetch:
+        with ThreadPoolExecutor(max_workers=min(8, len(to_fetch))) as ex:
+            futs = [ex.submit(_probe_single_image_corners, cu) for cu in to_fetch]
+            for fut in as_completed(futs):
+                try:
+                    u, val = fut.result()
+                    if val is not None:
+                        corners[u] = val
+                except Exception:
+                    pass
+    return {"ok": True, "corners": corners}
+
+
 class EuroNestHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=APP_DIR, **kwargs)
@@ -2963,6 +3412,17 @@ class EuroNestHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/img_corners":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                raw_body = self.rfile.read(min(length, 65536)).decode("utf-8", "replace")
+                body = json.loads(raw_body) if raw_body.strip() else {}
+                urls = body.get("urls") if isinstance(body, dict) else []
+            except Exception:
+                self._send_json(400, {"ok": False, "error": "Invalid JSON body"})
+                return
+            self._send_json(200, analyze_image_corners(urls))
+            return
         if parsed.path == "/api/translate":
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -3010,6 +3470,19 @@ class EuroNestHandler(SimpleHTTPRequestHandler):
                 "cities_supported": len(EUROPE_CITY_SLUGS),
                 "open_circuits": get_circuit_status(),
             })
+            return
+        if parsed.path == "/api/fx/latest":
+            self._send_json(200, fetch_fx_latest())
+            return
+        if parsed.path == "/api/fx":
+            qs = urllib.parse.parse_qs(parsed.query)
+            base_q = qs.get("base", ["EUR"])[0].strip()
+            target_q = qs.get("target", ["PLN"])[0].strip()
+            try:
+                days_q = int(qs.get("days", ["30"])[0] or "30")
+            except (ValueError, TypeError):
+                days_q = 30
+            self._send_json(200, fetch_fx_series(base=base_q, target=target_q, days=days_q))
             return
         if parsed.path == "/api/listing_detail":
             qs = urllib.parse.parse_qs(parsed.query)

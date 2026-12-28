@@ -339,6 +339,38 @@ _PRIVATE_ROOM_RX = re.compile(
     re.I,
 )
 
+# High-precision regex for multi-room ads that actually rent EACH ROOM SEPARATELY
+# (checked unconditionally even when rooms >= 2 and area_m2 >= 35).
+_SEPARATE_ROOM_RENTAL_RX = re.compile(
+    r"(?:"
+    r"ka[żz]dy\s+pok[oó]j\s+(?:jest\s+)?(?:wynajmowany|do\s+wynaj[ęe]cia|wynaj[ęe]ty)(?:\s+jest)?\s+osobno|"
+    r"op[łl]aty\s+za\s+pok[oó]j|"
+    r"\b\d[\d\s.,]*\s*(?:z[łl]|pln|eur|€)\s*(?:/\s*mies[^\n]{0,24}|miesi[ęe]cznie|al\s+mes)?\s*za\s+(?:1\s+|jeden\s+)?pok[oó]j\b|"
+    r"cena\s+za\s+(?:1\s+|jeden\s+)?pok[oó]j|"
+    r"wynajm[a-ząćęłńóśźż]*\s+(?:na\s+pokoje|pokoje\s+osobno|pokoje\s+w\s+mieszkaniu)|"
+    r"wynajem\s+na\s+pokoje|"
+    r"pokoje\s+(?:na\s+wynajem|do\s+wynaj[ęe]cia\s+osobno)|"
+    r"wynajm[a-ząćęłńóśźż]*\s+(?:niezale[żz]ny|jednoosobow\w*|dwuosobow\w*|ma[łl]y|du[żz]y|jasny|umeblowany)\s+pok[oó]j|"
+    r"zamykan[yaeę]\s+na\s+klucz|"
+    r"pok[oó]j\s*[:\-]\s*(?:[-–•]\s*)?\d{1,2}\s*m[2²]?\s*,?\s*jednoosobow|"
+    r"pok[oó]j\s+z\s+balkonem\s+jest\s+ju[żz]\s+wynaj[ęe]ty|"
+    r"wsp[oó]lny\s+salon\s+i\s+kuchni|"
+    r"wsp[oó]lna\s+kuchnia\s+i\s+[łl]azienk|"
+    r"do\s+wsp[oó]lnego\s+u[żz]ytku|"
+    r"each\s+room\s+(?:is\s+)?rented\s+separately|"
+    r"rooms?\s+rented\s+(?:separately|individually)|"
+    r"per\s+room\s*(?:/\s*month|per\s+month|monthly)|"
+    r"shared\s+(?:living\s+room|kitchen|bathroom|laundry|washing\s+machine)|"
+    r"pro\s+zimmer|zimmer\s+(?:einzeln|separat)\s+vermiet|"
+    r"por\s+habitaci[oó]n|"
+    r"cada\s+habitaci[oó]n\s+se\s+alquila\s+por\s+separado|"
+    r"habitaciones?\s+(?:por\s+separado|individuales)\s+en\s+piso\s+compartido|"
+    r"chambre\s+individuelle|"
+    r"a\s+stanza|stanza\s+singola\s+in\s+appartamento\s+condiviso"
+    r")",
+    re.I,
+)
+
 _STUDIO_RX = re.compile(
     r"\b(?:peque[nñ]o\s+estudio|estudio|studio|loft\s+di[aá]fano|kawalerka|monolocale|bedsit)\b",
     re.I,
@@ -392,10 +424,14 @@ def _classify_property_type(
 ) -> str:
     """Strictly classify a listing into 'entire', 'studio', or 'privateRoom'."""
     text = f"{title} {desc[:500]}"
+    full_text = f"{title}\n{desc}"
     cat_low = str(category or "").lower()
     rb_low = str(rent_by or "").lower()
 
     if rb_low == "unit":
+        return "privateRoom"
+
+    if _SEPARATE_ROOM_RENTAL_RX.search(full_text):
         return "privateRoom"
 
     if ha_ent is not None:
