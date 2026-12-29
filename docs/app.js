@@ -6068,7 +6068,7 @@
     const isAgencyUnknown = feePln <= 0 && apt.commission_status === 'agency_unknown';
     const utilsExtraList = Array.isArray(apt.utilities_extra) ? apt.utilities_extra : [];
     const heroSubSuffix = utilsExtraList.length
-      ? `+ ${utilsExtraList.join(', ')} según consumo`
+      ? `+ ${utilsExtraList.map((u) => String(u).replace(/\s*seg[úu]n\s+consumo\s*/gi, '').trim()).filter(Boolean).join(', ')} según consumo`
       : (apt.bills_missing
           ? 'comunidad/gastos sin especificar'
           : (isAgencyUnknown ? 'comunidad incluida' : 'Todo incluido'));
@@ -6162,7 +6162,7 @@
           ${Number(apt.parking_extra_pln || 0) > 0 ? `<div class="cost-row"><span>Garaje / parking (opc.)</span>${costValHTML(apt.parking_extra_pln, state.perPerson)}</div>` : ''}
           <div class="cost-row cost-row-total"><span>Total mensual${state.perPerson ? ' / pers.' : ''}</span>${costValHTML(apt.total_pln, state.perPerson)}</div>
           ${state.perPerson ? `<div class="cost-sub-note num">Piso entero: ${fmtMoneyFromPln(apt.total_pln, false)}/mes${showNative ? ` ≈ ${fmtMoneyInCurrency(apt.total_pln, nativeCurr, false, false)}` : ''}</div>` : ''}
-          ${utilsExtraList.length ? `<div class="cost-row"><span>Suministros aparte</span><span class="cost-warn-val">${escapeHtml(utilsExtraList.join(' + '))} (según consumo)</span></div>` : ''}
+          ${utilsExtraList.length ? `<div class="cost-row"><span>Suministros aparte</span><span class="cost-warn-val">${escapeHtml(utilsExtraList.map((u) => String(u).replace(/\s*seg[úu]n\s+consumo\s*/gi, '').trim()).filter(Boolean).join(' + '))} (según consumo)</span></div>` : ''}
           <div class="cost-row"><span>${t('deposit')} (reembolsable)</span>${(apt.deposit_verified === false || !Number(apt.deposit_pln || 0)) ? '<strong class="num cost-muted">Sin especificar</strong>' : costValHTML(apt.deposit_pln, state.perPerson)}</div>
           <div class="cost-row"><span>${t('commission')}</span>${feePln > 0 ? costValHTML(feePln, state.perPerson) : (isAgencyUnknown ? '<strong class="cost-warn-val">Agencia (consultar)</strong>' : '<strong class="num">0,00 € (Sin comisión)</strong>')}</div>
           <div class="cost-row"><span>${t('estTotalStay')} (${days} ${t('days')})</span>${costValHTML(stayPln, state.perPerson, true)}</div>
@@ -6252,8 +6252,11 @@
       </section>
 
       <section class="listing-sec listing-map-sec">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-          <h2 class="listing-sec-title" style="margin-bottom:0;">${t('locationTitle')}</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h2 class="listing-sec-title" style="margin-bottom:0;">${t('locationTitle')}</h2>
+            ${Number(apt.location_radius_m || 0) >= 60 ? `<span class="loc-radius-pill num">Zona aproximada · radio ~${Math.round(Number(apt.location_radius_m))} m</span>` : ''}
+          </div>
           <a href="${streetUrl}" target="_blank" rel="noopener noreferrer" class="pill-btn" style="text-decoration:none;">🌍 ${t('streetView')}</a>
         </div>
         ${(state.selectedCampus && apt._commute && apt._commute.campusId === state.selectedCampus.id) ? (() => {
@@ -6355,101 +6358,142 @@
 
         const camp = state.selectedCampus;
         const cm = apt._commute;
-        if (camp && isFinite(camp.lat) && isFinite(camp.lng) && cm && cm.campusId === camp.id) {
+        const hasCampus = Boolean(camp && isFinite(camp.lat) && isFinite(camp.lng) && cm && cm.campusId === camp.id);
+        const radiusM = Number(apt.location_radius_m || 0);
+        const hasRadius = radiusM >= 60 && isFinite(apt.lat) && isFinite(apt.lng);
+
+        if (hasCampus) {
           const cEl = document.createElement('div');
           cEl.className = 'campus-map-marker';
           cEl.innerHTML = `${GRAD_CAP_SVG}<span class="campus-map-label">${escapeHtml(camp.short || camp.name)}</span>`;
           listingMiniCampusMarker = new maplibregl.Marker({ element: cEl, anchor: 'center' })
             .setLngLat([camp.lng, camp.lat])
             .addTo(listingMiniMap);
+        }
 
-          const drawCommuteLayers = () => {
+        if (hasRadius || hasCampus) {
+          const drawMiniMapOverlays = () => {
             if (!listingMiniMap || state.activeListingId !== apt.id) return;
             try {
-              const walkFeatures = [];
-              if (cm.directWalk || cm.estimated || !cm.boardStop || !cm.alightStop) {
-                walkFeatures.push({
-                  type: 'Feature',
-                  geometry: { type: 'LineString', coordinates: [[apt.lng, apt.lat], [camp.lng, camp.lat]] }
-                });
-              } else {
-                walkFeatures.push({
-                  type: 'Feature',
-                  geometry: { type: 'LineString', coordinates: [[apt.lng, apt.lat], [cm.boardStop.lng, cm.boardStop.lat]] }
-                });
-                walkFeatures.push({
-                  type: 'Feature',
-                  geometry: { type: 'LineString', coordinates: [[cm.alightStop.lng, cm.alightStop.lat], [camp.lng, camp.lat]] }
-                });
-              }
-              if (!listingMiniMap.getSource('commute-walk-src')) {
-                listingMiniMap.addSource('commute-walk-src', {
-                  type: 'geojson',
-                  data: { type: 'FeatureCollection', features: walkFeatures }
-                });
-                listingMiniMap.addLayer({
-                  id: 'commute-walk-line',
-                  type: 'line',
-                  source: 'commute-walk-src',
-                  paint: {
-                    'line-color': '#a5b4fc',
-                    'line-width': 3,
-                    'line-dasharray': [2, 2],
-                    'line-opacity': 0.92
-                  }
-                });
-              }
-              if (!cm.directWalk && !cm.estimated && Array.isArray(cm.transitCoords) && cm.transitCoords.length >= 2) {
-                if (!listingMiniMap.getSource('commute-transit-src')) {
-                  listingMiniMap.addSource('commute-transit-src', {
-                    type: 'geojson',
-                    data: { type: 'Feature', geometry: { type: 'LineString', coordinates: cm.transitCoords } }
-                  });
-                  listingMiniMap.addLayer({
-                    id: 'commute-transit-line',
-                    type: 'line',
-                    source: 'commute-transit-src',
-                    layout: { 'line-cap': 'round', 'line-join': 'round' },
-                    paint: {
-                      'line-color': cm.lineColor || '#6366f1',
-                      'line-width': 4.5,
-                      'line-opacity': 0.96
-                    }
-                  });
-                }
-                const stopPts = [];
-                if (cm.boardStop) stopPts.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [cm.boardStop.lng, cm.boardStop.lat] } });
-                if (cm.alightStop) stopPts.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [cm.alightStop.lng, cm.alightStop.lat] } });
-                if (stopPts.length && !listingMiniMap.getSource('commute-stops-src')) {
-                  listingMiniMap.addSource('commute-stops-src', {
-                    type: 'geojson',
-                    data: { type: 'FeatureCollection', features: stopPts }
-                  });
-                  listingMiniMap.addLayer({
-                    id: 'commute-stops-circle',
-                    type: 'circle',
-                    source: 'commute-stops-src',
-                    paint: {
-                      'circle-radius': 5.5,
-                      'circle-color': '#ffffff',
-                      'circle-stroke-width': 2.5,
-                      'circle-stroke-color': cm.lineColor || '#6366f1'
-                    }
-                  });
-                }
-              }
               const b = new maplibregl.LngLatBounds();
               b.extend([apt.lng, apt.lat]);
-              b.extend([camp.lng, camp.lat]);
-              if (Array.isArray(cm.transitCoords)) {
-                cm.transitCoords.forEach((p) => { if (Array.isArray(p) && p.length >= 2) b.extend([p[0], p[1]]); });
+
+              if (hasRadius) {
+                const circleCoords = createGeodesicCircleCoords(apt.lat, apt.lng, radiusM, 64);
+                circleCoords.forEach((p) => { if (Array.isArray(p) && p.length >= 2) b.extend([p[0], p[1]]); });
+                if (!listingMiniMap.getSource('flat-radius-src')) {
+                  listingMiniMap.addSource('flat-radius-src', {
+                    type: 'geojson',
+                    data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [circleCoords] } }
+                  });
+                  listingMiniMap.addLayer({
+                    id: 'flat-radius-fill',
+                    type: 'fill',
+                    source: 'flat-radius-src',
+                    paint: {
+                      'fill-color': '#6366f1',
+                      'fill-opacity': 0.16
+                    }
+                  });
+                  listingMiniMap.addLayer({
+                    id: 'flat-radius-line',
+                    type: 'line',
+                    source: 'flat-radius-src',
+                    paint: {
+                      'line-color': '#818cf8',
+                      'line-width': 2,
+                      'line-opacity': 0.85,
+                      'line-dasharray': [3, 2]
+                    }
+                  });
+                }
               }
-              listingMiniMap.fitBounds(b, { padding: 48, maxZoom: 14.8, duration: 0 });
+
+              if (hasCampus) {
+                const walkFeatures = [];
+                if (cm.directWalk || cm.estimated || !cm.boardStop || !cm.alightStop) {
+                  walkFeatures.push({
+                    type: 'Feature',
+                    geometry: { type: 'LineString', coordinates: [[apt.lng, apt.lat], [camp.lng, camp.lat]] }
+                  });
+                } else {
+                  walkFeatures.push({
+                    type: 'Feature',
+                    geometry: { type: 'LineString', coordinates: [[apt.lng, apt.lat], [cm.boardStop.lng, cm.boardStop.lat]] }
+                  });
+                  walkFeatures.push({
+                    type: 'Feature',
+                    geometry: { type: 'LineString', coordinates: [[cm.alightStop.lng, cm.alightStop.lat], [camp.lng, camp.lat]] }
+                  });
+                }
+                if (!listingMiniMap.getSource('commute-walk-src')) {
+                  listingMiniMap.addSource('commute-walk-src', {
+                    type: 'geojson',
+                    data: { type: 'FeatureCollection', features: walkFeatures }
+                  });
+                  listingMiniMap.addLayer({
+                    id: 'commute-walk-line',
+                    type: 'line',
+                    source: 'commute-walk-src',
+                    paint: {
+                      'line-color': '#a5b4fc',
+                      'line-width': 3,
+                      'line-dasharray': [2, 2],
+                      'line-opacity': 0.92
+                    }
+                  });
+                }
+                if (!cm.directWalk && !cm.estimated && Array.isArray(cm.transitCoords) && cm.transitCoords.length >= 2) {
+                  if (!listingMiniMap.getSource('commute-transit-src')) {
+                    listingMiniMap.addSource('commute-transit-src', {
+                      type: 'geojson',
+                      data: { type: 'Feature', geometry: { type: 'LineString', coordinates: cm.transitCoords } }
+                    });
+                    listingMiniMap.addLayer({
+                      id: 'commute-transit-line',
+                      type: 'line',
+                      source: 'commute-transit-src',
+                      layout: { 'line-cap': 'round', 'line-join': 'round' },
+                      paint: {
+                        'line-color': cm.lineColor || '#6366f1',
+                        'line-width': 4.5,
+                        'line-opacity': 0.96
+                      }
+                    });
+                  }
+                  const stopPts = [];
+                  if (cm.boardStop) stopPts.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [cm.boardStop.lng, cm.boardStop.lat] } });
+                  if (cm.alightStop) stopPts.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [cm.alightStop.lng, cm.alightStop.lat] } });
+                  if (stopPts.length && !listingMiniMap.getSource('commute-stops-src')) {
+                    listingMiniMap.addSource('commute-stops-src', {
+                      type: 'geojson',
+                      data: { type: 'FeatureCollection', features: stopPts }
+                    });
+                    listingMiniMap.addLayer({
+                      id: 'commute-stops-circle',
+                      type: 'circle',
+                      source: 'commute-stops-src',
+                      paint: {
+                        'circle-radius': 5.5,
+                        'circle-color': '#ffffff',
+                        'circle-stroke-width': 2.5,
+                        'circle-stroke-color': cm.lineColor || '#6366f1'
+                      }
+                    });
+                  }
+                }
+                b.extend([camp.lng, camp.lat]);
+                if (Array.isArray(cm.transitCoords)) {
+                  cm.transitCoords.forEach((p) => { if (Array.isArray(p) && p.length >= 2) b.extend([p[0], p[1]]); });
+                }
+              }
+
+              listingMiniMap.fitBounds(b, { padding: 44, maxZoom: hasRadius ? 15.2 : 14.8, duration: 0 });
             } catch {}
           };
 
-          if (listingMiniMap.isStyleLoaded()) drawCommuteLayers();
-          else listingMiniMap.once('load', drawCommuteLayers);
+          if (listingMiniMap.isStyleLoaded()) drawMiniMapOverlays();
+          else listingMiniMap.once('load', drawMiniMapOverlays);
         }
       }
     }, opts.deferMiniMapMs || 30);
@@ -6467,7 +6511,30 @@
         }
         return;
       }
-      const detailKey = `detail_v6:${targetLang}:${apt.url || reqAptId}`;
+      const detailKey = `detail_v7:${targetLang}:${apt.url || reqAptId}`;
+      const applyGeoEnrichment = (geoObj) => {
+        if (!geoObj || !isFinite(Number(geoObj.lat)) || !isFinite(Number(geoObj.lng))) return false;
+        const nLat = Number(geoObj.lat);
+        const nLng = Number(geoObj.lng);
+        const nRad = Math.max(0, Math.round(Number(geoObj.location_radius_m || 0)));
+        const moved = distanceMeters(apt.lat, apt.lng, nLat, nLng) > 15;
+        const radChanged = Number(apt.location_radius_m || 0) !== nRad;
+        if (moved || radChanged) {
+          apt.lat = nLat;
+          apt.lng = nLng;
+          apt.location_radius_m = nRad;
+          apt.location_exact = Boolean(nRad < 60);
+          if (geoObj.metro_station) apt.metro_station = geoObj.metro_station;
+          if (geoObj.metro_line) apt.metro_line = geoObj.metro_line;
+          if (Number(geoObj.metro_walk_min || 0) > 0) apt.metro_walk_min = Number(geoObj.metro_walk_min);
+          if (state.selectedCampus) computeCityCommutesForCampus(state.selectedCampus);
+          if (map && typeof syncFlatPinsOnMap === 'function') {
+            try { syncFlatPinsOnMap(getFilteredFlats({ ignoreMapBounds: true })); } catch {}
+          }
+          return true;
+        }
+        return false;
+      };
       const applyFinancialEnrichment = (finObj, skipRender = false) => {
         if (!finObj || typeof finObj !== 'object' || finObj.bills_pln === undefined) return false;
         const fields = [
@@ -6532,8 +6599,9 @@
           if (cached.title) apt._translatedTitle = cached.title;
           const finCh = cached.fin ? applyFinancialEnrichment(cached.fin, true) : false;
           const furnCh = cached.furn ? applyFurnishingEnrichment(cached.furn) : false;
+          const geoCh = cached.geo ? applyGeoEnrichment(cached.geo) : false;
           const galCh = applyGalleryEnrichment(cached.gallery, cached.photos_login_gated, true);
-          if ((finCh || furnCh || galCh) && !isListingFlipActive) {
+          if ((finCh || furnCh || geoCh || galCh) && !isListingFlipActive) {
             renderListingPage({ deferMiniMapMs: 0 });
             return;
           }
@@ -6593,6 +6661,7 @@
             }
             const finCh = (data && data.bills_pln !== undefined) ? applyFinancialEnrichment(data, true) : false;
             const furnCh = (data && data.furnishing_status !== undefined) ? applyFurnishingEnrichment(data) : false;
+            const geoCh = (data && data.lat !== undefined && data.lng !== undefined) ? applyGeoEnrichment(data) : false;
             const galCh = applyGalleryEnrichment(detGallery, detGated, true);
 
             if (fullTrans && fullOrig.length >= rawDesc.length) {
@@ -6623,13 +6692,22 @@
                   beds_mentioned: apt.beds_mentioned,
                   furnishing_status: apt.furnishing_status,
                   furnishing_label: apt.furnishing_label
+                } : null,
+                geo: (data && data.lat !== undefined && data.lng !== undefined) ? {
+                  lat: apt.lat,
+                  lng: apt.lng,
+                  location_radius_m: apt.location_radius_m,
+                  location_exact: apt.location_exact,
+                  metro_station: apt.metro_station,
+                  metro_line: apt.metro_line,
+                  metro_walk_min: apt.metro_walk_min
                 } : null
               }));
               saveTranslationCache();
             }
 
-            // 2. Re-render ONCE if structure/financials/furnishing changed; else patch DOM nodes in place
-            if ((finCh || furnCh || galCh) && !isListingFlipActive) {
+            // 2. Re-render ONCE if structure/financials/furnishing/geo changed; else patch DOM nodes in place
+            if ((finCh || furnCh || geoCh || galCh) && !isListingFlipActive) {
               renderListingPage({ deferMiniMapMs: 0 });
               if (!fullTrans) throw new Error('detail_no_translation');
               return;

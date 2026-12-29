@@ -70,6 +70,10 @@ from cache_db import (
     get_listing_by_slug_or_id,
     get_cached_details_batch,
     get_cached_detail_envelopes_batch,
+    get_geocode_cache,
+    get_geocode_cache_batch,
+    set_geocode_cache,
+    update_listing_geo,
 )
 import cache_db as _cache_db_mod
 
@@ -110,6 +114,71 @@ WARSAW_DISTRICT_COORDS = {
     "rembertow":   (52.2600, 21.1630),
     "wesola":      (52.2480, 21.2250),
 }
+
+# 55+ Warsaw sub-districts / neighborhoods (checked BEFORE coarse district centroids)
+WARSAW_SUBDISTRICT_COORDS = {
+    "sadyba": (52.1856, 21.0642),
+    "stegny": (52.1818, 21.0505),
+    "sluzewiec": (52.1782, 20.9960),
+    "sluzew": (52.1725, 21.0235),
+    "wierzbno": (52.1905, 21.0165),
+    "czerniakow": (52.2015, 21.0565),
+    "sielce": (52.2038, 21.0410),
+    "siekierki": (52.2045, 21.0760),
+    "wygledow": (52.1955, 20.9960),
+    "ksawerow": (52.1845, 21.0140),
+    "dolny mokotow": (52.2010, 21.0470),
+    "gorny mokotow": (52.1975, 21.0155),
+    "marymont": (52.2752, 20.9722),
+    "mlociny": (52.2915, 20.9295),
+    "wawrzyszew": (52.2862, 20.9395),
+    "chomiczowka": (52.2772, 20.9235),
+    "piaski": (52.2695, 20.9465),
+    "stare bielany": (52.2815, 20.9495),
+    "slodowiec": (52.2775, 20.9580),
+    "kabaty": (52.1319, 21.0655),
+    "natolin": (52.1404, 21.0575),
+    "imielin": (52.1497, 21.0457),
+    "stoklosy": (52.1563, 21.0345),
+    "saska kepa": (52.2345, 21.0585),
+    "goclaw": (52.2265, 21.0875),
+    "grochow": (52.2435, 21.0845),
+    "kamionek": (52.2485, 21.0555),
+    "goclawek": (52.2385, 21.1195),
+    "powisle": (52.2385, 21.0275),
+    "muranow": (52.2495, 20.9950),
+    "solec": (52.2315, 21.0355),
+    "stare miasto": (52.2495, 21.0122),
+    "nowe miasto": (52.2535, 21.0085),
+    "filtry": (52.2195, 20.9965),
+    "stara ochota": (52.2155, 20.9850),
+    "rakowiec": (52.2035, 20.9765),
+    "szczesliwice": (52.2075, 20.9575),
+    "mlynow": (52.2365, 20.9645),
+    "mirow": (52.2335, 20.9905),
+    "czyste": (52.2275, 20.9745),
+    "odolany": (52.2215, 20.9445),
+    "ulrychow": (52.2385, 20.9335),
+    "kolo": (52.2485, 20.9465),
+    "jelonki": (52.2265, 20.9095),
+    "chrzanow": (52.2195, 20.8925),
+    "boernerowo": (52.2565, 20.8955),
+    "tarchomin": (52.3235, 20.9445),
+    "nowodwory": (52.3375, 20.9375),
+    "brodno": (52.2903, 21.1165),
+    "zacisze": (52.2852, 21.1011),
+    "trocka": (52.2775, 21.0870),
+    "miasteczko wilanow": (52.1610, 21.0765),
+    "zawady": (52.1715, 21.1115),
+    "wilanow krolewski": (52.1655, 21.0890),
+    "stara milosna": (52.2255, 21.2250),
+    "anin": (52.2185, 21.1685),
+    "falenica": (52.1615, 21.2135),
+    "szamoty": (52.2015, 20.8905),
+    "skorosze": (52.1895, 20.8975),
+    "okecie": (52.1835, 20.9575),
+}
+_WARSAW_SUBDIST_ITEMS = sorted(WARSAW_SUBDISTRICT_COORDS.items(), key=lambda kv: -len(kv[0]))
 
 OTODOM_ROOMS_MAP = {
     "ONE": 1, "TWO": 2, "THREE": 3, "FOUR": 4, "FIVE": 5,
@@ -663,13 +732,44 @@ def _otodom_rooms_query(min_rooms):
     return "%5BONE%2CTWO%2CTHREE%2CFOUR%5D"
 
 
-def _resolve_pl_district_coords(cid, district_name, street_name, seed_str, clat, clng):
+def _geo_cache_key(cid, street, district=""):
+    st = _ascii_pl(re.sub(r"\b(?:ul\.?|al\.?|pl\.?|os\.?)\s*", "", str(street or ""), flags=re.I)).strip()
+    if len(st) < 3:
+        return ""
+    dist = _ascii_pl(str(district or "")).strip()
+    return f"{str(cid or 'warsaw').lower()}:{st}:{dist}"
+
+
+def _match_warsaw_subdistrict(hay_text):
+    h = _ascii_pl(str(hay_text or ""))
+    if not h:
+        return None
+    for sk, coords in _WARSAW_SUBDIST_ITEMS:
+        if len(sk) >= 4 and re.search(rf"\b{re.escape(sk)}\b", h):
+            return sk, coords
+    return None
+
+
+def _resolve_pl_geo_with_radius(cid, district_name, street_name, seed_str, clat, clng, extra_text=""):
     if cid == "warsaw":
+        sub = _match_warsaw_subdistrict(f"{district_name} {street_name} {extra_text}")
+        if sub:
+            _, (slat, slng) = sub
+            la, lo = _jitter_coords(slat, slng, f"{seed_str}:{street_name}")
+            return la, lo, 450
         d_norm = _ascii_pl(district_name).strip()
-        for dk, (dlat, dlng) in WARSAW_DISTRICT_COORDS.items():
-            if dk in d_norm or d_norm in dk:
-                return _jitter_coords(dlat, dlng, f"{seed_str}:{street_name}")
-    return _jitter_coords(clat, clng, f"{cid}:{district_name}:{seed_str}")
+        if len(d_norm) >= 4:
+            for dk, (dlat, dlng) in WARSAW_DISTRICT_COORDS.items():
+                if dk in d_norm or d_norm in dk:
+                    la, lo = _jitter_coords(dlat, dlng, f"{seed_str}:{street_name}")
+                    return la, lo, 750
+    la, lo = _jitter_coords(clat, clng, f"{cid}:{district_name}:{seed_str}")
+    return la, lo, 900
+
+
+def _resolve_pl_district_coords(cid, district_name, street_name, seed_str, clat, clng, extra_text=""):
+    la, lo, _ = _resolve_pl_geo_with_radius(cid, district_name, street_name, seed_str, clat, clng, extra_text=extra_text)
+    return la, lo
 
 
 def _extract_otodom_search_items(html_txt, cid, cfg, city_match, clat, clng):
@@ -1105,7 +1205,7 @@ def _extract_adresowo_search_items(html_txt, cid, cfg, clat, clng):
         title = _strip_html(alt_m.group(1)) if alt_m else f"{rooms} pok. · {district}"
         if street and street not in title:
             title = f"{title}, {street}"
-        lat, lng = _resolve_pl_district_coords(cid, district, street, ad_id or full_url, clat, clng)
+        lat, lng = _resolve_pl_district_coords(cid, district, street, ad_id or full_url, clat, clng, extra_text=title)
         seen.add(full_url)
         out.append({
             "source": "adresowo",
@@ -1266,7 +1366,7 @@ def _dedupe_geo_dist_m(lat1, lng1, lat2, lng2):
     return math.hypot(dx, dy)
 
 
-def _enrich_flat_bedrooms(f, default_cc="PL", extra_desc="", detail_env=None):
+def _enrich_flat_bedrooms(f, default_cc="PL", extra_desc="", detail_env=None, geo_cache_map=None):
     cid = str(f.get("city_id") or "warsaw").lower()
     cc = str((EUROPE_CITY_SLUGS.get(cid) or {}).get("cc") or default_cc).upper()
     base_desc = str(f.get("description") or "").strip()
@@ -1316,6 +1416,58 @@ def _enrich_flat_bedrooms(f, default_cc="PL", extra_desc="", detail_env=None):
         platform_key=str(out.get("platform_key") or out.get("platform") or ""),
     )
     out.update(furn)
+
+    # Apply true portal coordinates/radius from detail_cache, cached street geocode, or Warsaw sub-district snap
+    cur_lat = float(out.get("lat") or 0)
+    cur_lng = float(out.get("lng") or 0)
+    geo_updated = False
+    if env.get("geo_lat") is not None and env.get("geo_lng") is not None:
+        glat = float(env["geo_lat"])
+        glng = float(env["geo_lng"])
+        grad = max(0, int(round(float(env.get("geo_radius_m") or 0))))
+        if abs(glat) > 1 and abs(glng) > 1:
+            out["lat"] = round(glat, 6)
+            out["lng"] = round(glng, 6)
+            out["location_radius_m"] = grad
+            out["location_exact"] = bool(grad < 60)
+            cur_lat, cur_lng = glat, glng
+            geo_updated = True
+    elif not bool(out.get("location_exact")) and cid == "warsaw":
+        addr_s = str(out.get("address") or "")
+        st_part = addr_s.split(",")[0].strip() if "," in addr_s else ""
+        dist_part = str(out.get("district") or "")
+        gc = geo_cache_map.get(_geo_cache_key(cid, st_part, dist_part)) if (geo_cache_map and st_part) else None
+        if gc:
+            glat, glng, grad = gc
+            out["lat"] = round(float(glat), 6)
+            out["lng"] = round(float(glng), 6)
+            out["location_radius_m"] = int(grad or 0)
+            out["location_exact"] = bool(int(grad or 0) < 60)
+            cur_lat, cur_lng = float(glat), float(glng)
+            geo_updated = True
+        else:
+            sub = _match_warsaw_subdistrict(f"{title_txt} {addr_s} {dist_part} {best_desc[:350]}")
+            if sub:
+                _, (slat, slng) = sub
+                if _dedupe_geo_dist_m(cur_lat, cur_lng, slat, slng) > 900.0:
+                    sla, slo = _jitter_coords(slat, slng, str(out.get("url") or out.get("slug_id") or title_txt))
+                    out["lat"] = round(float(sla), 6)
+                    out["lng"] = round(float(slo), 6)
+                    out["location_radius_m"] = 450
+                    out["location_exact"] = False
+                    cur_lat, cur_lng = float(sla), float(slo)
+                    geo_updated = True
+            if not out.get("location_radius_m") and not re.search(r"\b\d{1,4}[a-z]?\b", st_part):
+                plat_l = str(out.get("platform_key") or "").lower()
+                if any(p in plat_l for p in ("adresowo", "otodom", "gratka", "morizon")):
+                    out["location_radius_m"] = 350
+                    out["location_exact"] = False
+
+    if geo_updated and cid == "warsaw" and abs(cur_lat) > 1 and abs(cur_lng) > 1:
+        st_name, st_line, walk_min = nearest_metro_warsaw(cur_lat, cur_lng)
+        out["metro_station"] = st_name
+        out["metro_line"] = st_line
+        out["metro_walk_min"] = walk_min
     return out
 
 
@@ -1323,18 +1475,32 @@ def _enrich_flats_bedrooms_batch(flats, default_cc="PL"):
     if not flats:
         return []
     env_map = {}
+    geo_cache_map = {}
     try:
         urls = [str(f.get("url") or "") for f in flats]
         env_map = get_cached_detail_envelopes_batch(urls, ttl=86400 * 30)
     except Exception:
         env_map = {}
+    try:
+        gkeys = []
+        for f in flats:
+            if not bool(f.get("location_exact")):
+                addr_s = str(f.get("address") or "")
+                st_part = addr_s.split(",")[0].strip() if "," in addr_s else ""
+                gk = _geo_cache_key(f.get("city_id") or "warsaw", st_part, f.get("district") or "")
+                if gk:
+                    gkeys.append(gk)
+        if gkeys:
+            geo_cache_map = get_geocode_cache_batch(gkeys)
+    except Exception:
+        geo_cache_map = {}
     out = []
     for f in flats:
         uk = _normalize_url_key(f.get("url") or "")
         env = env_map.get(uk) if uk else None
         if not env and hasattr(_cache_db_mod, "_normalize_url_key"):
             env = env_map.get(_cache_db_mod._normalize_url_key(f.get("url") or ""))
-        out.append(_enrich_flat_bedrooms(f, default_cc=default_cc, detail_env=env))
+        out.append(_enrich_flat_bedrooms(f, default_cc=default_cc, detail_env=env, geo_cache_map=geo_cache_map))
     return out
 
 
@@ -2639,6 +2805,111 @@ def _extract_otodom_detail_meta(html_txt):
     return meta
 
 
+def _extract_detail_geo(url, html_txt, city_id="warsaw"):
+    """Extract real lat/lng and privacy radius (meters) from portal detail HTML."""
+    u_low = str(url or "").lower()
+    txt = str(html_txt or "")
+    cfg = POLISH_CITY_CFG.get(str(city_id or "warsaw").lower()) or POLISH_CITY_CFG["warsaw"]
+    clat, clng = float(cfg["lat"]), float(cfg["lng"])
+
+    def _valid(la, ln):
+        try:
+            la_f, ln_f = float(la), float(ln)
+            return _dedupe_geo_dist_m(la_f, ln_f, clat, clng) <= 40000.0
+        except Exception:
+            return False
+
+    # 1. Adresowo: re.geo.lat / re.geo.lng / re.geo.radius
+    if "adresowo.pl" in u_low and txt:
+        mlat = re.search(r"re\.geo\.lat\s*=\s*(-?\d{1,3}\.\d+)", txt)
+        mlng = re.search(r"re\.geo\.lng\s*=\s*(-?\d{1,3}\.\d+)", txt)
+        mrad = re.search(r"re\.geo\.radius\s*=\s*(\d+)", txt)
+        if mlat and mlng and _valid(mlat.group(1), mlng.group(1)):
+            rad = int(mrad.group(1)) if mrad else 0
+            return float(mlat.group(1)), float(mlng.group(1)), max(0, min(rad, 5000))
+
+    # 2. Otodom: __NEXT_DATA__ ad.location.coordinates + mapDetails.radius
+    if "otodom.pl" in u_low and txt:
+        m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', txt, re.S)
+        if m:
+            try:
+                data = json.loads(m.group(1))
+                loc = (((data.get("props") or {}).get("pageProps") or {}).get("ad") or {}).get("location") or {}
+                c = loc.get("coordinates") or {}
+                md = loc.get("mapDetails") or {}
+                la, ln = c.get("latitude"), c.get("longitude")
+                if la is not None and ln is not None and _valid(la, ln):
+                    rad = int(round(float(md.get("radius") or 0)))
+                    return float(la), float(ln), max(0, min(rad, 5000))
+            except Exception:
+                pass
+
+    # 3. OLX: __PRERENDERED_STATE__ ad.map.lat / lon / radius
+    if "olx.pl" in u_low and txt:
+        m = re.search(r'window\.__PRERENDERED_STATE__\s*=\s*"((?:\\.|[^"\\])*)"', txt)
+        if m:
+            try:
+                raw = json.loads('"' + m.group(1) + '"')
+                st = json.loads(raw)
+                mp = (((st.get("ad") or {}).get("ad") or {}).get("map")) or {}
+                la, ln = mp.get("lat"), mp.get("lon")
+                if la is not None and ln is not None and _valid(la, ln):
+                    r_raw = float(mp.get("radius") or 0)
+                    rad = int(round(r_raw * 1000)) if (0 < r_raw <= 15) else int(round(r_raw))
+                    return float(la), float(ln), max(0, min(rad, 5000))
+            except Exception:
+                pass
+
+    # 4. Generic JSON-LD geo.latitude / geo.longitude
+    if txt:
+        for ld_raw in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', txt, re.S):
+            try:
+                ld = json.loads(ld_raw)
+            except Exception:
+                continue
+            objs = ld if isinstance(ld, list) else [ld]
+            for obj in objs:
+                if not isinstance(obj, dict):
+                    continue
+                g = obj.get("geo")
+                if isinstance(g, dict) and g.get("latitude") is not None and g.get("longitude") is not None:
+                    if _valid(g["latitude"], g["longitude"]):
+                        return float(g["latitude"]), float(g["longitude"]), 0
+    return None
+
+
+def _geocode_street_cached(street, district, city_id="warsaw"):
+    """Cached Photon street geocoder fallback when detail HTML has no embedded lat/lng."""
+    st_clean = re.sub(r"\b(?:ul\.?|al\.?|pl\.?|os\.?)\s*", "", str(street or ""), flags=re.I).strip()
+    if len(st_clean) < 3:
+        return None
+    qk = _geo_cache_key(city_id, st_clean, district)
+    if not qk:
+        return None
+    cached = get_geocode_cache(qk)
+    if cached:
+        return cached
+    cfg = POLISH_CITY_CFG.get(str(city_id or "warsaw").lower()) or POLISH_CITY_CFG["warsaw"]
+    clat, clng = float(cfg["lat"]), float(cfg["lng"])
+    q = f"{st_clean}, {district or ''}, {cfg.get('label') or city_id}".strip(", ")
+    url = f"https://photon.komoot.io/api/?q={urllib.parse.quote(q)}&lat={clat}&lon={clng}&limit=1"
+    st, _, body = polite_fetch_text(url, timeout=4, accept="application/json")
+    if st == 200 and body:
+        try:
+            feats = (json.loads(body) or {}).get("features") or []
+            if feats:
+                coords = (feats[0].get("geometry") or {}).get("coordinates") or []
+                if len(coords) >= 2:
+                    ln, la = float(coords[0]), float(coords[1])
+                    if _dedupe_geo_dist_m(la, ln, clat, clng) <= 25000.0:
+                        rad = 0 if re.search(r"\b\d{1,4}[a-z]?\b", st_clean) else 150
+                        set_geocode_cache(qk, la, ln, rad)
+                        return (la, ln, rad)
+        except Exception:
+            pass
+    return None
+
+
 def fetch_listing_detail(url, target="es", title=""):
     raw_u = str(url or "").strip()
     if not raw_u.startswith("http"):
@@ -2652,6 +2923,13 @@ def fetch_listing_detail(url, target="es", title=""):
     photos_login_gated = False
     detail_cached = False
     struct_meta = {"struct_bills_pln": None, "struct_deposit_pln": None, "advertiser_type": ""}
+    geo_meta = {"geo_lat": None, "geo_lng": None, "geo_radius_m": 0}
+    row_match = None
+    try:
+        row_match = get_listing_by_slug_or_id(compute_listing_slug(raw_u))
+    except Exception:
+        row_match = None
+    cid_m = str((row_match or {}).get("city_id") or "warsaw").lower()
 
     if hasattr(_cache_db_mod, "get_cached_detail"):
         try:
@@ -2667,19 +2945,35 @@ def fetch_listing_detail(url, target="es", title=""):
                     if env.get("struct_deposit_pln") is not None:
                         struct_meta["struct_deposit_pln"] = env.get("struct_deposit_pln")
                     struct_meta["advertiser_type"] = str(env.get("advertiser_type") or "")
-                    detail_cached = bool(full_desc or gallery)
+                    if env.get("geo_lat") is not None and env.get("geo_lng") is not None:
+                        geo_meta["geo_lat"] = float(env.get("geo_lat"))
+                        geo_meta["geo_lng"] = float(env.get("geo_lng"))
+                        geo_meta["geo_radius_m"] = int(round(float(env.get("geo_radius_m") or 0)))
+                    has_geo = geo_meta["geo_lat"] is not None
+                    needs_geo_refresh = (not has_geo) and any(d in raw_u.lower() for d in ("adresowo.pl", "otodom.pl", "olx.pl"))
+                    detail_cached = bool(full_desc or gallery) and not needs_geo_refresh
         except Exception:
             detail_cached = False
 
     if not detail_cached:
         st, _, html_txt = polite_fetch_text(raw_u, timeout=12, headers={"Accept-Language": _accept_lang_for_url(raw_u)})
         if st == 200 and html_txt:
-            full_desc = _extract_full_description_from_html(raw_u, html_txt)
-            gallery = _extract_gallery_from_html(raw_u, html_txt)
+            full_desc = _extract_full_description_from_html(raw_u, html_txt) or full_desc
+            g_new = _extract_gallery_from_html(raw_u, html_txt)
+            if g_new:
+                gallery = g_new
             photos_login_gated = _detect_photos_login_gated(raw_u, html_txt, gallery)
             if "otodom.pl" in raw_u.lower():
                 struct_meta = _extract_otodom_detail_meta(html_txt)
-            if (full_desc or gallery) and hasattr(_cache_db_mod, "set_cached_detail"):
+            det_geo = _extract_detail_geo(raw_u, html_txt, city_id=cid_m)
+            if not det_geo and row_match:
+                addr_s = str(row_match.get("address") or "")
+                st_part = addr_s.split(",")[0].strip() if "," in addr_s else ""
+                if st_part:
+                    det_geo = _geocode_street_cached(st_part, str(row_match.get("district") or ""), city_id=cid_m)
+            if det_geo:
+                geo_meta = {"geo_lat": float(det_geo[0]), "geo_lng": float(det_geo[1]), "geo_radius_m": int(det_geo[2] or 0)}
+            if (full_desc or gallery or geo_meta["geo_lat"] is not None) and hasattr(_cache_db_mod, "set_cached_detail"):
                 try:
                     env = {
                         "v": 3, "desc": full_desc or "", "gallery": gallery,
@@ -2687,6 +2981,9 @@ def fetch_listing_detail(url, target="es", title=""):
                         "struct_bills_pln": struct_meta["struct_bills_pln"],
                         "struct_deposit_pln": struct_meta["struct_deposit_pln"],
                         "advertiser_type": struct_meta["advertiser_type"],
+                        "geo_lat": geo_meta["geo_lat"],
+                        "geo_lng": geo_meta["geo_lng"],
+                        "geo_radius_m": geo_meta["geo_radius_m"],
                     }
                     _cache_db_mod.set_cached_detail(uk, json.dumps(env, ensure_ascii=False))
                 except Exception:
@@ -2694,13 +2991,21 @@ def fetch_listing_detail(url, target="es", title=""):
         elif any(dom in raw_u.lower() for dom in ("adresowo.pl", "immowelt.de")):
             photos_login_gated = True
 
+    metro_upd = None
+    if geo_meta["geo_lat"] is not None and geo_meta["geo_lng"] is not None:
+        glat, glng, grad = geo_meta["geo_lat"], geo_meta["geo_lng"], int(geo_meta["geo_radius_m"] or 0)
+        if cid_m == "warsaw":
+            st_n, st_l, wk_m = nearest_metro_warsaw(glat, glng)
+            metro_upd = (st_n, st_l, wk_m)
+            update_listing_geo(uk, glat, glng, grad, st_n, st_l, wk_m)
+        else:
+            update_listing_geo(uk, glat, glng, grad)
+
     full_desc = _clean_description_for_display(str(full_desc or "").strip(), target=target)
     bed_info = None
     fin_info = None
     furn_info = None
     try:
-        row_match = get_listing_by_slug_or_id(compute_listing_slug(raw_u))
-        cid_m = str((row_match or {}).get("city_id") or "warsaw").lower()
         cc_m = str((EUROPE_CITY_SLUGS.get(cid_m) or {}).get("cc") or "PL").upper()
         rm_m = int((row_match or {}).get("rooms") or 1)
         if full_desc:
@@ -2758,6 +3063,15 @@ def fetch_listing_detail(url, target="es", title=""):
         resp.update(fin_info)
     if furn_info:
         resp.update(furn_info)
+    if geo_meta["geo_lat"] is not None and geo_meta["geo_lng"] is not None:
+        resp["lat"] = round(float(geo_meta["geo_lat"]), 6)
+        resp["lng"] = round(float(geo_meta["geo_lng"]), 6)
+        resp["location_radius_m"] = int(geo_meta["geo_radius_m"] or 0)
+        resp["location_exact"] = bool(int(geo_meta["geo_radius_m"] or 0) < 60)
+        if metro_upd:
+            resp["metro_station"] = metro_upd[0]
+            resp["metro_line"] = metro_upd[1]
+            resp["metro_walk_min"] = metro_upd[2]
     return resp
 
 

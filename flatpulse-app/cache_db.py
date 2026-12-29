@@ -144,6 +144,17 @@ def _init_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS geocode_cache (
+            query_key TEXT PRIMARY KEY,
+            lat REAL NOT NULL,
+            lng REAL NOT NULL,
+            radius_m INTEGER DEFAULT 0,
+            updated_at REAL
+        )
+        """
+    )
     # Safe migration: add first_seen_at to listings for "New (48h)" tracking
     try:
         conn.execute("ALTER TABLE listings ADD COLUMN first_seen_at REAL")
@@ -769,7 +780,10 @@ def get_cached_detail_envelopes_batch(url_keys: list[str], ttl: int = 86400 * 30
             if not isinstance(raw_d, str) or not raw_d.strip():
                 continue
             txt = raw_d.strip()
-            env_out: dict = {"desc": "", "struct_bills_pln": None, "struct_deposit_pln": None, "advertiser_type": ""}
+            env_out: dict = {
+                "desc": "", "struct_bills_pln": None, "struct_deposit_pln": None,
+                "advertiser_type": "", "geo_lat": None, "geo_lng": None, "geo_radius_m": 0,
+            }
             if txt.lstrip().startswith("{"):
                 try:
                     env = json.loads(txt)
@@ -780,12 +794,111 @@ def get_cached_detail_envelopes_batch(url_keys: list[str], ttl: int = 86400 * 30
                         if env.get("struct_deposit_pln") is not None:
                             env_out["struct_deposit_pln"] = env.get("struct_deposit_pln")
                         env_out["advertiser_type"] = str(env.get("advertiser_type") or "")
+                        if env.get("geo_lat") is not None and env.get("geo_lng") is not None:
+                            env_out["geo_lat"] = float(env.get("geo_lat"))
+                            env_out["geo_lng"] = float(env.get("geo_lng"))
+                            env_out["geo_radius_m"] = int(round(float(env.get("geo_radius_m") or 0)))
                 except Exception:
                     env_out["desc"] = txt
             else:
                 env_out["desc"] = txt
             out[str(r["url_key"])] = env_out
     return out
+
+
+def get_geocode_cache(query_key: str) -> tuple[float, float, int] | None:
+    qk = str(query_key or "").strip().lower()
+    if not qk:
+        return None
+    conn = _get_conn()
+    row = conn.execute(
+        "SELECT lat, lng, radius_m FROM geocode_cache WHERE query_key = ?",
+        (qk,),
+    ).fetchone()
+    if not row:
+        return None
+    return (float(row["lat"]), float(row["lng"]), int(row["radius_m"] or 0))
+
+
+def get_geocode_cache_batch(query_keys: list[str]) -> dict[str, tuple[float, float, int]]:
+    keys = list({str(k or "").strip().lower() for k in (query_keys or []) if str(k or "").strip()})
+    if not keys:
+        return {}
+    out: dict[str, tuple[float, float, int]] = {}
+    conn = _get_conn()
+    for i in range(0, len(keys), 400):
+        chunk = keys[i:i + 400]
+        ph = ",".join("?" for _ in chunk)
+        rows = conn.execute(
+            f"SELECT query_key, lat, lng, radius_m FROM geocode_cache WHERE query_key IN ({ph})",
+            tuple(chunk),
+        ).fetchall()
+        for r in rows:
+            out[str(r["query_key"])] = (float(r["lat"]), float(r["lng"]), int(r["radius_m"] or 0))
+    return out
+
+
+def set_geocode_cache(query_key: str, lat: float, lng: float, radius_m: int = 0) -> None:
+    qk = str(query_key or "").strip().lower()
+    if not qk:
+        return
+    now = time.time()
+    conn = _get_conn()
+    with _write_lock:
+        conn.execute(
+            """
+            INSERT INTO geocode_cache (query_key, lat, lng, radius_m, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(query_key) DO UPDATE SET
+                lat = excluded.lat,
+                lng = excluded.lng,
+                radius_m = excluded.radius_m,
+                updated_at = excluded.updated_at
+            """,
+            (qk, float(lat), float(lng), int(radius_m or 0), now),
+        )
+        conn.commit()
+
+
+def update_listing_geo(
+    url_key: str,
+    lat: float,
+    lng: float,
+    radius_m: int = 0,
+    metro_station: str = "",
+    metro_line: str = "",
+    metro_walk_min: int = 0,
+) -> None:
+    key = _normalize_url_key(url_key)
+    if not key:
+        return
+    conn = _get_conn()
+    row = conn.execute("SELECT payload_json FROM listings WHERE url_key = ?", (key,)).fetchone()
+    if not row or not row["payload_json"]:
+        return
+    try:
+        obj = json.loads(row["payload_json"])
+        if not isinstance(obj, dict):
+            return
+        obj["lat"] = round(float(lat), 6)
+        obj["lng"] = round(float(lng), 6)
+        rad = max(0, int(round(float(radius_m or 0))))
+        obj["location_radius_m"] = rad
+        obj["location_exact"] = bool(rad < 60)
+        if metro_station:
+            obj["metro_station"] = str(metro_station)
+        if metro_line:
+            obj["metro_line"] = str(metro_line)
+        if metro_walk_min and metro_walk_min > 0:
+            obj["metro_walk_min"] = int(metro_walk_min)
+        with _write_lock:
+            conn.execute(
+                "UPDATE listings SET payload_json = ? WHERE url_key = ?",
+                (json.dumps(obj, ensure_ascii=False), key),
+            )
+            conn.commit()
+    except Exception:
+        pass
 
 
 def set_cached_detail(url_key: str, full_description: str) -> None:
